@@ -2649,64 +2649,98 @@ export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
       ) : (
         <>
           <div className={`${CARD} mt-4 overflow-x-auto`}>
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                  <th className="px-5 py-2.5 font-semibold">Participant</th>
-                  <th className="px-3 py-2.5 font-semibold">Arm</th>
-                  <th className="px-3 py-2.5 font-semibold">Pre → post</th>
-                  <th className="px-3 py-2.5 font-semibold">Test answers with pasted text</th>
-                  <th className="px-3 py-2.5 font-semibold">Instruction answers with pasted text</th>
-                  <th className="px-3 py-2.5 font-semibold">Pasted, then deleted</th>
-                  <th className="px-5 py-2.5 font-semibold" title="The tracker can miss the last key of a quickly sent chat reply, so these are not reliable evidence.">
+                  <th rowSpan={2} className="px-5 py-2.5 text-left align-bottom font-semibold">
+                    Participant
+                  </th>
+                  <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom font-semibold">
+                    Arm
+                  </th>
+                  <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom font-semibold">
+                    Pre → post
+                  </th>
+                  <th
+                    colSpan={2}
+                    className="border-b border-[#e1e1dc] px-3 pb-1.5 pt-2.5 text-center font-semibold"
+                  >
+                    Answers still holding pasted text
+                  </th>
+                  <th
+                    rowSpan={2}
+                    title="Pasted into, then the pasted text was likely removed: the final answer fits the keys typed. Not counted as evidence."
+                    className="px-3 py-2.5 text-right align-bottom font-semibold"
+                  >
+                    Pastes deleted
+                  </th>
+                  <th
+                    rowSpan={2}
+                    title="Chat replies with 2+ more characters than keys and no paste. The tracker can miss the last key, so treat these with care."
+                    className="px-5 py-2.5 text-right align-bottom font-semibold"
+                  >
                     Chat flags*
                   </th>
                 </tr>
+                <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                  <th className="px-3 pb-2.5 pt-1.5 text-right font-semibold">Tests</th>
+                  <th className="px-3 pb-2.5 pt-1.5 text-right font-semibold">Instruction</th>
+                </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.subjectId} className="border-t border-[#ecece8] align-top">
-                    <td className="px-5 py-3">
-                      <span className="font-mono text-[13px] text-stone-900">{r.subjectId}</span>
-                      {r.excluded && (
-                        <span className="ml-2 whitespace-nowrap rounded-full bg-[#ecebe6] px-2 py-0.5 text-[12px] text-stone-700">
-                          Excluded · {EXCLUDED_LABEL[r.excluded] ?? r.excluded}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3">
-                      <ArmTag arm={r.arm} />
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-stone-800">
-                      {r.pre != null && r.post != null ? (
-                        <>
-                          {r.pre} → {r.post} / {r.max}
-                          <span className="ml-1.5 font-bold text-stone-900">
-                            {r.gain === 0 ? "0" : `${r.gain! > 0 ? "+" : "−"}${Math.abs(r.gain!)}`}
+                {rows.map((r) => {
+                  // Zeros fade so the real signals stand out.
+                  const n = (v: number, extra?: string) =>
+                    v === 0 ? (
+                      <span className="text-[#b9b9b2]">–</span>
+                    ) : (
+                      <span className="whitespace-nowrap font-semibold text-stone-900">
+                        {v}
+                        {extra && <span className="font-normal text-[#6b6b63]"> · {extra}</span>}
+                      </span>
+                    );
+                  return (
+                    <tr key={r.subjectId} className="border-t border-[#ecece8] align-top">
+                      <td className="px-5 py-3">
+                        <span className="font-mono text-[13px] text-stone-900">{r.subjectId}</span>
+                        {r.excluded && (
+                          <span className="mt-1 block text-[12px] text-[#6b6b63]">
+                            Excluded · {EXCLUDED_LABEL[r.excluded] ?? r.excluded}
                           </span>
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-stone-800">
-                      {r.testAnswersWithPaste}
-                      {r.testPastedChars > 0 && (
-                        <span className="text-[#6b6b63]"> ({r.testPastedChars.toLocaleString()} chars)</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-stone-800">{r.instructionAnswersWithPaste}</td>
-                    <td className="px-3 py-3 text-stone-800">{r.pastedThenDeleted}</td>
-                    <td className="px-5 py-3 text-[#6b6b63]">{r.chatShortFlags}</td>
-                  </tr>
-                ))}
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <ArmTag arm={r.arm} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-stone-800">
+                        {r.pre != null && r.post != null ? (
+                          <>
+                            {r.pre} → {r.post}
+                            <span className="text-[#6b6b63]"> / {r.max}</span>
+                            <span className="ml-1.5 font-bold text-stone-900">
+                              {r.gain === 0 ? "0" : `${r.gain! > 0 ? "+" : "−"}${Math.abs(r.gain!)}`}
+                            </span>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        {n(r.testAnswersWithPaste, r.testPastedChars > 0 ? `${r.testPastedChars.toLocaleString()} chars` : undefined)}
+                      </td>
+                      <td className="px-3 py-3 text-right">{n(r.instructionAnswersWithPaste)}</td>
+                      <td className="px-3 py-3 text-right">{n(r.pastedThenDeleted)}</td>
+                      <td className="px-5 py-3 text-right">{n(r.chatShortFlags)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
           <p className="mt-2 text-[12px] text-[#5e5e57]">
-            * Chat flags count chat replies with more characters than keys pressed. The keystroke
-            tracker can miss the last key of a quickly sent reply, so these are not reliable
-            evidence until that is fixed.
+            * Chat flags: chat replies with at least two more characters than keys pressed and
+            nothing pasted. The keystroke tracker can miss keys in quickly sent replies, so treat
+            these with care. “–” means none.
           </p>
         </>
       )}
