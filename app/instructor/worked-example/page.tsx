@@ -1,10 +1,5 @@
-"use client";
-
-import { useState } from "react";
 import AppHeader from "@/components/app-header";
-import WorkedExampleDemo, {
-  type WrongChoiceMode,
-} from "@/components/instructor/worked-example-demo";
+import WorkedExampleDemo from "@/components/instructor/worked-example-demo";
 import { WORKED_EXAMPLE } from "@/lib/tutorial/worked-example";
 
 /**
@@ -13,10 +8,6 @@ import { WORKED_EXAMPLE } from "@/lib/tutorial/worked-example";
  * lives in lib/tutorial/worked-example.ts.
  */
 export default function WorkedExamplePage() {
-  const [mode, setMode] = useState<WrongChoiceMode>("hint");
-  // Remounting the demo restarts it when the mode changes.
-  const [run, setRun] = useState(0);
-
   return (
     <main className="flex min-h-screen flex-col bg-stone-100">
       <AppHeader />
@@ -31,40 +22,13 @@ export default function WorkedExamplePage() {
           A proposed tutorial before Alex on the Apply Rubric step: a short,
           scripted click-through where Prof. Phoenix grades the first two steps
           of an answer with the participant — one error up front, correct logic
-          after it. Not shown to participants yet; nothing on this page is
-          recorded.
+          after it. Every option can be clicked; a wrong pick gets a hint and the
+          participant tries again. Not shown to participants yet; nothing on this
+          page is recorded.
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-            Wrong choices
-          </span>
-          {(
-            [
-              ["hint", "Allowed, with a hint"],
-              ["disabled", "Not clickable"],
-            ] as [WrongChoiceMode, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                setMode(key);
-                setRun((r) => r + 1);
-              }}
-              className={`rounded-lg border-2 px-3 py-1.5 text-sm font-semibold transition-colors ${
-                mode === key
-                  ? "border-lime-600 bg-lime-50 text-lime-800"
-                  : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
         <div className="mt-6">
-          <WorkedExampleDemo key={`${mode}-${run}`} example={WORKED_EXAMPLE} wrongChoices={mode} />
+          <WorkedExampleDemo example={WORKED_EXAMPLE} />
         </div>
       </div>
     </main>

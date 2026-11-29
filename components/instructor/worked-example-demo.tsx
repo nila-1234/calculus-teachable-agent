@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
 import Button from "@/components/button";
 import MathDisplay from "@/components/math-display";
@@ -15,16 +15,8 @@ import type { WorkedBeat, WorkedExample } from "@/lib/tutorial/worked-example";
 
 type Turn = { who: "professor" | "you"; text: string; ok?: boolean };
 
-/** What a wrong choice does: show a hint and let them retry, or not be clickable. */
-export type WrongChoiceMode = "hint" | "disabled";
-
-export default function WorkedExampleDemo({
-  example,
-  wrongChoices,
-}: {
-  example: WorkedExample;
-  wrongChoices: WrongChoiceMode;
-}) {
+/** Every option can be clicked; a wrong pick gets the professor's hint and a retry. */
+export default function WorkedExampleDemo({ example }: { example: WorkedExample }) {
   const { beats, steps, criteria } = example;
   const [beatIndex, setBeatIndex] = useState(0);
   // Whether the current beat's action has been done (correctly).
@@ -34,6 +26,13 @@ export default function WorkedExampleDemo({
   const [turns, setTurns] = useState<Turn[]>(
     beats[0] ? [{ who: "professor", text: beats[0].professor }] : []
   );
+
+  // Keep the newest message in view, like a chat.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [turns]);
 
   const finished = beatIndex >= beats.length;
   const beat: WorkedBeat | undefined = beats[beatIndex];
@@ -134,19 +133,14 @@ export default function WorkedExampleDemo({
                   >
                     <option value="">Which criterion does this step show?</option>
                     {criteria.map((c) => (
-                      <option
-                        key={c.id}
-                        value={c.id}
-                        disabled={wrongChoices === "disabled" && c.id !== s.criterionId}
-                      >
+                      <option key={c.id} value={c.id}>
                         {c.label.replace(/\\\(|\\\)/g, "")}
                       </option>
                     ))}
                   </select>
                   {(["pass", "fail"] as const).map((st) => {
                     const chosen = status === st;
-                    const blocked =
-                      !canMark || (wrongChoices === "disabled" && st !== s.status);
+                    const blocked = !canMark;
                     return (
                       <button
                         key={st}
@@ -174,11 +168,11 @@ export default function WorkedExampleDemo({
       </div>
 
       {/* The professor's side: the scripted conversation */}
-      <div className="flex flex-col rounded-2xl border-2 border-stone-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-col self-start rounded-2xl border-2 border-stone-200 bg-white p-4 shadow-sm lg:sticky lg:top-4">
         <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
           {example.professorName}
         </p>
-        <div className="mt-3 flex-1 space-y-2">
+        <div ref={scrollRef} className="mt-3 max-h-[26rem] flex-1 space-y-2 overflow-y-auto pr-1">
           {turns.map((t, i) =>
             t.who === "professor" ? (
               <div
