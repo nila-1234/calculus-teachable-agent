@@ -19,7 +19,7 @@ const instructorTools = [
     href: "/instructor/full-pilot",
     title: "Full pilot results",
     description:
-      "The same analysis, limited to runs on the counterbalanced design (Versions A/B, the four short Q1 problems, screening Q5) — earlier runs left out.",
+      "The new study's live dashboard: participants screened since the study start, graded by AI when they finish, updated automatically. Earlier runs left out.",
     icon: BarChartIcon,
   },
   {
