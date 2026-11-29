@@ -609,6 +609,7 @@ export default function StudyResults({
                           lesson: summary.armViews.lesson.flow.completers,
                         }
                       }
+                      excluded={summary.exclusions}
                       filter={filters.quality}
                       screeningHref={hrefFor("screening")}
                       flaggedHref={hrefFor("answers", "&flagged=1")}

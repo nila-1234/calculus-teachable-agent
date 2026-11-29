@@ -1525,6 +1525,7 @@ export function DataQuality({
   outcomes,
   aiCheck,
   completed,
+  excluded = [],
   filter,
   screeningHref,
   flaggedHref,
@@ -1537,6 +1538,11 @@ export function DataQuality({
   aiCheck: AiCheck;
   /** Full-flow completers, in total and per arm. */
   completed: { total: number } & Record<Arm, number>;
+  /**
+   * Participants left out of the analysis (lib/tests/exclusions.ts). Those who
+   * completed the study add a final funnel step: included in the analysis.
+   */
+  excluded?: { arm: string | null; label: string; completed: boolean }[];
   filter: Arm | null;
 }) {
   const [whoOpen, setWhoOpen] = useState(false);
@@ -1612,6 +1618,38 @@ export function DataQuality({
               total={completed.total}
             />
           </div>
+          {(() => {
+            // After completing, some runs are excluded from the analysis (AI
+            // use, timing out, minimal effort): the last step of the funnel.
+            const out = excluded.filter((x) => x.completed);
+            if (!out.length) return null;
+            const byReason = new Map<string, number>();
+            for (const x of out) byReason.set(x.label, (byReason.get(x.label) ?? 0) + 1);
+            const included: Record<Arm, number> = {
+              agent: Math.max(0, completed.agent - out.filter((x) => x.arm === "agent").length),
+              lesson: Math.max(0, completed.lesson - out.filter((x) => x.arm === "lesson").length),
+            };
+            const total = Math.max(0, completed.total - out.length);
+            return (
+              <>
+                <DropNote>
+                  {out.length} excluded after completing:{" "}
+                  {[...byReason]
+                    .map(([label, n]) => `${n} ${label[0].toLowerCase()}${label.slice(1)}`)
+                    .join(" · ")}
+                </DropNote>
+                <div className="mt-4">
+                  <FunnelRow
+                    label="Included in analysis"
+                    total={total}
+                    base={outcomes.started}
+                    split={included}
+                  />
+                  <SplitLegend split={included} total={total} />
+                </div>
+              </>
+            );
+          })()}
         </div>
 
         <div className="mt-4 grid gap-4 md:grid-cols-3">
