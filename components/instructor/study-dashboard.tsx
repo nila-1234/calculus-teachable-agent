@@ -2633,92 +2633,21 @@ const EXCLUDED_LABEL: Record<string, string> = {
   "ai-use": "Clear AI use",
 };
 
-/** A tiny scatter: AI evidence (x) against post-test score (y), arm-coloured. */
-function AiScatter({ rows }: { rows: AiPerfRow[] }) {
-  const pts = rows.filter((r) => r.post != null && r.max != null);
-  const maxX = Math.max(4, ...pts.map((r) => r.testAnswersWithPaste + r.instructionAnswersWithPaste));
-  const maxY = Math.max(1, ...pts.map((r) => r.max ?? 0));
-  const W = 520;
-  const H = 220;
-  const pad = { l: 40, r: 16, t: 12, b: 36 };
-  const x = (v: number) => pad.l + (v / maxX) * (W - pad.l - pad.r);
-  const y = (v: number) => H - pad.b - (v / maxY) * (H - pad.t - pad.b);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[560px]" role="img" aria-label="AI evidence against post-test score">
-      {[0, 0.5, 1].map((f) => (
-        <g key={f}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(maxY * f)} y2={y(maxY * f)} stroke="#ecece8" />
-          <text x={pad.l - 6} y={y(maxY * f) + 4} textAnchor="end" fontSize="11" fill="#6b6b63">
-            {Math.round(maxY * f)}
-          </text>
-        </g>
-      ))}
-      {Array.from({ length: maxX + 1 }, (_, i) => (
-        <text key={i} x={x(i)} y={H - pad.b + 16} textAnchor="middle" fontSize="11" fill="#6b6b63">
-          {i}
-        </text>
-      ))}
-      <text x={(W + pad.l) / 2} y={H - 4} textAnchor="middle" fontSize="11" fill="#5e5e57">
-        Answers still holding pasted text (tests + instruction)
-      </text>
-      {pts.map((r) => {
-        const color = ARMS.find((a) => a.key === r.arm)?.color ?? "#8a8a83";
-        const cx = x(r.testAnswersWithPaste + r.instructionAnswersWithPaste);
-        const cy = y(r.post!);
-        return (
-          <circle
-            key={r.subjectId}
-            cx={cx}
-            cy={cy}
-            r={7}
-            fill={r.excluded ? "white" : color}
-            stroke={color}
-            strokeWidth={2.5}
-          >
-            <title>
-              {`${r.subjectId} · post ${r.post}/${r.max}${r.excluded ? ` · excluded (${EXCLUDED_LABEL[r.excluded] ?? r.excluded})` : ""}`}
-            </title>
-          </circle>
-        );
-      })}
-    </svg>
-  );
-}
-
 /**
  * AI use next to performance, for every completer — excluded ones included and
- * marked (hollow dots), since they are the point of the comparison.
+ * marked, since they are the point of the comparison.
  */
 export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
   return (
     <>
       <p className="mt-1 text-sm text-[#5e5e57]">
-        Every completer, including excluded ones (hollow dots). Only pasted text that stayed in
-        an answer counts as evidence; pastes that were deleted again are listed separately.
+        Every completer, including excluded ones (marked). Only pasted text that stayed in an
+        answer counts as evidence; pastes that were deleted again are listed separately.
       </p>
       {rows.length === 0 ? (
         <p className="mt-4 text-sm text-[#5e5e57]">No completers yet</p>
       ) : (
         <>
-          <div className={`${CARD} mt-4 p-6`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[15px] font-semibold text-stone-900">Post-test score vs AI evidence</p>
-              <div className="flex items-center gap-4 text-[13px] text-[#5e5e57]">
-                {ARMS.map((a) => (
-                  <span key={a.key} className="inline-flex items-center gap-1.5">
-                    <Swatch arm={a.key} className="h-2.5 w-2.5" />
-                    {a.label}
-                  </span>
-                ))}
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full border-2 border-stone-500 bg-white" /> Excluded
-                </span>
-              </div>
-            </div>
-            <div className="mt-3">
-              <AiScatter rows={rows} />
-            </div>
-          </div>
           <div className={`${CARD} mt-4 overflow-x-auto`}>
             <table className="w-full min-w-[760px] border-collapse text-left text-sm">
               <thead>
