@@ -2831,9 +2831,10 @@ const AI_NAME: Record<string, string> = { professor: "Professor", student: "Stud
 function Turn({ t }: { t: ConvTurn }) {
   if (t.speaker === "system") {
     return (
-      <p className="py-0.5 text-center text-[12px] italic text-[#6b6b63]">
+      // A div, not a p: MathDisplay renders a <div>, which a <p> can't contain.
+      <div className="py-0.5 text-center text-[12px] italic text-[#6b6b63]">
         <MathDisplay className="inline" text={t.text} />
-      </p>
+      </div>
     );
   }
   if (t.speaker === "participant" && t.kind === "action") {
