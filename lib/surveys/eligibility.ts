@@ -71,13 +71,26 @@ export const AI_CHECK_ITEM = "q1a";
  */
 export const PASTE_SCREEN_OUT_CHARS = 20;
 
-export const INELIGIBLE_OPTIONS: Record<string, string[]> = {
-  // Ceiling: Calculus II or beyond is past the applied-optimization material
-  // this study teaches (0929, Ken).
+/**
+ * The ceiling: self-reports that suggest someone may already know the
+ * material (Calculus II or beyond, or 3+ calculus courses).
+ *
+ * Self-report alone no longer screens anyone out. Pilot screening turned away
+ * 40% of people on the ceiling alone, many of whom would still learn from the
+ * study. Instead, someone over the ceiling has their worked problem (Q5) graded,
+ * and is screened out only if it is already fully correct — they demonstrably
+ * know the material (see applyCeilingCheck).
+ */
+export const CEILING_OPTIONS: Record<string, string[]> = {
   "highest-math": ["Calculus II", "Calculus III or higher"],
-  // Ceiling: too many calculus courses.
   "calculus-courses": ["3 or more"],
 };
+
+/** @deprecated The ceiling no longer rejects on its own; see CEILING_OPTIONS. */
+export const INELIGIBLE_OPTIONS = CEILING_OPTIONS;
+
+/** Failed-item id recorded when someone over the ceiling already solves Q5. */
+export const CEILING_Q5_CORRECT = "ceiling-q5-correct";
 
 /**
  * Formatting a participant does not type by hand but AI tools produce: LaTeX
@@ -97,6 +110,14 @@ export function aiWordingMarkers(text: string): string[] {
 
 export type EligibilityResult = {
   eligible: boolean;
+  /**
+   * The ceiling self-reports this person chose (empty if none). When non-empty
+   * and nothing else failed, eligibility still depends on the Q5 grade: call
+   * applyCeilingCheck before treating the result as final.
+   */
+  ceilingHits: string[];
+  /** True when the result is not final until the Q5 ceiling check has run. */
+  needsCeilingCheck: boolean;
   /** Item ids that triggered exclusion, for the record. */
   failedItems: string[];
   /** The disqualifying options chosen, or a skill-check failure note. */
@@ -115,15 +136,12 @@ export function evaluateEligibility(answers: SurveyAnswers): EligibilityResult {
   const failedItems: string[] = [];
   const reasons: string[] = [];
 
-  for (const [itemId, disqualifying] of Object.entries(INELIGIBLE_OPTIONS)) {
+  // The ceiling is recorded, not failed: see CEILING_OPTIONS.
+  const ceilingHits: string[] = [];
+  for (const [itemId, over] of Object.entries(CEILING_OPTIONS)) {
     const raw = answers[itemId] ?? "";
     const chosen = raw.includes("|") ? parseMulti(raw) : raw ? [raw] : [];
-
-    const hits = chosen.filter((choice) => disqualifying.includes(choice));
-    if (hits.length) {
-      failedItems.push(itemId);
-      reasons.push(...hits);
-    }
+    ceilingHits.push(...chosen.filter((choice) => over.includes(choice)));
   }
 
   for (const [itemId, correct] of Object.entries(SKILL_CHECK_ANSWERS)) {
@@ -180,7 +198,46 @@ export function evaluateEligibility(answers: SurveyAnswers): EligibilityResult {
     }
   }
 
-  return { eligible: failedItems.length === 0, failedItems, reasons };
+  const eligible = failedItems.length === 0;
+  return {
+    eligible,
+    failedItems,
+    reasons,
+    ceilingHits,
+    // Someone screened out for another reason needs no grading.
+    needsCeilingCheck: eligible && ceilingHits.length > 0,
+  };
+}
+
+/** The Q5 ceiling check's result, from /api/screening-ceiling-check. */
+export type CeilingCheck =
+  | { status: "graded"; points: number; maxPoints: number }
+  | { status: "error"; error: string };
+
+/**
+ * Finishes eligibility for someone over the ceiling: screened out only when
+ * their Q5 worked problem is already fully correct (every rubric point met).
+ * If grading failed, they are admitted — a grader outage must not cost a
+ * participant — and the record shows the check did not complete.
+ */
+export function applyCeilingCheck(
+  result: EligibilityResult,
+  check: CeilingCheck
+): EligibilityResult {
+  if (!result.needsCeilingCheck) return result;
+  const final = { ...result, needsCeilingCheck: false };
+  if (check.status === "graded" && check.maxPoints > 0 && check.points >= check.maxPoints) {
+    return {
+      ...final,
+      eligible: false,
+      failedItems: [...result.failedItems, CEILING_Q5_CORRECT],
+      reasons: [
+        ...result.reasons,
+        `${CEILING_Q5_CORRECT}: self-reported ${result.ceilingHits.join(" / ")}, and Q5 already fully correct (${check.points}/${check.maxPoints})`,
+      ],
+    };
+  }
+  return final;
 }
 
 

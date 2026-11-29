@@ -1394,6 +1394,10 @@ function whyText(p: ScreeningPerson): string {
   if (p.outcome === "not-finished") return "Left after opening screening";
   const parts = p.failedItems.map((item) => {
     switch (item) {
+      case "ceiling-q5-correct": {
+        const g = p.ceilingCheck?.status === "graded" ? ` (${p.ceilingCheck.points}/${p.ceilingCheck.maxPoints})` : "";
+        return `Too advanced: ${p.ceilingHits.join(" / ") || "over the ceiling"} and Q5 already fully correct${g}`;
+      }
       case "highest-math":
         return `Too advanced: highest math is ${p.highestMath || "Calculus II or beyond"}`;
       case "calculus-courses":
@@ -1418,9 +1422,12 @@ const REASON_CARDS: { group: "high" | "low" | "ai"; title: string; subtitle: str
     group: "high",
     title: "Too advanced",
     subtitle: "Above the ceiling",
+    // Calc II+ / 3+ courses alone no longer screens out: only when Q5 is
+    // already fully correct. The old self-report rows count earlier runs.
     checks: [
-      { item: "highest-math", label: "Calculus II or beyond" },
-      { item: "calculus-courses", label: "3+ calculus courses" },
+      { item: "ceiling-q5-correct", label: "Calc II+ / 3+ courses and Q5 fully correct" },
+      { item: "highest-math", label: "Calculus II or beyond (old rule)" },
+      { item: "calculus-courses", label: "3+ calculus courses (old rule)" },
     ],
   },
   {
