@@ -3077,8 +3077,8 @@ export function ChatLogsSection({
         How they engage
       </h3>
       <p className="mt-0.5 text-sm text-[#5e5e57]">
-        Typed replies vs clicked quick replies, typical reply length, and how long they take to
-        answer the AI.
+        How many replies they typed, how long those replies usually were, and how long they take
+        to answer the AI.
       </p>
       {chat.engagement.length === 0 ? (
         <p className="mt-3 text-sm text-[#5e5e57]">No conversations yet.</p>
@@ -3089,7 +3089,7 @@ export function ChatLogsSection({
               <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
                 <th className="px-5 py-2.5 font-semibold">Participant</th>
                 <th className="px-3 py-2.5 font-semibold">Moves (wrong)</th>
-                <th className="px-3 py-2.5 font-semibold">Typed / quick replies</th>
+                <th className="px-3 py-2.5 font-semibold">Typed replies</th>
                 <th className="px-3 py-2.5 font-semibold">Median reply</th>
                 <th className="px-3 py-2.5 font-semibold">Median time to reply</th>
                 <th className="px-5 py-2.5 font-semibold">Judged insufficient</th>
@@ -3103,7 +3103,7 @@ export function ChatLogsSection({
                     {e.moves} ({e.wrong})
                   </td>
                   <td className="px-3 py-3 text-stone-800">
-                    {e.typedReplies} / {e.quickReplies}
+                    {e.typedReplies}
                   </td>
                   <td className="px-3 py-3 text-stone-800">
                     {e.medianReplyChars == null ? "—" : `${Math.round(e.medianReplyChars)} chars`}
