@@ -1872,6 +1872,7 @@ export function DataQuality({
                 <thead>
                   <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
                     <th className="px-5 py-2.5 text-left font-semibold">Participant</th>
+                    <th className="px-3 py-2.5 text-left font-semibold">Arm</th>
                     {FLAG_SECTIONS.map((sec) => (
                       <th key={sec.key} className="px-3 py-2.5 text-right font-semibold">
                         {sec.label}
@@ -1884,6 +1885,9 @@ export function DataQuality({
                   {flaggedPeople.map(({ id, answers }) => (
                     <tr key={id} className="border-t border-[#ecece8]">
                       <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{id}</td>
+                      <td className="px-3 py-3">
+                        <ArmTag arm={armOf.get(id) ?? null} />
+                      </td>
                       {FLAG_SECTIONS.map((sec) => (
                         <td key={sec.key} className="px-3 py-3 text-right">
                           <FlagCount n={answers.filter((a) => sectionOf(a.step) === sec.key).length} />
@@ -1896,6 +1900,7 @@ export function DataQuality({
                   ))}
                   <tr className="border-t border-[#d6d6d0] bg-[#fafaf8]">
                     <td className="px-5 py-3 text-[13px] font-semibold text-stone-900">Total</td>
+                    <td />
                     {FLAG_SECTIONS.map((sec) => (
                       <td key={sec.key} className="px-3 py-3 text-right">
                         <FlagCount n={flaggedAnswers.filter((a) => sectionOf(a.step) === sec.key).length} strong />
