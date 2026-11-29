@@ -123,7 +123,6 @@ export const MENU: MenuItem[] = [
   { id: "pre-survey", label: "Pre-survey", sub: true },
   { id: "post-survey", label: "Post-survey", sub: true },
   { id: "chat-logs", label: "Chat logs" },
-  { id: "chat-struggle", label: "Where they struggle", sub: true },
   { id: "chat-engagement", label: "How they engage", sub: true },
   { id: "chat-feedback", label: "AI feedback quality", sub: true },
   { id: "chat-transcripts", label: "Transcripts", sub: true },
@@ -3073,49 +3072,6 @@ export function ChatLogsSection({
         The Apply Rubric conversations with the AI professor and student, agent arm, completers
         only ({chat.participants} {chat.participants === 1 ? "participant" : "participants"}).
       </p>
-
-      <h3 id="chat-struggle" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
-        Where they struggle
-      </h3>
-      <p className="mt-0.5 text-sm text-[#5e5e57]">
-        Per rubric criterion, most wrong moves first. A move is dropping the criterion on a step or
-        marking it pass / fail.
-      </p>
-      {chat.struggle.length === 0 ? (
-        <p className="mt-3 text-sm text-[#5e5e57]">No conversations yet.</p>
-      ) : (
-        <div className={`${CARD} mt-3 overflow-x-auto`}>
-          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                <th className="px-5 py-2.5 font-semibold">Criterion</th>
-                <th className="px-3 py-2.5 font-semibold">Wrong moves</th>
-                <th className="px-3 py-2.5 font-semibold">Right first time</th>
-                <th className="px-5 py-2.5 font-semibold">Explanations judged insufficient</th>
-              </tr>
-            </thead>
-            <tbody>
-              {chat.struggle.map((c) => (
-                <tr key={c.criterionId} className="border-t border-[#ecece8] align-top">
-                  <td className="px-5 py-3 text-stone-900">
-                    <MathDisplay className="inline" text={c.label} />
-                  </td>
-                  <td className="px-3 py-3 text-stone-800">
-                    {c.wrong} of {c.moves} ({ratio(c.wrong, c.moves)})
-                    <MiniBar value={c.moves ? c.wrong / c.moves : 0} color={agent} />
-                  </td>
-                  <td className="px-3 py-3 text-stone-800">
-                    {c.firstTryRight} of {c.threads}
-                  </td>
-                  <td className="px-5 py-3 text-stone-800">
-                    {c.insufficient} of {c.judged} ({ratio(c.insufficient, c.judged)})
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
 
       <h3 id="chat-engagement" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
         How they engage
