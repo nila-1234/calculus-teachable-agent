@@ -1546,6 +1546,29 @@ function DropNote({ children }: { children: ReactNode }) {
   return <p className="ml-[186px] mt-1.5 text-[13px] text-[#5e5e57]">↳ {children}</p>;
 }
 
+/** The study sections the flag table breaks down by, in order. */
+const FLAG_SECTIONS = [
+  { key: "pretest", label: "Pre-test" },
+  { key: "instruction", label: "Instruction" },
+  { key: "posttest", label: "Post-test" },
+  { key: "post", label: "Post-survey" },
+] as const;
+
+/** Which study section a keystroke answer's step belongs to. */
+function sectionOf(step: string): string {
+  if (step === "pretest" || step === "posttest" || step === "post") return step;
+  if (/^\d+$/.test(step) || step.startsWith("lesson-") || step === "instruction") return "instruction";
+  return "other";
+}
+
+function FlagCount({ n, strong }: { n: number; strong?: boolean }) {
+  return n === 0 ? (
+    <span className="text-[#b9b9b2]">–</span>
+  ) : (
+    <span className={strong ? "font-semibold text-stone-900" : "text-stone-900"}>{n}</span>
+  );
+}
+
 /**
  * The Data quality section body. Screening covers everyone who opened it;
  * AI-use flags cover eligible participants only, limited to `filter`'s arm.
@@ -1835,6 +1858,61 @@ export function DataQuality({
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {/* Where the flags happened, per participant and study section. */}
+        {flaggedPeople.length > 0 && (
+          <div className="mt-6">
+            <h4 className="text-[15px] font-semibold text-stone-900">Flags by section</h4>
+            <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+              Flagged answers per participant, in each part of the study.
+            </p>
+            <div className={`${CARD} mt-3 overflow-x-auto`}>
+              <table className="w-full min-w-[620px] border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                    <th className="px-5 py-2.5 text-left font-semibold">Participant</th>
+                    {FLAG_SECTIONS.map((sec) => (
+                      <th key={sec.key} className="px-3 py-2.5 text-right font-semibold">
+                        {sec.label}
+                      </th>
+                    ))}
+                    <th className="px-5 py-2.5 text-right font-semibold">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {flaggedPeople.map(({ id, answers }) => (
+                    <tr key={id} className="border-t border-[#ecece8]">
+                      <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{id}</td>
+                      {FLAG_SECTIONS.map((sec) => (
+                        <td key={sec.key} className="px-3 py-3 text-right">
+                          <FlagCount n={answers.filter((a) => sectionOf(a.step) === sec.key).length} />
+                        </td>
+                      ))}
+                      <td className="px-5 py-3 text-right">
+                        <FlagCount n={answers.length} strong />
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-[#d6d6d0] bg-[#fafaf8]">
+                    <td className="px-5 py-3 text-[13px] font-semibold text-stone-900">Total</td>
+                    {FLAG_SECTIONS.map((sec) => (
+                      <td key={sec.key} className="px-3 py-3 text-right">
+                        <FlagCount n={flaggedAnswers.filter((a) => sectionOf(a.step) === sec.key).length} strong />
+                      </td>
+                    ))}
+                    <td className="px-5 py-3 text-right">
+                      <FlagCount n={flaggedAnswers.length} strong />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            {flaggedAnswers.some((a) => sectionOf(a.step) === "other") && (
+              <p className="mt-2 text-[12px] text-[#5e5e57]">
+                Totals also include flags from screening or the pre-survey.
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -2694,10 +2772,14 @@ export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
                     v === 0 ? (
                       <span className="text-[#b9b9b2]">–</span>
                     ) : (
-                      <span className="whitespace-nowrap font-semibold text-stone-900">
-                        {v}
-                        {extra && <span className="font-normal text-[#6b6b63]"> · {extra}</span>}
-                      </span>
+                      // The number alone on its line, so it lines up with the
+                      // column; any detail goes on a small line underneath.
+                      <>
+                        <span className="font-semibold text-stone-900">{v}</span>
+                        {extra && (
+                          <span className="block whitespace-nowrap text-[12px] text-[#6b6b63]">{extra}</span>
+                        )}
+                      </>
                     );
                   return (
                     <tr key={r.subjectId} className="border-t border-[#ecece8] align-top">
