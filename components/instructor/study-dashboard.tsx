@@ -116,8 +116,8 @@ export const MENU: MenuItem[] = [
   { id: "time", label: "Time" },
   { id: "data-quality", label: "Data quality" },
   { id: "screening", label: "Screening", sub: true },
-  { id: "ai-flags", label: "AI-use flags", sub: true },
   { id: "excluded", label: "Excluded", sub: true },
+  { id: "ai-flags", label: "AI-use flags", sub: true },
   { id: "ai-performance", label: "AI use vs performance" },
   { id: "surveys", label: "Surveys" },
   { id: "pre-survey", label: "Pre-survey", sub: true },
@@ -1526,6 +1526,7 @@ export function DataQuality({
   aiCheck,
   completed,
   excluded = [],
+  excludedList,
   filter,
   screeningHref,
   flaggedHref,
@@ -1543,6 +1544,8 @@ export function DataQuality({
    * completed the study add a final funnel step: included in the analysis.
    */
   excluded?: { arm: string | null; label: string; completed: boolean }[];
+  /** "Excluded from analysis", shown between screening and the AI-use flags. */
+  excludedList?: ReactNode;
   filter: Arm | null;
 }) {
   const [whoOpen, setWhoOpen] = useState(false);
@@ -1731,6 +1734,8 @@ export function DataQuality({
       </div>
 
       {/* ---------------------------------------------------- AI-use flags */}
+      {excludedList}
+
       <div id="ai-flags" className="mt-10 scroll-mt-6">
         <h3 className="text-lg font-semibold text-stone-900">AI-use flags</h3>
         <p className="mt-0.5 text-sm text-[#5e5e57]">

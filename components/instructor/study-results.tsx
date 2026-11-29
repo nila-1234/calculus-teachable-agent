@@ -610,15 +610,17 @@ export default function StudyResults({
                         }
                       }
                       excluded={summary.exclusions}
+                      excludedList={
+                        summary.exclusions && (
+                          <ExcludedList rows={summary.exclusions} shown={!!summary.showExcluded} />
+                        )
+                      }
                       filter={filters.quality}
                       screeningHref={hrefFor("screening")}
                       flaggedHref={hrefFor("answers", "&flagged=1")}
                     />
                   ) : (
                     <p className="mt-3 text-sm text-stone-500">No screening data yet.</p>
-                  )}
-                  {summary.exclusions && (
-                    <ExcludedList rows={summary.exclusions} shown={!!summary.showExcluded} />
                   )}
                 </section>
 
