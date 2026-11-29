@@ -1,0 +1,219 @@
+"use client";
+
+import { useState } from "react";
+import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
+import Button from "@/components/button";
+import MathDisplay from "@/components/math-display";
+import type { WorkedBeat, WorkedExample } from "@/lib/tutorial/worked-example";
+
+/**
+ * The professor's worked-example click-through (see lib/tutorial/worked-example).
+ * Scripted: each beat is a professor line, then one action from the participant
+ * (pick the criterion for a step, or mark it Pass / Fail) with fixed feedback.
+ * Nothing is logged — this is the instructor demo.
+ */
+
+type Turn = { who: "professor" | "you"; text: string; ok?: boolean };
+
+/** What a wrong choice does: show a hint and let them retry, or not be clickable. */
+export type WrongChoiceMode = "hint" | "disabled";
+
+export default function WorkedExampleDemo({
+  example,
+  wrongChoices,
+}: {
+  example: WorkedExample;
+  wrongChoices: WrongChoiceMode;
+}) {
+  const { beats, steps, criteria } = example;
+  const [beatIndex, setBeatIndex] = useState(0);
+  // Whether the current beat's action has been done (correctly).
+  const [beatDone, setBeatDone] = useState(beats[0]?.kind === "say");
+  const [placed, setPlaced] = useState<Record<number, string>>({});
+  const [marked, setMarked] = useState<Record<number, "pass" | "fail">>({});
+  const [turns, setTurns] = useState<Turn[]>(
+    beats[0] ? [{ who: "professor", text: beats[0].professor }] : []
+  );
+
+  const finished = beatIndex >= beats.length;
+  const beat: WorkedBeat | undefined = beats[beatIndex];
+  const activeStep = beat && beat.kind !== "say" ? beat.step : beat?.step;
+
+  const criterionLabel = (id: string) => criteria.find((c) => c.id === id)?.label ?? id;
+
+  const next = () => {
+    const i = beatIndex + 1;
+    setBeatIndex(i);
+    if (i < beats.length) {
+      setBeatDone(beats[i].kind === "say");
+      setTurns((t) => [...t, { who: "professor", text: beats[i].professor }]);
+    } else {
+      setTurns((t) => [...t, { who: "professor", text: example.outro }]);
+    }
+  };
+
+  const choose = (step: number, criterionId: string) => {
+    if (!beat || beat.kind !== "place" || beat.step !== step || beatDone) return;
+    const ok = criterionId === steps[step].criterionId;
+    setTurns((t) => [
+      ...t,
+      { who: "you", text: `Step ${step + 1}: “${criterionLabel(criterionId)}”` },
+      { who: "professor", text: ok ? beat.correct : beat.hint, ok },
+    ]);
+    if (ok) {
+      setPlaced((p) => ({ ...p, [step]: criterionId }));
+      setBeatDone(true);
+    }
+  };
+
+  const mark = (step: number, status: "pass" | "fail") => {
+    if (!beat || beat.kind !== "mark" || beat.step !== step || beatDone) return;
+    const ok = status === steps[step].status;
+    setTurns((t) => [
+      ...t,
+      { who: "you", text: `Step ${step + 1}: ${status === "pass" ? "Pass" : "Fail"}` },
+      { who: "professor", text: ok ? beat.correct : beat.hint, ok },
+    ]);
+    if (ok) {
+      setMarked((m) => ({ ...m, [step]: status }));
+      setBeatDone(true);
+    }
+  };
+
+  const restart = () => {
+    setBeatIndex(0);
+    setBeatDone(beats[0]?.kind === "say");
+    setPlaced({});
+    setMarked({});
+    setTurns(beats[0] ? [{ who: "professor", text: beats[0].professor }] : []);
+  };
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      {/* The student's answer, one card per step */}
+      <div className="rounded-2xl border-2 border-stone-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-lg font-bold text-stone-800">{example.studentName}</h3>
+          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+            Worked example
+          </span>
+        </div>
+        <p className="mt-1 text-sm leading-6 text-stone-500">{example.intro}</p>
+        <div className="mt-3 rounded-xl bg-stone-50 p-3 text-sm text-stone-700">
+          <MathDisplay text={example.question} className="text-sm text-stone-700" />
+        </div>
+
+        <ol className="mt-4 space-y-3">
+          {steps.map((s, i) => {
+            const isActive = !finished && activeStep === i;
+            const canPlace = isActive && beat?.kind === "place" && !beatDone;
+            const canMark = isActive && beat?.kind === "mark" && !beatDone;
+            const placedId = placed[i];
+            const status = marked[i];
+            return (
+              <li
+                key={i}
+                className={`rounded-xl border-2 p-3 transition-colors ${
+                  isActive ? "border-lime-500 bg-lime-50/40" : "border-stone-100"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xs font-bold text-stone-600">
+                    {i + 1}
+                  </span>
+                  <MathDisplay text={s.text} className="text-base text-stone-800" />
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2 pl-9">
+                  <select
+                    aria-label={`Criterion for step ${i + 1}`}
+                    value={placedId ?? ""}
+                    disabled={!canPlace}
+                    onChange={(e) => e.target.value && choose(i, e.target.value)}
+                    className="h-9 min-w-0 flex-1 rounded-lg border-2 border-stone-200 bg-white px-2 text-sm text-stone-700 disabled:bg-stone-50 disabled:text-stone-500"
+                  >
+                    <option value="">Which criterion does this step show?</option>
+                    {criteria.map((c) => (
+                      <option
+                        key={c.id}
+                        value={c.id}
+                        disabled={wrongChoices === "disabled" && c.id !== s.criterionId}
+                      >
+                        {c.label.replace(/\\\(|\\\)/g, "")}
+                      </option>
+                    ))}
+                  </select>
+                  {(["pass", "fail"] as const).map((st) => {
+                    const chosen = status === st;
+                    const blocked =
+                      !canMark || (wrongChoices === "disabled" && st !== s.status);
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={blocked && !chosen}
+                        onClick={() => mark(i, st)}
+                        className={`inline-flex h-9 items-center gap-1 rounded-lg border-2 px-3 text-xs font-bold transition-colors disabled:cursor-not-allowed ${
+                          chosen
+                            ? st === "pass"
+                              ? "border-green-600 bg-green-50 text-green-700"
+                              : "border-red-600 bg-red-50 text-red-700"
+                            : "border-stone-200 bg-white text-stone-500 enabled:hover:border-stone-400 disabled:opacity-50"
+                        }`}
+                      >
+                        {st === "pass" ? <CheckIcon /> : <Cross2Icon />}
+                        {st === "pass" ? "Pass" : "Fail"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {/* The professor's side: the scripted conversation */}
+      <div className="flex flex-col rounded-2xl border-2 border-stone-200 bg-white p-4 shadow-sm">
+        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
+          {example.professorName}
+        </p>
+        <div className="mt-3 flex-1 space-y-2">
+          {turns.map((t, i) =>
+            t.who === "professor" ? (
+              <div
+                key={i}
+                className={`rounded-xl rounded-tl-none px-3.5 py-2.5 text-sm leading-6 ${
+                  t.ok === false
+                    ? "bg-amber-50 text-amber-900"
+                    : t.ok
+                      ? "bg-green-50 text-green-900"
+                      : "bg-sky-50 text-sky-900"
+                }`}
+              >
+                <MathDisplay text={t.text} className="text-sm leading-6" />
+              </div>
+            ) : (
+              <div key={i} className="flex justify-end">
+                <div className="max-w-[85%] rounded-xl rounded-tr-none bg-stone-100 px-3.5 py-2 text-xs text-stone-600">
+                  <MathDisplay text={t.text} className="text-xs" />
+                </div>
+              </div>
+            )
+          )}
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          {finished ? (
+            <Button onClick={restart} variant="secondary">
+              Restart
+            </Button>
+          ) : (
+            <Button onClick={next} disabled={!beatDone}>
+              {beatIndex === beats.length - 1 ? "Finish" : "Next"}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

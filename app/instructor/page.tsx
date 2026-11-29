@@ -30,6 +30,13 @@ const instructorTools = [
     icon: BarChartIcon,
   },
   {
+    href: "/instructor/worked-example",
+    title: "Worked example (demo)",
+    description:
+      "Proposed tutorial before Alex: Prof. Phoenix grades two steps with the participant — one error, then correct logic. Not in the study yet.",
+    icon: Pencil2Icon,
+  },
+  {
     href: "/instructor/generate",
     title: "Generate instruction set",
     description:
