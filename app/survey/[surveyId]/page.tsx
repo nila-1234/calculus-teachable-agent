@@ -28,9 +28,12 @@ import {
 } from "@/lib/prolific";
 import { PREVIEW_PARAM, isPreviewActive } from "@/lib/preview";
 import {
+  AI_CHECK_ITEM,
+  applyCeilingCheck,
   evaluateEligibility,
   isScreenedOut,
   recordScreeningOutcome,
+  type CeilingCheck,
 } from "@/lib/surveys/eligibility";
 
 function SurveyPageContent() {
@@ -74,6 +77,8 @@ function SurveyPageContent() {
     "checking"
   );
   const [answers, setAnswers] = useState<SurveyAnswers>({});
+  // Screening: grading Q5 for someone over the ceiling (a few seconds).
+  const [ceilingChecking, setCeilingChecking] = useState(false);
 
   const items = useMemo(
     () => (survey ? survey.sections.flatMap((section) => section.items) : []),
@@ -153,15 +158,36 @@ function SurveyPageContent() {
     });
   };
 
-  const handleSubmit = () => {
-    if (!canSubmit && !preview) return;
+  const handleSubmit = async () => {
+    if ((!canSubmit && !preview) || ceilingChecking) return;
 
     // Screening decides eligibility and leaves the normal flow entirely.
     // It is deliberately never marked complete: it has no completion screen to
     // return to, and marking it meant coming back showed that screen instead of
     // the questions.
     if (survey.id === "screening") {
-      const eligibility = evaluateEligibility(answers);
+      let eligibility = evaluateEligibility(answers);
+
+      // Over the ceiling (Calc II+ / 3+ courses) and otherwise eligible: grade
+      // Q5, and screen out only if it is already fully correct. A failed check
+      // admits them (applyCeilingCheck).
+      let ceilingCheck: CeilingCheck | null = null;
+      if (eligibility.needsCeilingCheck) {
+        setCeilingChecking(true);
+        try {
+          const res = await fetch("/api/screening-ceiling-check", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ answer: answers[AI_CHECK_ITEM] ?? "", form: pretestForm }),
+          });
+          ceilingCheck = (await res.json()) as CeilingCheck;
+        } catch (err) {
+          ceilingCheck = { status: "error", error: err instanceof Error ? err.message : String(err) };
+        }
+        eligibility = applyCeilingCheck(eligibility, ceilingCheck);
+        setCeilingChecking(false);
+      }
+
       if (!preview) recordScreeningOutcome(eligibility.eligible);
 
       logEvent("screening_completed", survey.id, {
@@ -171,6 +197,9 @@ function SurveyPageContent() {
         eligible: eligibility.eligible,
         failed_items: eligibility.failedItems,
         reasons: eligibility.reasons,
+        // The ceiling self-reports chosen, and the Q5 grade that decided them.
+        ceiling_hits: eligibility.ceilingHits,
+        ceiling_check: ceilingCheck,
       });
 
       if (preview) {
@@ -221,8 +250,11 @@ function SurveyPageContent() {
                     submit, you will not be able to go back and change them.
                   </span>
                 )}
-                <Button onClick={handleSubmit} disabled={!canSubmit && !preview}>
-                  Submit survey
+                <Button
+                  onClick={() => void handleSubmit()}
+                  disabled={(!canSubmit && !preview) || ceilingChecking}
+                >
+                  {ceilingChecking ? "Checking your answers…" : "Submit survey"}
                 </Button>
               </div>
             </div>
