@@ -36,8 +36,10 @@ test("AI evidence counts only pasted text that stayed in the answer", () => {
     ks("P", "pretest:2.2", "pretest", { keypresses: 5, pastes: 1, pasted_chars: 120, text: "x".repeat(118) }),
     // Deleted again: 186 pasted, but a 7-character typed answer is all that's left.
     ks("P", "question:1:explanation", "5", { keypresses: 30, pastes: 2, pasted_chars: 186, text: "y - x 2" }),
-    // Chat reply missing its last key (tracker bug): not evidence.
+    // Chat reply missing its last key (tracker bug): tolerated, not a flag.
     ks("P", "discussion:Prof:crit#1", "5", { keypresses: 1, pastes: 0, text: "ok" }),
+    // Chat reply with far more characters than keys and no paste: counted.
+    ks("P", "discussion:Prof:crit#2", "5", { keypresses: 2, pastes: 0, text: "the derivative is here" }),
   ];
   const [row] = buildAiPerformance(docs, []);
   assert.equal(row.testAnswersWithPaste, 1);
@@ -75,4 +77,16 @@ test("chat analysis: wrong moves, first-try rate, judgments, replies and next-mo
   const insufficient = chat.feedback.find((f) => f.type === "insufficient")!;
   assert.deepEqual([probe.source, probe.followedByMove, probe.nextRight], ["template", 1, 1]);
   assert.deepEqual([insufficient.source, insufficient.followedByMove, insufficient.nextRight], ["model", 1, 1]);
+});
+
+test("one extra character is tolerated (tracker misses the last key); two is a flag", async () => {
+  const { buildAiCheck } = await import("./ai-check");
+  const box = (qid: string, keypresses: number, text: string) =>
+    ev("S", "keystroke_log", "5", { qid, keypresses, pastes: 0, text });
+  const check = buildAiCheck([
+    box("discussion:Prof:crit", 1, "ok"), // 2 chars, 1 key: the glitch
+    box("discussion:Prof:crit#1", 7, "because"), // exact
+    box("pretest:2.2", 3, "hello"), // 5 chars, 3 keys: flagged
+  ]);
+  assert.deepEqual(check.flagged.map((a) => a.qid), ["pretest:2.2"]);
 });

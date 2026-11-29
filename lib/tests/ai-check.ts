@@ -6,7 +6,9 @@ import type { LogDoc } from "./report";
  *
  *  1. Logging — every text answer's keystroke_log (components/keystroke-tracker).
  *  2. Flagging — an answer is flagged if there was MORE THAN ONE paste event,
- *     or the final answer has MORE CHARACTERS THAN KEYS PRESSED. Characters
+ *     or the final answer has MORE CHARACTERS THAN KEYS PRESSED (beyond a
+ *     one-character tolerance, TYPING_TOLERANCE — the tracker can miss the
+ *     last key of a box that is sent or left quickly). Characters
  *     entered with the on-screen math keypad count as typed here, since the
  *     keypad has no keystrokes and would otherwise flag every keypad user.
  *  3. Manual review — flagged answers are listed (and exported as
@@ -51,6 +53,13 @@ export type AiCheck = {
 const MAX_TEXT = 1500;
 
 /**
+ * Characters an answer may have beyond the keys logged before it counts as
+ * "more characters than keys pressed": the tracker can miss the last key (it
+ * counts key releases, and sending or leaving the box can come first).
+ */
+export const TYPING_TOLERANCE = 1;
+
+/**
  * Every logged answer with its keystroke counts and flags (latest log per
  * participant and answer). buildAiCheck keeps only the flagged ones; the
  * answers export needs them all.
@@ -89,7 +98,10 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
       text: text.slice(0, MAX_TEXT),
       at: d.timestamp ?? "",
       flagPaste: pastes > 1,
-      flagTooShort: text.length > keypresses + keypadChars,
+      // One extra character is tolerated: the tracker counts a key when it is
+      // released, so a key still held when the box is sent or left is missed
+      // (seen as "ok" logged with 1 key). Two or more is a flag.
+      flagTooShort: text.length > keypresses + keypadChars + TYPING_TOLERANCE,
     };
   });
 

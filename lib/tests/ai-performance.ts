@@ -1,5 +1,5 @@
 import type { GradedSubmission, LogDoc } from "./report";
-import { keystrokeAnswers, type KeystrokeAnswer } from "./ai-check";
+import { keystrokeAnswers, TYPING_TOLERANCE, type KeystrokeAnswer } from "./ai-check";
 import { fullFlowSubjects } from "./export";
 import { exclusionFor, type ExclusionCategory } from "./exclusions";
 
@@ -43,7 +43,7 @@ const isChat = (a: KeystrokeAnswer) => a.qid.startsWith("discussion:");
 const isTest = (a: KeystrokeAnswer) => a.step === "pretest" || a.step === "posttest";
 /** Final text not explained by typing or the keypad: pasted text remains. */
 const keepsPaste = (a: KeystrokeAnswer) =>
-  a.pastedChars > 0 && a.chars > a.keypresses + a.keypadChars;
+  a.pastedChars > 0 && a.chars > a.keypresses + a.keypadChars + TYPING_TOLERANCE;
 
 export function buildAiPerformance(
   docs: LogDoc[],

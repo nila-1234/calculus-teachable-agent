@@ -18,7 +18,7 @@ import {
 } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
 import { GOAL_LABELS, type Insights, type ItemStat } from "@/lib/tests/insights";
-import type { AiCheck } from "@/lib/tests/ai-check";
+import { TYPING_TOLERANCE, type AiCheck } from "@/lib/tests/ai-check";
 import type { ScreeningOutcomes, ScreeningPerson } from "@/lib/tests/screening-outcomes";
 import type { ConvTurn, SurveyItemSummary } from "@/lib/tests/flow";
 
@@ -1389,13 +1389,42 @@ function CsvLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-/** Where an answer was given, in words: "post-test Q2.2", "screening Q5". */
-function whereAnswered(step: string, qid: string): string {
-  const id = qid.includes(":") ? qid.split(":").pop()! : qid;
-  if (step === "pretest") return `pre-test Q${id}`;
-  if (step === "posttest") return `post-test Q${id}`;
-  if (step === "screening") return id === "q1a" ? "screening Q5" : `screening ${id}`;
-  return [step, id].filter(Boolean).join(" ");
+/** Short names for the open-ended survey questions. */
+const SURVEY_BOX_NAMES: Record<string, string> = {
+  learned: "What did you learn",
+  difficult: "What was confusing or difficult",
+  comments: "Other comments",
+};
+
+/** Drops \( \) math delimiters so criterion names read as plain text. */
+const plainMath = (s: string) => s.replace(/\\[()]/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * Where an answer was given, in plain words, from the keystroke tracker's
+ * answer id: "Pre-test Q2.1 (explanation)", "Post-survey · What did you
+ * learn", "Apply Rubric chat with Prof. Phoenix · <criterion> (reply 2)".
+ */
+export function whereAnswered(step: string, qid: string): string {
+  const [base, seg] = qid.split("#");
+  const parts = base.split(":");
+  const reply = seg ? ` (reply ${Number(seg) + 1})` : "";
+  const [head, ...rest] = parts;
+  if (head === "pretest" || head === "posttest") {
+    const [item, sub] = rest;
+    return `${head === "pretest" ? "Pre-test" : "Post-test"} Q${item}${sub ? ` (${sub})` : ""}`;
+  }
+  if (head === "pre" || head === "post") {
+    const name = SURVEY_BOX_NAMES[rest[0]] ?? rest[0];
+    return `${head === "pre" ? "Pre-survey" : "Post-survey"} · ${name}`;
+  }
+  if (head === "screening") return rest[0] === "q1a" ? "Screening Q5" : `Screening · ${rest[0]}`;
+  if (head === "discussion") {
+    const [speaker, ...criterion] = rest;
+    return `Apply Rubric chat with ${speaker} · ${plainMath(criterion.join(":"))}${reply}`;
+  }
+  if (head === "question") return `Create the question · part ${rest[0]} ${rest[1] ?? ""}`.trim();
+  if (step.startsWith("lesson-")) return `Lesson ${step.slice(7)} · ${plainMath(rest.join(":") || head)}`;
+  return plainMath([step, base].filter(Boolean).join(" · "));
 }
 
 /** Plain-language "why" for one person who didn't continue past screening. */
@@ -1740,7 +1769,8 @@ export function DataQuality({
         <h3 className="text-lg font-semibold text-stone-900">AI-use flags</h3>
         <p className="mt-0.5 text-sm text-[#5e5e57]">
           Eligible participants only. An answer is flagged if it has more than one
-          paste, or more characters than keys pressed.
+          paste, or at least two more characters than keys pressed (a one-character
+          difference is a known tracker glitch and is ignored).
         </p>
         <div className="mt-1">
           <CsvLink href={flaggedHref}>Download flagged answers (CSV)</CsvLink>
@@ -1775,9 +1805,18 @@ export function DataQuality({
                 {flaggedPeople.map(({ id, answers }) => {
                   const reasons = answers.map((a) => {
                     const where = whereAnswered(a.step, a.qid);
-                    return a.flagPaste
-                      ? `${a.pastes} pastes in ${where}`
-                      : `More characters than keys in ${where} (${a.chars} vs ${a.keypresses + a.keypadChars})`;
+                    const typed = a.keypresses + a.keypadChars;
+                    if (a.flagPaste) {
+                      // A paste that was deleted again: say so, so it isn't read
+                      // as pasted work (the final answer was typed).
+                      const kept = a.chars > typed + TYPING_TOLERANCE;
+                      return `${a.pastes} pastes (${a.pastedChars} chars) in ${where}${
+                        kept
+                          ? ""
+                          : ` — pasted text likely deleted again: the final answer (${a.chars} chars) fits the ${typed} keys typed`
+                      }`;
+                    }
+                    return `${a.chars - typed} more characters than keys in ${where} (${a.chars} vs ${typed})`;
                   });
                   return (
                     <tr key={id} className="border-t border-[#ecece8] align-top">
