@@ -671,13 +671,15 @@ export default function StudyResults({
                         .map(
                           (p): TranscriptPerson => ({
                             id: p.subjectId,
-                            items: p.instruction.agentTasks.flatMap((t) =>
-                              t.items.map((it) => ({
-                                title: `${t.task} · ${it.title}`,
+                            tasks: p.instruction.agentTasks.map((t) => ({
+                              task: t.task,
+                              summary: t.summary,
+                              items: t.items.map((it) => ({
+                                title: it.title,
                                 outcome: it.outcome,
                                 turns: it.turns,
-                              }))
-                            ),
+                              })),
+                            })),
                           })
                         )}
                     />

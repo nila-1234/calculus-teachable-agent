@@ -2778,7 +2778,12 @@ export type ChatData = {
 
 export type TranscriptPerson = {
   id: string;
-  items: { title: string; outcome: string; turns: ConvTurn[] }[];
+  /** The agent instruction's tasks, in order, each with its conversations. */
+  tasks: {
+    task: string;
+    summary: string;
+    items: { title: string; outcome: string; turns: ConvTurn[] }[];
+  }[];
 };
 
 const FEEDBACK_LABELS: Record<string, string> = {
@@ -2799,17 +2804,88 @@ function MiniBar({ value, color }: { value: number; color: string }) {
   );
 }
 
-const SPEAKER: Record<ConvTurn["speaker"], string> = {
-  participant: "Participant",
-  professor: "Professor",
-  student: "Student",
-  system: "System",
+/** What one "conversation" is in each task, so the breakdown is clear. */
+const TASK_UNITS: Record<string, string> = {
+  Question: "One conversation per blank of the question: each pick, the explanation, and the AI's feedback.",
+  "Create Rubric": "One conversation per rubric submission: what was included or left out, and the AI's feedback.",
+  "Apply Rubric":
+    "One conversation per criterion, on one student's answer, for one decision — which step it goes on, or whether it passes.",
 };
+
+type Status = { label: string; bg: string; ink: string };
+
+/** How a conversation went, from the participant's graded moves. */
+function statusOf(turns: ConvTurn[]): Status | null {
+  const moves = turns.filter((t) => t.speaker === "participant" && t.kind === "action" && t.correct != null);
+  if (!moves.length) return null;
+  const wrong = moves.filter((m) => m.correct === false).length;
+  const endedRight = moves[moves.length - 1].correct === true;
+  if (endedRight && wrong === 0) return { label: "Right first time", bg: "#eef5e2", ink: "#2c4d07" };
+  if (endedRight) return { label: `Right after ${wrong} wrong`, bg: "#fbf1c2", ink: "#5c4a00" };
+  return { label: "Never right", bg: "#f1e3e3", ink: "#8a2b2b" };
+}
+
+const AI_NAME: Record<string, string> = { professor: "Professor", student: "Student" };
+
+/** One turn, laid out like a chat: AI left, participant replies right, moves as ✓/✗ lines. */
+function Turn({ t }: { t: ConvTurn }) {
+  if (t.speaker === "system") {
+    return (
+      <p className="py-0.5 text-center text-[12px] italic text-[#6b6b63]">
+        <MathDisplay className="inline" text={t.text} />
+      </p>
+    );
+  }
+  if (t.speaker === "participant" && t.kind === "action") {
+    const mark = t.correct === true ? "✓" : t.correct === false ? "✗" : "•";
+    const color = t.correct === true ? "#2c4d07" : t.correct === false ? "#8a2b2b" : "#6b6b63";
+    return (
+      <div className="flex items-start justify-end gap-2 py-0.5 text-[13px]">
+        <span className="max-w-[80%] text-right text-stone-700">
+          <MathDisplay className="inline" text={t.text} />
+        </span>
+        <span aria-hidden className="w-4 shrink-0 text-center font-bold" style={{ color }}>
+          {mark}
+        </span>
+      </div>
+    );
+  }
+  if (t.speaker === "participant") {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[80%] rounded-[14px] rounded-br-[4px] bg-[#eef5e2] px-3.5 py-2 text-[13px] text-stone-900">
+          <MathDisplay className="inline whitespace-pre-wrap" text={t.text} />
+        </div>
+      </div>
+    );
+  }
+  const name = AI_NAME[t.speaker] ?? t.speaker;
+  return (
+    <div className="flex items-start gap-2">
+      <span
+        aria-hidden
+        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-700 text-[11px] font-bold text-white"
+      >
+        {name[0]}
+      </span>
+      <div className="max-w-[80%]">
+        <p className="text-[11px] text-[#6b6b63]">
+          {name}
+          {t.kind === "scripted" ? " · template" : t.kind === "llm" ? " · AI-written" : ""}
+        </p>
+        <div className="mt-0.5 rounded-[14px] rounded-tl-[4px] border border-[#ecece8] bg-white px-3.5 py-2 text-[13px] text-stone-800">
+          <MathDisplay className="inline whitespace-pre-wrap" text={t.text} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Transcripts({ people }: { people: TranscriptPerson[] }) {
   const [who, setWho] = useState(people[0]?.id ?? "");
   const person = people.find((p) => p.id === who) ?? people[0];
   if (!person) return <p className="mt-3 text-sm text-[#5e5e57]">No agent-arm completers yet.</p>;
+  const total = person.tasks.reduce((n, t) => n + t.items.length, 0);
   return (
     <div className="mt-3">
       <label className="flex flex-wrap items-center gap-2 text-sm text-[#5e5e57]">
@@ -2825,42 +2901,68 @@ function Transcripts({ people }: { people: TranscriptPerson[] }) {
             </option>
           ))}
         </select>
-        <span>{person.items.length} conversations, one per criterion and decision</span>
+        <span>
+          {total} conversations across {person.tasks.length} tasks
+        </span>
       </label>
-      <div className="mt-3 space-y-2">
-        {person.items.map((it, i) => (
-          <details key={i} className={`${CARD} group`}>
-            <summary className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3 text-[14px]">
-              <span className="text-stone-900">
-                <MathDisplay className="inline" text={it.title} />
-                {it.outcome && <span className="block text-[12px] text-[#6b6b63]">{it.outcome}</span>}
-              </span>
-              <span className="shrink-0 text-[12px] text-[#6b6b63]">{it.turns.length} turns</span>
-            </summary>
-            <div className="space-y-1.5 border-t border-[#ecece8] px-5 py-3">
-              {it.turns.map((t, j) => (
-                <div
-                  key={j}
-                  className={`rounded-[10px] px-3 py-2 text-[13px] ${
-                    t.speaker === "participant"
-                      ? "bg-[#f7f7f4] text-stone-900"
-                      : t.speaker === "system"
-                        ? "italic text-[#6b6b63]"
-                        : "border border-[#ecece8] bg-white text-stone-800"
-                  }`}
-                >
-                  <span className="mr-2 text-[11px] font-semibold uppercase tracking-wider text-[#6b6b63]">
-                    {SPEAKER[t.speaker]}
-                    {t.kind === "scripted" ? " · template" : t.kind === "llm" ? " · AI-written" : ""}
-                    {t.correct === true ? " · right" : t.correct === false ? " · wrong" : ""}
-                  </span>
-                  <MathDisplay className="inline whitespace-pre-wrap" text={t.text} />
-                </div>
-              ))}
+
+      {person.tasks.map((task, ti) => {
+        const statuses = task.items.map((it) => statusOf(it.turns));
+        const firstTime = statuses.filter((st) => st?.label === "Right first time").length;
+        const scored = statuses.filter(Boolean).length;
+        return (
+          <div key={task.task} className="mt-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-[15px] font-semibold text-stone-900">
+                <span className="mr-2 text-[#6b6b63]">{ti + 1}.</span>
+                {task.task}
+                <span className="ml-2 text-[13px] font-normal text-[#5e5e57]">
+                  · {task.items.length} {task.items.length === 1 ? "conversation" : "conversations"}
+                </span>
+              </h4>
+              {scored > 0 && (
+                <span className="text-[13px] text-[#5e5e57]">
+                  {firstTime} of {scored} right first time
+                </span>
+              )}
             </div>
-          </details>
-        ))}
-      </div>
+            <p className="mt-0.5 text-[13px] text-[#5e5e57]">{TASK_UNITS[task.task] ?? task.summary}</p>
+            <div className="mt-2 space-y-2">
+              {task.items.map((it, i) => {
+                const st = statuses[i];
+                return (
+                  <details key={i} className={CARD}>
+                    <summary className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3">
+                      <span className="min-w-0 text-[14px] text-stone-900">
+                        <MathDisplay className="inline" text={it.title} />
+                        {it.outcome && (
+                          <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{it.outcome}</span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {st && (
+                          <span
+                            className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+                            style={{ background: st.bg, color: st.ink }}
+                          >
+                            {st.label}
+                          </span>
+                        )}
+                        <span className="whitespace-nowrap text-[12px] text-[#6b6b63]">{it.turns.length} turns</span>
+                      </span>
+                    </summary>
+                    <div className="space-y-2.5 border-t border-[#ecece8] bg-[#fafaf8] px-5 py-4">
+                      {it.turns.map((t, j) => (
+                        <Turn key={j} t={t} />
+                      ))}
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -3014,7 +3116,8 @@ export function ChatLogsSection({
         Transcripts
       </h3>
       <p className="mt-0.5 text-sm text-[#5e5e57]">
-        Every conversation, per criterion and decision, in order.
+        Grouped by task, in the order the participant did them. Open a conversation to read it:
+        the AI on the left, the participant on the right, with each move marked ✓ or ✗.
       </p>
       <Transcripts people={transcripts} />
     </>
