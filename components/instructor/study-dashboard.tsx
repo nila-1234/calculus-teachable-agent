@@ -20,7 +20,7 @@ import MathDisplay from "@/components/math-display";
 import { GOAL_LABELS, type Insights, type ItemStat } from "@/lib/tests/insights";
 import type { AiCheck } from "@/lib/tests/ai-check";
 import type { ScreeningOutcomes, ScreeningPerson } from "@/lib/tests/screening-outcomes";
-import type { SurveyItemSummary } from "@/lib/tests/flow";
+import type { ConvTurn, SurveyItemSummary } from "@/lib/tests/flow";
 
 /* ------------------------------------------------------------------ arms -- */
 
@@ -117,9 +117,16 @@ export const MENU: MenuItem[] = [
   { id: "data-quality", label: "Data quality" },
   { id: "screening", label: "Screening", sub: true },
   { id: "ai-flags", label: "AI-use flags", sub: true },
+  { id: "excluded", label: "Excluded", sub: true },
+  { id: "ai-performance", label: "AI use vs performance" },
   { id: "surveys", label: "Surveys" },
   { id: "pre-survey", label: "Pre-survey", sub: true },
   { id: "post-survey", label: "Post-survey", sub: true },
+  { id: "chat-logs", label: "Chat logs" },
+  { id: "chat-struggle", label: "Where they struggle", sub: true },
+  { id: "chat-engagement", label: "How they engage", sub: true },
+  { id: "chat-feedback", label: "AI feedback quality", sub: true },
+  { id: "chat-transcripts", label: "Transcripts", sub: true },
   { id: "participants", label: "Full flow per participant" },
   { id: "downloads", label: "Downloads" },
 ];
@@ -200,6 +207,8 @@ const SECTION_EMOJI: Record<string, string> = {
   time: "⏱️",
   "data-quality": "🔍",
   surveys: "📋",
+  "ai-performance": "🤖",
+  "chat-logs": "💬",
   participants: "🧭",
   downloads: "📥",
 };
@@ -2453,6 +2462,516 @@ export function DownloadsPanel({
         </a>
       </p>
       <p className="mt-3 text-xs text-[#6b6b63]">Generated {new Date(generatedAt).toLocaleString()}</p>
+    </>
+  );
+}
+
+/* ---------------------------------------------------- excluded (quality) -- */
+
+export type ExcludedRow = {
+  id: string;
+  label: string;
+  reason: string;
+  approved: string;
+  arm: string | null;
+  completed: boolean;
+};
+
+/** Data quality: who is left out of the analysis, and why. */
+export function ExcludedList({ rows, shown }: { rows: ExcludedRow[]; shown: boolean }) {
+  return (
+    <div id="excluded" className="mt-10 scroll-mt-6">
+      <h3 className="text-lg font-semibold text-stone-900">Excluded from analysis</h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        Their data is kept, and they still count in the funnel above and in the exports.{" "}
+        {shown
+          ? "“Show excluded” is on, so they are included in the figures on this page right now."
+          : "They are left out of every other figure unless “Show excluded” is on."}
+      </p>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-sm text-[#5e5e57]">Nobody is excluded.</p>
+      ) : (
+        <div className={`${CARD} mt-4 overflow-x-auto`}>
+          <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                <th className="px-5 py-2.5 font-semibold">Participant</th>
+                <th className="px-3 py-2.5 font-semibold">Arm</th>
+                <th className="px-3 py-2.5 font-semibold">Why</th>
+                <th className="px-5 py-2.5 font-semibold">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-[#ecece8] align-top">
+                  <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{r.id}</td>
+                  <td className="px-3 py-3">
+                    <ArmTag arm={r.arm} />
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">
+                    <span className="rounded-full bg-[#ecebe6] px-2.5 py-0.5 text-[13px] font-medium text-stone-800">
+                      {r.label}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-stone-800">
+                    {r.reason}
+                    <span className="block text-[12px] text-[#6b6b63]">Approved {r.approved}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------- AI use vs performance -- */
+
+export type AiPerfRow = {
+  subjectId: string;
+  arm: string | null;
+  excluded: string | null;
+  pre: number | null;
+  post: number | null;
+  max: number | null;
+  gain: number | null;
+  testAnswersWithPaste: number;
+  testPastedChars: number;
+  instructionAnswersWithPaste: number;
+  pastedThenDeleted: number;
+  chatShortFlags: number;
+  totalPastedChars: number;
+};
+
+const EXCLUDED_LABEL: Record<string, string> = {
+  "timed-out": "Timed out",
+  "minimal-effort": "Minimal effort",
+  "ai-use": "Clear AI use",
+};
+
+/** A tiny scatter: AI evidence (x) against post-test score (y), arm-coloured. */
+function AiScatter({ rows }: { rows: AiPerfRow[] }) {
+  const pts = rows.filter((r) => r.post != null && r.max != null);
+  const maxX = Math.max(4, ...pts.map((r) => r.testAnswersWithPaste + r.instructionAnswersWithPaste));
+  const maxY = Math.max(1, ...pts.map((r) => r.max ?? 0));
+  const W = 520;
+  const H = 220;
+  const pad = { l: 40, r: 16, t: 12, b: 36 };
+  const x = (v: number) => pad.l + (v / maxX) * (W - pad.l - pad.r);
+  const y = (v: number) => H - pad.b - (v / maxY) * (H - pad.t - pad.b);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[560px]" role="img" aria-label="AI evidence against post-test score">
+      {[0, 0.5, 1].map((f) => (
+        <g key={f}>
+          <line x1={pad.l} x2={W - pad.r} y1={y(maxY * f)} y2={y(maxY * f)} stroke="#ecece8" />
+          <text x={pad.l - 6} y={y(maxY * f) + 4} textAnchor="end" fontSize="11" fill="#6b6b63">
+            {Math.round(maxY * f)}
+          </text>
+        </g>
+      ))}
+      {Array.from({ length: maxX + 1 }, (_, i) => (
+        <text key={i} x={x(i)} y={H - pad.b + 16} textAnchor="middle" fontSize="11" fill="#6b6b63">
+          {i}
+        </text>
+      ))}
+      <text x={(W + pad.l) / 2} y={H - 4} textAnchor="middle" fontSize="11" fill="#5e5e57">
+        Answers still holding pasted text (tests + instruction)
+      </text>
+      {pts.map((r) => {
+        const color = ARMS.find((a) => a.key === r.arm)?.color ?? "#8a8a83";
+        const cx = x(r.testAnswersWithPaste + r.instructionAnswersWithPaste);
+        const cy = y(r.post!);
+        return (
+          <circle
+            key={r.subjectId}
+            cx={cx}
+            cy={cy}
+            r={7}
+            fill={r.excluded ? "white" : color}
+            stroke={color}
+            strokeWidth={2.5}
+          >
+            <title>
+              {`${r.subjectId} · post ${r.post}/${r.max}${r.excluded ? ` · excluded (${EXCLUDED_LABEL[r.excluded] ?? r.excluded})` : ""}`}
+            </title>
+          </circle>
+        );
+      })}
+    </svg>
+  );
+}
+
+/**
+ * AI use next to performance, for every completer — excluded ones included and
+ * marked (hollow dots), since they are the point of the comparison.
+ */
+export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
+  return (
+    <>
+      <p className="mt-1 text-sm text-[#5e5e57]">
+        Every completer, including excluded ones (hollow dots). Only pasted text that stayed in
+        an answer counts as evidence; pastes that were deleted again are listed separately.
+      </p>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-sm text-[#5e5e57]">No completers yet</p>
+      ) : (
+        <>
+          <div className={`${CARD} mt-4 p-6`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[15px] font-semibold text-stone-900">Post-test score vs AI evidence</p>
+              <div className="flex items-center gap-4 text-[13px] text-[#5e5e57]">
+                {ARMS.map((a) => (
+                  <span key={a.key} className="inline-flex items-center gap-1.5">
+                    <Swatch arm={a.key} className="h-2.5 w-2.5" />
+                    {a.label}
+                  </span>
+                ))}
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full border-2 border-stone-500 bg-white" /> Excluded
+                </span>
+              </div>
+            </div>
+            <div className="mt-3">
+              <AiScatter rows={rows} />
+            </div>
+          </div>
+          <div className={`${CARD} mt-4 overflow-x-auto`}>
+            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                  <th className="px-5 py-2.5 font-semibold">Participant</th>
+                  <th className="px-3 py-2.5 font-semibold">Arm</th>
+                  <th className="px-3 py-2.5 font-semibold">Pre → post</th>
+                  <th className="px-3 py-2.5 font-semibold">Test answers with pasted text</th>
+                  <th className="px-3 py-2.5 font-semibold">Instruction answers with pasted text</th>
+                  <th className="px-3 py-2.5 font-semibold">Pasted, then deleted</th>
+                  <th className="px-5 py-2.5 font-semibold" title="The tracker can miss the last key of a quickly sent chat reply, so these are not reliable evidence.">
+                    Chat flags*
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.subjectId} className="border-t border-[#ecece8] align-top">
+                    <td className="px-5 py-3">
+                      <span className="font-mono text-[13px] text-stone-900">{r.subjectId}</span>
+                      {r.excluded && (
+                        <span className="ml-2 whitespace-nowrap rounded-full bg-[#ecebe6] px-2 py-0.5 text-[12px] text-stone-700">
+                          Excluded · {EXCLUDED_LABEL[r.excluded] ?? r.excluded}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <ArmTag arm={r.arm} />
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-stone-800">
+                      {r.pre != null && r.post != null ? (
+                        <>
+                          {r.pre} → {r.post} / {r.max}
+                          <span className="ml-1.5 font-bold text-stone-900">
+                            {r.gain === 0 ? "0" : `${r.gain! > 0 ? "+" : "−"}${Math.abs(r.gain!)}`}
+                          </span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-stone-800">
+                      {r.testAnswersWithPaste}
+                      {r.testPastedChars > 0 && (
+                        <span className="text-[#6b6b63]"> ({r.testPastedChars.toLocaleString()} chars)</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-stone-800">{r.instructionAnswersWithPaste}</td>
+                    <td className="px-3 py-3 text-stone-800">{r.pastedThenDeleted}</td>
+                    <td className="px-5 py-3 text-[#6b6b63]">{r.chatShortFlags}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[12px] text-[#5e5e57]">
+            * Chat flags count chat replies with more characters than keys pressed. The keystroke
+            tracker can miss the last key of a quickly sent reply, so these are not reliable
+            evidence until that is fixed.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------- chat logs -- */
+
+export type ChatData = {
+  participants: number;
+  struggle: {
+    criterionId: string;
+    label: string;
+    moves: number;
+    wrong: number;
+    firstTryRight: number;
+    threads: number;
+    insufficient: number;
+    judged: number;
+  }[];
+  engagement: {
+    subjectId: string;
+    moves: number;
+    wrong: number;
+    typedReplies: number;
+    quickReplies: number;
+    medianReplyChars: number | null;
+    medianReplySeconds: number | null;
+    insufficient: number;
+    judged: number;
+  }[];
+  feedback: { type: string; source: "template" | "model"; lines: number; followedByMove: number; nextRight: number }[];
+};
+
+export type TranscriptPerson = {
+  id: string;
+  items: { title: string; outcome: string; turns: ConvTurn[] }[];
+};
+
+const FEEDBACK_LABELS: Record<string, string> = {
+  probe: "Probe (asks the TA to explain)",
+  sufficient: "After a sufficient explanation",
+  insufficient: "After an insufficient explanation",
+  insufficient_2nd: "Second insufficient explanation",
+  "mode 2": "Older “Are you sure?” flow",
+};
+
+const ratio = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+
+function MiniBar({ value, color }: { value: number; color: string }) {
+  return (
+    <div className="mt-1 h-1.5 rounded-full bg-[#f1f1ee]">
+      <div className="h-1.5 rounded-full" style={{ width: `max(4px, ${value * 100}%)`, background: color }} />
+    </div>
+  );
+}
+
+const SPEAKER: Record<ConvTurn["speaker"], string> = {
+  participant: "Participant",
+  professor: "Professor",
+  student: "Student",
+  system: "System",
+};
+
+function Transcripts({ people }: { people: TranscriptPerson[] }) {
+  const [who, setWho] = useState(people[0]?.id ?? "");
+  const person = people.find((p) => p.id === who) ?? people[0];
+  if (!person) return <p className="mt-3 text-sm text-[#5e5e57]">No agent-arm completers yet.</p>;
+  return (
+    <div className="mt-3">
+      <label className="flex flex-wrap items-center gap-2 text-sm text-[#5e5e57]">
+        Participant
+        <select
+          value={person.id}
+          onChange={(e) => setWho(e.target.value)}
+          className="h-9 rounded-lg border border-[#e1e1dc] bg-white px-2 font-mono text-[13px] text-stone-900"
+        >
+          {people.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.id}
+            </option>
+          ))}
+        </select>
+        <span>{person.items.length} conversations, one per criterion and decision</span>
+      </label>
+      <div className="mt-3 space-y-2">
+        {person.items.map((it, i) => (
+          <details key={i} className={`${CARD} group`}>
+            <summary className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3 text-[14px]">
+              <span className="text-stone-900">
+                <MathDisplay className="inline" text={it.title} />
+                {it.outcome && <span className="block text-[12px] text-[#6b6b63]">{it.outcome}</span>}
+              </span>
+              <span className="shrink-0 text-[12px] text-[#6b6b63]">{it.turns.length} turns</span>
+            </summary>
+            <div className="space-y-1.5 border-t border-[#ecece8] px-5 py-3">
+              {it.turns.map((t, j) => (
+                <div
+                  key={j}
+                  className={`rounded-[10px] px-3 py-2 text-[13px] ${
+                    t.speaker === "participant"
+                      ? "bg-[#f7f7f4] text-stone-900"
+                      : t.speaker === "system"
+                        ? "italic text-[#6b6b63]"
+                        : "border border-[#ecece8] bg-white text-stone-800"
+                  }`}
+                >
+                  <span className="mr-2 text-[11px] font-semibold uppercase tracking-wider text-[#6b6b63]">
+                    {SPEAKER[t.speaker]}
+                    {t.kind === "scripted" ? " · template" : t.kind === "llm" ? " · AI-written" : ""}
+                    {t.correct === true ? " · right" : t.correct === false ? " · wrong" : ""}
+                  </span>
+                  <MathDisplay className="inline whitespace-pre-wrap" text={t.text} />
+                </div>
+              ))}
+            </div>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Agent-arm chats in Apply Rubric: where participants struggle, how they
+ * engage, which AI feedback is followed by a right move, and full transcripts.
+ */
+export function ChatLogsSection({
+  chat,
+  transcripts,
+}: {
+  chat: ChatData;
+  transcripts: TranscriptPerson[];
+}) {
+  const agent = ARMS[0].color;
+  return (
+    <>
+      <p className="mt-1 text-sm text-[#5e5e57]">
+        The Apply Rubric conversations with the AI professor and student, agent arm, completers
+        only ({chat.participants} {chat.participants === 1 ? "participant" : "participants"}).
+      </p>
+
+      <h3 id="chat-struggle" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+        Where they struggle
+      </h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        Per rubric criterion, most wrong moves first. A move is dropping the criterion on a step or
+        marking it pass / fail.
+      </p>
+      {chat.struggle.length === 0 ? (
+        <p className="mt-3 text-sm text-[#5e5e57]">No conversations yet.</p>
+      ) : (
+        <div className={`${CARD} mt-3 overflow-x-auto`}>
+          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                <th className="px-5 py-2.5 font-semibold">Criterion</th>
+                <th className="px-3 py-2.5 font-semibold">Wrong moves</th>
+                <th className="px-3 py-2.5 font-semibold">Right first time</th>
+                <th className="px-5 py-2.5 font-semibold">Explanations judged insufficient</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chat.struggle.map((c) => (
+                <tr key={c.criterionId} className="border-t border-[#ecece8] align-top">
+                  <td className="px-5 py-3 text-stone-900">
+                    <MathDisplay className="inline" text={c.label} />
+                  </td>
+                  <td className="px-3 py-3 text-stone-800">
+                    {c.wrong} of {c.moves} ({ratio(c.wrong, c.moves)})
+                    <MiniBar value={c.moves ? c.wrong / c.moves : 0} color={agent} />
+                  </td>
+                  <td className="px-3 py-3 text-stone-800">
+                    {c.firstTryRight} of {c.threads}
+                  </td>
+                  <td className="px-5 py-3 text-stone-800">
+                    {c.insufficient} of {c.judged} ({ratio(c.insufficient, c.judged)})
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h3 id="chat-engagement" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+        How they engage
+      </h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        Typed replies vs clicked quick replies, typical reply length, and how long they take to
+        answer the AI.
+      </p>
+      {chat.engagement.length === 0 ? (
+        <p className="mt-3 text-sm text-[#5e5e57]">No conversations yet.</p>
+      ) : (
+        <div className={`${CARD} mt-3 overflow-x-auto`}>
+          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                <th className="px-5 py-2.5 font-semibold">Participant</th>
+                <th className="px-3 py-2.5 font-semibold">Moves (wrong)</th>
+                <th className="px-3 py-2.5 font-semibold">Typed / quick replies</th>
+                <th className="px-3 py-2.5 font-semibold">Median reply</th>
+                <th className="px-3 py-2.5 font-semibold">Median time to reply</th>
+                <th className="px-5 py-2.5 font-semibold">Judged insufficient</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chat.engagement.map((e) => (
+                <tr key={e.subjectId} className="border-t border-[#ecece8]">
+                  <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{e.subjectId}</td>
+                  <td className="px-3 py-3 text-stone-800">
+                    {e.moves} ({e.wrong})
+                  </td>
+                  <td className="px-3 py-3 text-stone-800">
+                    {e.typedReplies} / {e.quickReplies}
+                  </td>
+                  <td className="px-3 py-3 text-stone-800">
+                    {e.medianReplyChars == null ? "—" : `${Math.round(e.medianReplyChars)} chars`}
+                  </td>
+                  <td className="px-3 py-3 text-stone-800">{fmtDuration(e.medianReplySeconds)}</td>
+                  <td className="px-5 py-3 text-stone-800">
+                    {e.insufficient} of {e.judged}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h3 id="chat-feedback" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+        AI feedback quality
+      </h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        For each kind of AI line: how often the participant&apos;s next move on that criterion was
+        right. Fixed templates and AI-written lines are shown separately.
+      </p>
+      {chat.feedback.length === 0 ? (
+        <p className="mt-3 text-sm text-[#5e5e57]">No conversations yet.</p>
+      ) : (
+        <div className={`${CARD} mt-3 overflow-x-auto`}>
+          <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                <th className="px-5 py-2.5 font-semibold">AI line</th>
+                <th className="px-3 py-2.5 font-semibold">Written by</th>
+                <th className="px-3 py-2.5 font-semibold">Lines</th>
+                <th className="px-5 py-2.5 font-semibold">Next move right</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chat.feedback.map((f) => (
+                <tr key={`${f.type}|${f.source}`} className="border-t border-[#ecece8]">
+                  <td className="px-5 py-3 text-stone-900">{FEEDBACK_LABELS[f.type] ?? f.type}</td>
+                  <td className="px-3 py-3 text-stone-800">{f.source === "template" ? "Template" : "AI"}</td>
+                  <td className="px-3 py-3 text-stone-800">{f.lines}</td>
+                  <td className="px-5 py-3 text-stone-800">
+                    {f.nextRight} of {f.followedByMove} ({ratio(f.nextRight, f.followedByMove)})
+                    <MiniBar value={f.followedByMove ? f.nextRight / f.followedByMove : 0} color={agent} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h3 id="chat-transcripts" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+        Transcripts
+      </h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        Every conversation, per criterion and decision, in order.
+      </p>
+      <Transcripts people={transcripts} />
     </>
   );
 }
