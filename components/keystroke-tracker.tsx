@@ -46,12 +46,24 @@ type Log = {
 
 type Field = HTMLTextAreaElement | HTMLInputElement;
 
+/**
+ * Pages and fields that are never tracked. The consent form asks for the
+ * participant's full name, which must not end up in the analysis logs (the
+ * consent text promises names are kept separate, in `consents`). Any field can
+ * also opt out with `data-no-track`.
+ */
+const UNTRACKED_PATHS = ["/consent"];
+
+const isUntracked = (el: Element): boolean =>
+  !!el.closest("[data-no-track]") ||
+  UNTRACKED_PATHS.some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`));
+
 const isTextField = (target: EventTarget | null): target is Field => {
-  if (target instanceof HTMLTextAreaElement) return true;
-  return (
-    target instanceof HTMLInputElement &&
-    ["text", "search", "number", "email", "url", ""].includes(target.type)
-  );
+  const field =
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLInputElement &&
+      ["text", "search", "number", "email", "url", ""].includes(target.type));
+  return field && !isUntracked(target as Element);
 };
 
 /** The study step a field belongs to, as used for scenario_id elsewhere. */
