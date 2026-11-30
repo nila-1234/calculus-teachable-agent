@@ -60,6 +60,17 @@ const MAX_TEXT = 1500;
 export const TYPING_TOLERANCE = 1;
 
 /**
+ * Keystroke logs from the consent form. The tracker no longer records that page
+ * (it asks for the participant's name), but runs from before the fix did, so
+ * the analysis ignores any that are still stored.
+ */
+export function isConsentLog(d: LogDoc): boolean {
+  const path = String(d.data?.path ?? "");
+  const qid = String(d.data?.qid ?? "");
+  return d.scenario_id === "consent" || path.startsWith("/consent") || qid.startsWith("/consent");
+}
+
+/**
  * Every logged answer with its keystroke counts and flags (latest log per
  * participant and answer). buildAiCheck keeps only the flagged ones; the
  * answers export needs them all.
@@ -79,7 +90,7 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
   // A box left empty (e.g. a chat box after its message was sent) is not an answer.
   const nonEmpty = [...latest.values()].filter((d) => String(d.data?.text ?? "").trim());
 
-  const answers: KeystrokeAnswer[] = nonEmpty.map((d) => {
+  const answers: KeystrokeAnswer[] = nonEmpty.filter((d) => !isConsentLog(d)).map((d) => {
     const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
     const text = String(d.data?.text ?? "");
     const keypresses = n(d.data?.keypresses);

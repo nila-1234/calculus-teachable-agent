@@ -456,6 +456,10 @@ export function buildScreeningSheet(
       paste_check: !finished ? "" : p.failedItems.includes("q1a") ? "fail" : "pass",
       chars_pasted: finished ? p.q5PastedChars : "",
       screened_out_reasons: p.failedItems.map((i) => SCREEN_REASONS[i]?.label ?? i).join("; "),
+      ceiling_hits: p.ceilingHits.join("; "),
+      ceiling_check: !p.ceilingCheck ? (p.ceilingHits.length ? "not_needed" : "") : p.ceilingCheck.status,
+      ceiling_q5_points:
+        p.ceilingCheck?.status === "graded" ? `${p.ceilingCheck.points}/${p.ceilingCheck.maxPoints}` : "",
       q1a_score: item?.points ?? "",
       q1a_max: item?.maxPoints ?? "",
     };
@@ -481,6 +485,9 @@ export function buildScreeningSheet(
       "paste_check",
       "chars_pasted",
       "screened_out_reasons",
+      "ceiling_hits",
+      "ceiling_check",
+      "ceiling_q5_points",
       "q1a_score",
       "q1a_max",
       ...criteria.map((c) => `q1a_${snake(c)}`),

@@ -1,6 +1,8 @@
 import type { LogDoc } from "./report";
 import {
   AI_CHECK_ITEM,
+  CEILING_Q5_CORRECT,
+  type CeilingCheck,
   SKILL_CHECK_ANSWERS,
 } from "@/lib/surveys/eligibility";
 import { parseTyping, TYPING_SUFFIX } from "@/lib/surveys/types";
@@ -17,8 +19,14 @@ export type ScreenGroup = "high" | "low" | "ai";
 
 /** Each failed screening item, as a reason category. */
 export const SCREEN_REASONS: Record<string, { label: string; group: ScreenGroup }> = {
-  "highest-math": { label: "Too advanced: highest math is Calculus II or beyond", group: "high" },
-  "calculus-courses": { label: "Too advanced: 3 or more calculus courses", group: "high" },
+  // Current ceiling rule: over the ceiling AND Q5 already fully correct.
+  [CEILING_Q5_CORRECT]: {
+    label: "Too advanced: Calculus II+ / 3+ courses and Q5 already fully correct",
+    group: "high",
+  },
+  // Earlier rule (self-report alone screened out); kept for older runs.
+  "highest-math": { label: "Too advanced (old rule): highest math is Calculus II or beyond", group: "high" },
+  "calculus-courses": { label: "Too advanced (old rule): 3 or more calculus courses", group: "high" },
   algebra_check: { label: "Algebra check wrong", group: "low" },
   power_rule_check: { label: "Power-rule check wrong", group: "low" },
   // Screening Q5 (item q1a): the worked optimization problem — the Q1a of the
@@ -61,6 +69,10 @@ export type ScreeningPerson = {
    * starts (after the pre-test), so anyone who stopped earlier has none.
    */
   arm: string | null;
+  /** Ceiling self-reports chosen (Calc II+ / 3+ courses), if any. */
+  ceilingHits: string[];
+  /** The Q5 grade that decided someone over the ceiling (null if not needed). */
+  ceilingCheck: CeilingCheck | null;
   pretestForm: string | null;
   /** The furthest step reached in the whole flow. */
   furthest: string;
@@ -140,6 +152,11 @@ export function buildScreeningOutcomes(docs: LogDoc[]): ScreeningOutcomes {
       q5Keystrokes: typing.keystrokes,
       q5Text: q5Text.slice(0, 1500),
       pretestForm: typeof form === "string" ? form : null,
+      ceilingHits: Array.isArray(data.ceiling_hits) ? data.ceiling_hits.map(String) : [],
+      ceilingCheck:
+        data.ceiling_check && typeof data.ceiling_check === "object"
+          ? (data.ceiling_check as CeilingCheck)
+          : null,
       arm: (() => {
         const c = [...sorted].reverse().find((d) => d.event === "condition_assigned")?.data
           ?.condition;
