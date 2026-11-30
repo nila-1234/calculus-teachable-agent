@@ -3186,7 +3186,7 @@ const FEEDBACK_LABELS: Record<string, string> = {
   probe: "Probe (asks the TA to explain)",
   sufficient: "After a sufficient explanation",
   insufficient: "After an insufficient explanation",
-  insufficient_2nd: "Second insufficient explanation",
+  insufficient_2nd: "After a second insufficient explanation (reveals the answer)",
   "mode 2": "Older “Are you sure?” flow",
 };
 
@@ -3445,7 +3445,7 @@ export function ChatLogsSection({
               <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
                 <th className="px-5 py-2.5 font-semibold">AI line</th>
                 <th className="px-3 py-2.5 font-semibold">Written by</th>
-                <th className="px-3 py-2.5 font-semibold">Lines</th>
+                <th className="px-3 py-2.5 font-semibold">Messages sent</th>
                 <th className="px-5 py-2.5 font-semibold">Next move right</th>
               </tr>
             </thead>
