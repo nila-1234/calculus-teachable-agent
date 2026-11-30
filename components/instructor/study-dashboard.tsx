@@ -7,7 +7,7 @@
  * section. Pure UI — every number comes from the /api/grading-export summary.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -2904,33 +2904,63 @@ function JudgedChip({ ok }: { ok: boolean }) {
   );
 }
 
+/** Rows grouped by participant, with an "All participants" group first once there are several. */
+function groupsOf(rows: Explanation[]): { key: string; label: string; pooled: boolean; rows: Explanation[] }[] {
+  const ids = [...new Set(rows.map((r) => r.subjectId))].sort();
+  const per = ids.map((id) => ({ key: id, label: id, pooled: false, rows: rows.filter((r) => r.subjectId === id) }));
+  return ids.length > 1
+    ? [{ key: "__all", label: "All participants", pooled: true, rows }, ...per]
+    : per;
+}
+
+/** A full-width row naming the participant a block of rows belongs to. */
+function GroupRow({ label, pooled, rows, span }: { label: string; pooled: boolean; rows: Explanation[]; span: number }) {
+  const bad = rows.filter((r) => !r.sufficient).length;
+  return (
+    <tr className="border-t border-[#d6d6d0] bg-[#f4f4f2]">
+      <td colSpan={span} className="px-5 py-2">
+        <span className={pooled ? "text-[13px] font-semibold text-stone-900" : "font-mono text-[13px] font-semibold text-stone-900"}>
+          {label}
+        </span>
+        <span className="ml-3 text-[12px] text-[#5e5e57]">
+          {bad} of {rows.length} judged insufficient
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/** The most common reply type; a tie is shown as "Mixed: …". */
+function dominantType(list: Explanation[]): string {
+  const counts = new Map<Explanation["replyType"], number>();
+  for (const r of list) counts.set(r.replyType, (counts.get(r.replyType) ?? 0) + 1);
+  const best = Math.max(0, ...counts.values());
+  const top = REPLY_TYPES.filter((t) => counts.get(t.key) === best).map((t) => t.label);
+  if (!top.length) return "";
+  const lower = (l: string) => l[0].toLowerCase() + l.slice(1);
+  return top.length === 1 ? top[0] : `Mixed: ${top.map(lower).join(" / ")}`;
+}
+
 /**
  * Why explanations were judged insufficient: by reply type, by criterion and
- * decision, and every judged explanation in order. Pooled across the agent-arm
- * participants shown.
+ * decision, and every judged explanation in order — each grouped by
+ * participant, with the pooled totals first once there are several.
  */
 function ExplanationsTables({ rows }: { rows: Explanation[] }) {
   if (rows.length === 0) return <p className="mt-3 text-sm text-[#5e5e57]">No judged explanations yet.</p>;
   const insufficient = rows.filter((r) => !r.sufficient).length;
-  const criteria = [...new Map(rows.map((r) => [r.criterionId, r.criterion])).entries()];
-  /** The most common reply type; a tie is shown as "Mixed: …". */
-  const dominant = (list: Explanation[]) => {
-    const counts = new Map<Explanation["replyType"], number>();
-    for (const r of list) counts.set(r.replyType, (counts.get(r.replyType) ?? 0) + 1);
-    const best = Math.max(0, ...counts.values());
-    const top = REPLY_TYPES.filter((t) => counts.get(t.key) === best).map((t) => t.label);
-    if (!top.length) return "";
-    const lower = (l: string) => l[0].toLowerCase() + l.slice(1);
-    return top.length === 1 ? top[0] : `Mixed: ${top.map(lower).join(" / ")}`;
-  };
-  const people = new Set(rows.map((r) => r.subjectId)).size;
+  const groups = groupsOf(rows);
+  const people = groups.filter((g) => !g.pooled).length;
+  const evidence = groups.filter((g) => !g.pooled);
+  const criteriaOf = (list: Explanation[]) => [...new Map(list.map((r) => [r.criterionId, r.criterion])).entries()];
 
   return (
     <>
       <p className="mt-0.5 text-sm text-[#5e5e57]">
-        {insufficient} of {rows.length} explanations were judged insufficient
-        {people > 1 ? `, across ${people} participants` : ""}. Replies are sorted into types by
-        simple keyword rules, so every type can be checked against the quotes below.
+        {insufficient} of {rows.length} explanations were judged insufficient, from {people}{" "}
+        {people === 1 ? "participant" : "participants"}. Each table is grouped by participant.
+        Replies are sorted into types by simple keyword rules, so every type can be checked against
+        the quotes below.
       </p>
 
       {/* 1. Why: by reply type */}
@@ -2946,30 +2976,34 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
             </tr>
           </thead>
           <tbody>
-            {REPLY_TYPES.map((t) => {
-              const list = rows.filter((r) => r.replyType === t.key);
-              const bad = list.filter((r) => !r.sufficient).length;
-              return (
-                <tr key={t.key} className="border-t border-[#ecece8] align-top">
-                  <td className="px-5 py-3">
-                    <span className="text-stone-900">{t.label}</span>
-                    <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{t.rule}</span>
-                  </td>
-                  <td className="px-3 py-3 text-right font-semibold text-stone-900">
-                    {list.length || <span className="font-normal text-[#b9b9b2]">–</span>}
-                  </td>
-                  <td className="px-3 py-3 text-right text-stone-800">
-                    {list.length ? `${bad} of ${list.length}` : <span className="text-[#b9b9b2]">–</span>}
-                  </td>
-                  <td className="px-5 py-3 text-[13px] text-stone-700">
-                    {[...new Set(list.map((r) => r.reply.trim()))]
-                      .slice(0, 2)
-                      .map((q) => `“${q}”`)
-                      .join("  ·  ") || <span className="text-[#b9b9b2]">–</span>}
-                  </td>
-                </tr>
-              );
-            })}
+            {groups.map((g) => (
+              <Fragment key={g.key}>
+                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={4} />
+                {REPLY_TYPES.map((t) => {
+                  const list = g.rows.filter((r) => r.replyType === t.key);
+                  if (!list.length) return null;
+                  const bad = list.filter((r) => !r.sufficient).length;
+                  return (
+                    <tr key={t.key} className="border-t border-[#ecece8] align-top">
+                      <td className="px-5 py-3">
+                        <span className="text-stone-900">{t.label}</span>
+                        <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{t.rule}</span>
+                      </td>
+                      <td className="px-3 py-3 text-right font-semibold text-stone-900">{list.length}</td>
+                      <td className="px-3 py-3 text-right text-stone-800">
+                        {bad} of {list.length}
+                      </td>
+                      <td className="px-5 py-3 text-[13px] text-stone-700">
+                        {[...new Set(list.map((r) => r.reply.trim()))]
+                          .slice(0, 2)
+                          .map((q) => `“${q}”`)
+                          .join("  ·  ")}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            ))}
           </tbody>
         </table>
       </div>
@@ -2992,47 +3026,51 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
             </tr>
           </thead>
           <tbody>
-            {criteria.map(([id, label]) => (
-              <tr key={id} className="border-t border-[#ecece8] align-top">
-                <td className="px-5 py-3 text-stone-900">
-                  <MathDisplay className="inline" text={label} />
-                </td>
-                {(["placement", "status"] as const).map((d) => {
-                  const list = rows.filter((r) => r.criterionId === id && r.decision === d);
-                  const bad = list.filter((r) => !r.sufficient).length;
-                  return (
-                    <td key={d} className="px-3 py-3">
-                      {list.length ? (
-                        <>
-                          <span className="font-semibold text-stone-900">
-                            {bad} of {list.length}
-                          </span>{" "}
-                          <span className="text-[#5e5e57]">insufficient</span>
-                          <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{dominant(list)}</span>
-                        </>
-                      ) : (
-                        <span className="text-[#b9b9b2]">–</span>
-                      )}
+            {groups.map((g) => (
+              <Fragment key={g.key}>
+                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={3} />
+                {criteriaOf(g.rows).map(([id, label]) => (
+                  <tr key={id} className="border-t border-[#ecece8] align-top">
+                    <td className="px-5 py-3 text-stone-900">
+                      <MathDisplay className="inline" text={label} />
                     </td>
-                  );
-                })}
-              </tr>
+                    {(["placement", "status"] as const).map((d) => {
+                      const list = g.rows.filter((r) => r.criterionId === id && r.decision === d);
+                      const bad = list.filter((r) => !r.sufficient).length;
+                      return (
+                        <td key={d} className="px-3 py-3">
+                          {list.length ? (
+                            <>
+                              <span className="font-semibold text-stone-900">
+                                {bad} of {list.length}
+                              </span>{" "}
+                              <span className="text-[#5e5e57]">insufficient</span>
+                              <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{dominantType(list)}</span>
+                            </>
+                          ) : (
+                            <span className="text-[#b9b9b2]">–</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </Fragment>
             ))}
           </tbody>
         </table>
       </div>
 
-      {/* 3. Evidence: every judged explanation */}
+      {/* 3. Evidence: every judged explanation, per participant */}
       <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Every judged explanation</h4>
       <p className="mt-0.5 text-[13px] text-[#5e5e57]">
-        In order. Alex’s answer is correct; Bea’s and Charlie’s contain mistakes.
+        Per participant, in order. Alex’s answer is correct; Bea’s and Charlie’s contain mistakes.
       </p>
       <div className={`${CARD} mt-2 overflow-x-auto`}>
         <table className="w-full min-w-[980px] border-collapse text-sm">
           <thead>
             <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-              {people > 1 && <th className="px-5 py-2.5 text-left font-semibold">Participant</th>}
-              <th className={`${people > 1 ? "px-3" : "px-5"} py-2.5 text-left font-semibold`}>Answer · criterion</th>
+              <th className="px-5 py-2.5 text-left font-semibold">Answer · criterion</th>
               <th className="px-3 py-2.5 text-left font-semibold">Decision</th>
               <th className="px-3 py-2.5 text-left font-semibold">Move</th>
               <th className="px-3 py-2.5 text-left font-semibold">What they wrote</th>
@@ -3041,49 +3079,49 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="border-t border-[#ecece8] align-top">
-                {people > 1 && (
-                  <td className="px-5 py-3 font-mono text-[12px] text-stone-700" title={r.subjectId}>
-                    {r.subjectId.slice(0, 8)}…
-                  </td>
-                )}
-                <td className={`${people > 1 ? "px-3" : "px-5"} py-3 text-[13px] text-stone-900`}>
-                  <span className="font-semibold">{r.answer}</span> ·{" "}
-                  <MathDisplay className="inline" text={r.criterion} />
-                </td>
-                <td className="whitespace-nowrap px-3 py-3 text-[13px] text-stone-700">{DECISION_LABEL[r.decision]}</td>
-                <td className="px-3 py-3 text-[13px]">
-                  {r.moveRight == null ? (
-                    <span className="text-[#b9b9b2]">–</span>
-                  ) : r.moveRight ? (
-                    <span className="font-bold text-[#2c4d07]">✓ right</span>
-                  ) : (
-                    <span className="font-bold text-[#8a2b2b]">✗ wrong</span>
-                  )}
-                </td>
-                <td className="px-3 py-3 text-[13px] text-stone-900">
-                  “{r.reply}”
-                  <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{REPLY_LABEL[r.replyType]}</span>
-                </td>
-                <td className="px-3 py-3">
-                  <JudgedChip ok={r.sufficient} />
-                </td>
-                <td className="px-5 py-3 text-[13px] text-stone-700">
-                  {r.aiNext ? (
-                    <>
-                      <MathDisplay className="inline" text={r.aiNext.length > 180 ? `${r.aiNext.slice(0, 180)}…` : r.aiNext} />
-                      {r.aiNextType && (
-                        <span className="mt-0.5 block text-[12px] text-[#6b6b63]">
-                          {FEEDBACK_LABELS[r.aiNextType] ?? r.aiNextType}
-                        </span>
+            {evidence.map((g) => (
+              <Fragment key={g.key}>
+                <GroupRow label={g.label} pooled={false} rows={g.rows} span={6} />
+                {g.rows.map((r, i) => (
+                  <tr key={i} className="border-t border-[#ecece8] align-top">
+                    <td className="px-5 py-3 text-[13px] text-stone-900">
+                      <span className="font-semibold">{r.answer}</span> ·{" "}
+                      <MathDisplay className="inline" text={r.criterion} />
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-[13px] text-stone-700">{DECISION_LABEL[r.decision]}</td>
+                    <td className="px-3 py-3 text-[13px]">
+                      {r.moveRight == null ? (
+                        <span className="text-[#b9b9b2]">–</span>
+                      ) : r.moveRight ? (
+                        <span className="font-bold text-[#2c4d07]">✓ right</span>
+                      ) : (
+                        <span className="font-bold text-[#8a2b2b]">✗ wrong</span>
                       )}
-                    </>
-                  ) : (
-                    <span className="text-[#b9b9b2]">–</span>
-                  )}
-                </td>
-              </tr>
+                    </td>
+                    <td className="px-3 py-3 text-[13px] text-stone-900">
+                      “{r.reply}”
+                      <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{REPLY_LABEL[r.replyType]}</span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <JudgedChip ok={r.sufficient} />
+                    </td>
+                    <td className="px-5 py-3 text-[13px] text-stone-700">
+                      {r.aiNext ? (
+                        <>
+                          <MathDisplay className="inline" text={r.aiNext.length > 180 ? `${r.aiNext.slice(0, 180)}…` : r.aiNext} />
+                          {r.aiNextType && (
+                            <span className="mt-0.5 block text-[12px] text-[#6b6b63]">
+                              {FEEDBACK_LABELS[r.aiNextType] ?? r.aiNextType}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[#b9b9b2]">–</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </Fragment>
             ))}
           </tbody>
         </table>
