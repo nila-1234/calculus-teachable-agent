@@ -128,7 +128,10 @@ function TestPageContent() {
     // browser-back out of the test would drop the participant at the intro and
     // let them walk forward over answers they had already committed — which
     // would defeat removing the Back button.
-    const stored = Number(sessionStorage.getItem(`test:${test.id}:progress`));
+    // No saved progress means a fresh start at the intro. (Number(null) is 0,
+    // which used to skip the intro and "resume" at the first question.)
+    const savedProgress = sessionStorage.getItem(`test:${test.id}:progress`);
+    const stored = savedProgress === null ? NaN : Number(savedProgress);
     const resumeAt = Number.isInteger(stored) && stored > -1 ? stored : null;
 
     queueMicrotask(() => {
