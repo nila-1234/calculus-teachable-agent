@@ -2888,6 +2888,14 @@ const REPLY_TYPES: { key: Explanation["replyType"]; label: string; rule: string 
 ];
 const REPLY_LABEL = Object.fromEntries(REPLY_TYPES.map((r) => [r.key, r.label])) as Record<Explanation["replyType"], string>;
 
+/** The rows of "What they wrote": insufficient explanations only, with clearer names. */
+const INSUFFICIENT_TYPES: { key: Explanation["replyType"]; label: string; rule: string; onlyIfAny?: boolean }[] = [
+  { key: "didnt-know", label: "Said they didn't know or guessed", rule: "“not sure”, “no idea”, “guess”, “don’t know”…" },
+  { key: "assumed-correct", label: "Assumed the AI student was right", rule: "“I assume…”, “answered correctly”, “the correct answer”…" },
+  { key: "reasoning", label: "Attempted to explain, but insufficiently", rule: "gave a reason the AI judged incomplete or off-target" },
+  { key: "owned-mistake", label: "Owned the mistake", rule: "“I made a mistake”, “wrong section”…", onlyIfAny: true },
+];
+
 const DECISION_LABEL: Record<Explanation["decision"], string> = {
   placement: "Which step",
   status: "Pass / fail",
@@ -3034,14 +3042,16 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
         the quotes below.
       </p>
 
-      {/* 1. Why: by reply type */}
+      {/* 1. Why: the explanations judged insufficient, by reply type */}
       <h4 className="mt-5 text-[15px] font-semibold text-stone-900">What they wrote</h4>
+      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+        Only the explanations judged insufficient, sorted by what the reply said.
+      </p>
       <div className={`${CARD} mt-2 overflow-x-auto`}>
-        <table className="w-full min-w-[680px] border-collapse text-sm">
+        <table className="w-full min-w-[620px] border-collapse text-sm">
           <thead>
             <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-              <th className="px-5 py-2.5 text-left font-semibold">Reply type</th>
-              <th className="px-3 py-2.5 text-right font-semibold">Explanations</th>
+              <th className="px-5 py-2.5 text-left font-semibold">What the reply said</th>
               <th className="px-3 py-2.5 text-right font-semibold">Judged insufficient</th>
               <th className="px-5 py-2.5 text-left font-semibold">Examples</th>
             </tr>
@@ -3049,26 +3059,26 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
           <tbody>
             {groups.map((g) => (
               <Fragment key={g.key}>
-                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={4} />
-                {REPLY_TYPES.map((t) => {
-                  const list = g.rows.filter((r) => r.replyType === t.key);
-                  if (!list.length) return null;
-                  const bad = list.filter((r) => !r.sufficient).length;
+                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={3} />
+                {INSUFFICIENT_TYPES.map((t) => {
+                  const list = g.rows.filter((r) => !r.sufficient && r.replyType === t.key);
+                  // "Owned the mistake" is shown only if one is ever judged insufficient,
+                  // so no insufficient explanation goes uncounted.
+                  if (t.onlyIfAny && !list.length) return null;
                   return (
                     <tr key={t.key} className="border-t border-[#ecece8] align-top">
                       <td className="px-5 py-3">
                         <span className="text-stone-900">{t.label}</span>
                         <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{t.rule}</span>
                       </td>
-                      <td className="px-3 py-3 text-right font-semibold text-stone-900">{list.length}</td>
-                      <td className="px-3 py-3 text-right text-stone-800">
-                        {bad} of {list.length}
+                      <td className="px-3 py-3 text-right font-semibold text-stone-900">
+                        {list.length || <span className="font-normal text-[#b9b9b2]">–</span>}
                       </td>
                       <td className="px-5 py-3 text-[13px] text-stone-700">
                         {[...new Set(list.map((r) => r.reply.trim()))]
                           .slice(0, 2)
                           .map((q) => `“${q}”`)
-                          .join("  ·  ")}
+                          .join("  ·  ") || <span className="text-[#b9b9b2]">–</span>}
                       </td>
                     </tr>
                   );
@@ -3078,6 +3088,14 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
           </tbody>
         </table>
       </div>
+      {rows.some((r) => r.sufficient) && (
+        <p className="mt-2 text-[12px] text-[#5e5e57]">
+          {rows.filter((r) => r.sufficient).length} explanation
+          {rows.filter((r) => r.sufficient).length === 1 ? " was" : "s were"} judged sufficient and
+          {rows.filter((r) => r.sufficient).length === 1 ? " is" : " are"} not counted here; see Every judged
+          explanation below.
+        </p>
+      )}
 
       {/* 2. Where: criteria x decision */}
       <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Where it happens</h4>
