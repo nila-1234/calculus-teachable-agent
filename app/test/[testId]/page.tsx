@@ -17,6 +17,8 @@ import type { FormId, TestAnswers, TestId, TestItemAnswer } from "@/lib/tests/ty
 const TEST_DESIGN_VERSION = 2;
 import { logEvent } from "@/lib/logger";
 import { PREVIEW_PARAM, isPreviewActive } from "@/lib/preview";
+import { fieldTypingFor } from "@/lib/keystroke-store";
+import { evaluatePretestGate, recordPretestStop } from "@/lib/tests/pretest-gate";
 
 /** Whole seconds from an ISO time until now (called from event handlers). */
 function secondsSince(iso: string): number {
@@ -59,7 +61,13 @@ function TestPageContent() {
   const screenShownAt = useRef<string | null>(null);
   useEffect(() => {
     screenShownAt.current = screenIndex >= 0 ? new Date().toISOString() : null;
-  }, [screenIndex]);
+    // When the first question was shown, for the pre-test gate's time check.
+    // Kept once, so a reload mid-test doesn't restart the clock.
+    if (screenIndex >= 0 && !preview && testId) {
+      const key = `test:${testId}:startedAt`;
+      if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, new Date().toISOString());
+    }
+  }, [screenIndex, preview, testId]);
 
   // Q1b, Q1c, Q1e, Q1f come in a per-participant random order, stable across reloads.
   // Labels follow what is shown — Q1.1, Q1.2 … in display order, Q2.1 … — never
@@ -241,6 +249,30 @@ function TestPageContent() {
         // Exactly what this participant was given, in order: scored against these.
         items: items.map((entry) => entry.item.id),
       });
+
+      // The pre-test gate: AI use, or minimal effort, ends the study here.
+      if (test.id === "pretest") {
+        const startedAt = sessionStorage.getItem(`test:${test.id}:startedAt`);
+        const gate = evaluatePretestGate({
+          answers,
+          fields: fieldTypingFor(`${test.id}:`),
+          minutes: startedAt ? secondsSince(startedAt) / 60 : null,
+        });
+        logEvent("pretest_gate", test.id, {
+          passed: gate.pass,
+          ai_use: gate.aiUse,
+          low_effort: gate.lowEffort,
+          reasons: gate.reasons,
+          minutes: gate.minutes,
+          written_avg_chars: gate.writtenAvgChars,
+          ai_fields: gate.aiFields,
+        });
+        if (!gate.pass) {
+          recordPretestStop();
+          router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+          return;
+        }
+      }
     }
 
     advanceTo(screenIndex + 1);

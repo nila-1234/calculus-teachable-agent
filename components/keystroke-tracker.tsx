@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { logEvent } from "@/lib/logger";
+import { loadFieldTyping, saveFieldTyping } from "@/lib/keystroke-store";
 
 /**
  * Keystroke tracking for every text answer, modelled on the Oak Lab
@@ -22,6 +23,9 @@ import { logEvent } from "@/lib/logger";
  * Answers are identified by `data-qid` on the field (e.g. "pretest:1b"); a
  * field without one falls back to its page and placeholder. Nothing is logged
  * in instructor preview or tooling (logEvent drops it).
+ *
+ * Pre-test boxes also keep their counts in the browser (lib/keystroke-store)
+ * for the pre-test gate, and pick them back up after a reload.
  */
 
 const MAX_ORDER = 3000;
@@ -87,17 +91,19 @@ export default function KeystrokeTracker() {
       const qid = qidOf(el);
       let log = logs.get(qid);
       if (!log) {
+        // Counts from before a reload, for boxes the store keeps (pre-test).
+        const saved = loadFieldTyping(qid);
         log = {
           qid,
           path: location.pathname,
-          keypresses: 0,
-          pastes: 0,
+          keypresses: saved?.keypresses ?? 0,
+          pastes: saved?.pastes ?? 0,
           copies: 0,
           cuts: 0,
-          drops: 0,
-          pasted_chars: 0,
-          dropped_chars: 0,
-          keypad_chars: 0,
+          drops: saved?.drops ?? 0,
+          pasted_chars: saved?.pastedChars ?? 0,
+          dropped_chars: saved?.droppedChars ?? 0,
+          keypad_chars: saved?.keypadChars ?? 0,
           keystroke_order: [],
           text: el.value,
           first_input_at: null,
@@ -109,6 +115,18 @@ export default function KeystrokeTracker() {
       return log;
     };
 
+    /** Keeps the running counts in the browser for the pre-test gate. */
+    const keep = (log: Log) =>
+      saveFieldTyping(log.qid, {
+        keypresses: log.keypresses,
+        pastes: log.pastes,
+        drops: log.drops,
+        pastedChars: log.pasted_chars,
+        droppedChars: log.dropped_chars,
+        keypadChars: log.keypad_chars,
+        chars: log.text.length,
+      });
+
     const record = (el: Field, entry: string, patch: (log: Log) => void) => {
       const log = logFor(el);
       patch(log);
@@ -118,6 +136,7 @@ export default function KeystrokeTracker() {
       log.last_input_at = now;
       log.text = el.value;
       dirty.add(log.qid);
+      keep(log);
     };
 
     const send = (log: Log) => {
@@ -198,6 +217,7 @@ export default function KeystrokeTracker() {
       log.text = e.target.value;
       log.last_input_at = Date.now();
       dirty.add(log.qid);
+      keep(log);
     };
     // A chat message: send it as its own answer, then start the next one.
     const onSubmitted = (e: Event) => {
