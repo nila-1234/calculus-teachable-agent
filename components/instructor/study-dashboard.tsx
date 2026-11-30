@@ -124,7 +124,6 @@ export const MENU: MenuItem[] = [
   { id: "post-survey", label: "Post-survey", sub: true },
   { id: "chat-logs", label: "Chat logs" },
   { id: "chat-engagement", label: "How they engage", sub: true },
-  { id: "chat-feedback", label: "AI feedback quality", sub: true },
   { id: "chat-explanations", label: "Explanations", sub: true },
   { id: "chat-transcripts", label: "Transcripts", sub: true },
   { id: "participants", label: "Full flow per participant" },
@@ -3190,15 +3189,6 @@ const FEEDBACK_LABELS: Record<string, string> = {
   "mode 2": "Older “Are you sure?” flow",
 };
 
-const ratio = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
-
-function MiniBar({ value, color }: { value: number; color: string }) {
-  return (
-    <div className="mt-1 h-1.5 rounded-full bg-[#f1f1ee]">
-      <div className="h-1.5 rounded-full" style={{ width: `max(4px, ${value * 100}%)`, background: color }} />
-    </div>
-  );
-}
 
 /** What one "conversation" is in each task, so the breakdown is clear. */
 const TASK_UNITS: Record<string, string> = {
@@ -3375,7 +3365,6 @@ export function ChatLogsSection({
   chat: ChatData;
   transcripts: TranscriptPerson[];
 }) {
-  const agent = ARMS[0].color;
   return (
     <>
       <p className="mt-1 text-sm text-[#5e5e57]">
@@ -3421,43 +3410,6 @@ export function ChatLogsSection({
                   <td className="px-3 py-3 text-stone-800">{fmtDuration(e.medianReplySeconds)}</td>
                   <td className="px-5 py-3 text-stone-800">
                     {e.insufficient} of {e.judged}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <h3 id="chat-feedback" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
-        AI feedback quality
-      </h3>
-      <p className="mt-0.5 text-sm text-[#5e5e57]">
-        For each kind of AI line: how often the participant&apos;s next move on that criterion was
-        right. Fixed templates and AI-written lines are shown separately.
-      </p>
-      {chat.feedback.length === 0 ? (
-        <p className="mt-3 text-sm text-[#5e5e57]">No conversations yet.</p>
-      ) : (
-        <div className={`${CARD} mt-3 overflow-x-auto`}>
-          <table className="w-full min-w-[620px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                <th className="px-5 py-2.5 font-semibold">AI line</th>
-                <th className="px-3 py-2.5 font-semibold">Written by</th>
-                <th className="px-3 py-2.5 font-semibold">Messages sent</th>
-                <th className="px-5 py-2.5 font-semibold">Next move right</th>
-              </tr>
-            </thead>
-            <tbody>
-              {chat.feedback.map((f) => (
-                <tr key={`${f.type}|${f.source}`} className="border-t border-[#ecece8]">
-                  <td className="px-5 py-3 text-stone-900">{FEEDBACK_LABELS[f.type] ?? f.type}</td>
-                  <td className="px-3 py-3 text-stone-800">{f.source === "template" ? "Template" : "AI"}</td>
-                  <td className="px-3 py-3 text-stone-800">{f.lines}</td>
-                  <td className="px-5 py-3 text-stone-800">
-                    {f.nextRight} of {f.followedByMove} ({ratio(f.nextRight, f.followedByMove)})
-                    <MiniBar value={f.followedByMove ? f.nextRight / f.followedByMove : 0} color={agent} />
                   </td>
                 </tr>
               ))}
