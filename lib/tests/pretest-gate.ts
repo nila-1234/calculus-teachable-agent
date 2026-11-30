@@ -120,3 +120,24 @@ export function isStoppedAfterPretest(): boolean {
     return false;
   }
 }
+
+/**
+ * Whether this participant was stopped, in this browser or any other: the
+ * local flag first (free), then the server's record (one read). A server hit
+ * is remembered locally, so later pages don't ask again. If the check cannot
+ * be made (offline, server error), the participant is let through: an honest
+ * participant is never blocked by a network problem.
+ */
+export async function checkPretestStop(): Promise<boolean> {
+  if (isStoppedAfterPretest()) return true;
+  const subject = getSubjectId();
+  if (typeof window === "undefined" || subject === UNKNOWN_SUBJECT_ID) return false;
+  try {
+    const res = await fetch(`/api/pretest-gate?subject=${encodeURIComponent(subject)}`, { cache: "no-store" });
+    const { stopped } = (await res.json()) as { stopped?: boolean };
+    if (stopped) recordPretestStop();
+    return stopped === true;
+  } catch {
+    return false;
+  }
+}

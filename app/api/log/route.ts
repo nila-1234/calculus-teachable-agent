@@ -20,6 +20,23 @@ function finishedSubjects(entries: unknown[]): string[] {
   return [...new Set(ids)];
 }
 
+/**
+ * Participants the pre-test gate just stopped (lib/tests/pretest-gate.ts).
+ * Their stop is kept server-side too, in `pretest_stops/{subject_id}`, so a
+ * new browser or private window cannot retake the pre-test or go on to the
+ * instruction (/api/pretest-gate checks it).
+ */
+function pretestStops(entries: unknown[]): { subjectId: string; reasons: unknown }[] {
+  return entries
+    .map((e) => e as Record<string, unknown>)
+    .filter((e) => e?.event === "pretest_gate" && (e.data as Record<string, unknown>)?.passed === false)
+    .map((e) => ({
+      subjectId: String(e.subject_id ?? "").trim(),
+      reasons: (e.data as Record<string, unknown>)?.reasons ?? [],
+    }))
+    .filter((s) => s.subjectId && s.subjectId !== "unknown");
+}
+
 const ALREADY_EXISTS = 6;
 
 /** Top-level string / number / boolean / null fields of an event. */
@@ -127,6 +144,16 @@ export async function POST(req: NextRequest) {
       } catch (err) {
         console.error("Tree mirror failed (logs are unaffected):", err);
       }
+    }
+
+    // Must be stored before the response: the participant's next page checks it.
+    const stops = pretestStops(mainEntries);
+    if (stops.length) {
+      await Promise.all(
+        stops.map(({ subjectId, reasons }) =>
+          db.collection("pretest_stops").doc(subjectId).set({ stopped_at: receivedAt, reasons, env })
+        )
+      );
     }
 
     // Grade a run as soon as it finishes, in the background so the participant's

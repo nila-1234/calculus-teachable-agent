@@ -18,7 +18,7 @@ const TEST_DESIGN_VERSION = 2;
 import { logEvent } from "@/lib/logger";
 import { PREVIEW_PARAM, isPreviewActive } from "@/lib/preview";
 import { fieldTypingFor } from "@/lib/keystroke-store";
-import { evaluatePretestGate, recordPretestStop } from "@/lib/tests/pretest-gate";
+import { checkPretestStop, evaluatePretestGate, recordPretestStop } from "@/lib/tests/pretest-gate";
 
 /** Whole seconds from an ISO time until now (called from event handlers). */
 function secondsSince(iso: string): number {
@@ -55,6 +55,8 @@ function TestPageContent() {
 
   // -1 = intro screen, 0..n-1 = question screens, n = complete screen
   const [screenIndex, setScreenIndex] = useState(-1);
+  // Whether the pre-test gate's stop record has been checked (any browser).
+  const [stopChecked, setStopChecked] = useState(false);
   const [answers, setAnswers] = useState<TestAnswers>({});
   // First / last edit per question, and when the current page was shown.
   const editTimes = useRef<Record<string, { first: string; last: string }>>({});
@@ -115,6 +117,15 @@ function TestPageContent() {
       return;
     }
 
+    // Someone the pre-test gate stopped can't retake the pre-test or take the
+    // post-test, even from another browser.
+    let cancelled = false;
+    void checkPretestStop().then((stopped) => {
+      if (cancelled) return;
+      if (stopped) router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+      else setStopChecked(true);
+    });
+
     let restored: TestAnswers = {};
     const saved = sessionStorage.getItem(`test:${test.id}:answers`);
     if (saved) {
@@ -138,6 +149,10 @@ function TestPageContent() {
       setAnswers(restored);
       if (resumeAt !== null) setScreenIndex(resumeAt);
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [test, query, router]);
 
   if (!isPhase) {
@@ -300,7 +315,9 @@ function TestPageContent() {
             {/* The assessment goals (test.goals) are not shown: they name the
                 comparison ("conventional instruction" vs "our system"). */}
             <div className="mt-6 flex justify-end">
-              <Button onClick={handleStart}>Start the test</Button>
+              <Button onClick={handleStart} disabled={!stopChecked && !preview}>
+                Start the test
+              </Button>
             </div>
           </div>
         )}
