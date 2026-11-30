@@ -90,3 +90,16 @@ test("one extra character is tolerated (tracker misses the last key); two is a f
   ]);
   assert.deepEqual(check.flagged.map((a) => a.qid), ["pretest:2.2"]);
 });
+
+test("explanation reply types follow the keyword rules (first match wins)", async () => {
+  const { replyType } = await import("./chat-analysis");
+  assert.equal(replyType("I'm not sure."), "didnt-know");
+  assert.equal(replyType("Honestly, I was simply guessing."), "didnt-know");
+  assert.equal(replyType("All the other answers were wrong. I just took a gamble."), "didnt-know");
+  // Trusting the AI student wins over "not sure" when both appear.
+  assert.equal(replyType("I'm not entirely sure. I assume they answered correctly."), "assumed-correct");
+  assert.equal(replyType("It is the correct answer."), "assumed-correct");
+  assert.equal(replyType("I made a mistake and placed it in the wrong section."), "owned-mistake");
+  assert.equal(replyType("It correctly assesses the critical value of x"), "reasoning");
+  assert.equal(replyType("I thought this was the derivative,"), "reasoning");
+});

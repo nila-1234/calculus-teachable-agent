@@ -62,12 +62,57 @@ export type ChatEngagement = {
   judged: number;
 };
 
+/** What kind of reply an explanation was (see replyType). */
+export type ReplyType = "didnt-know" | "assumed-correct" | "reasoning" | "owned-mistake";
+
+/** One explanation the AI judged: what led to it, what was written, what came next. */
+export type ExplanationRecord = {
+  subjectId: string;
+  at: string;
+  /** The AI student whose answer was being graded (Alex / Bea / Charlie). */
+  answer: string;
+  criterionId: string;
+  criterion: string;
+  decision: "placement" | "status";
+  /** Whether the move being explained was right (null if unknown). */
+  moveRight: boolean | null;
+  reply: string;
+  replyType: ReplyType;
+  sufficient: boolean;
+  /** The AI's next line in that conversation, and its kind. */
+  aiNextType: string | null;
+  aiNext: string | null;
+};
+
 export type ChatAnalysis = {
   participants: number;
   struggle: CriterionStruggle[];
   engagement: ChatEngagement[];
   feedback: FeedbackQuality[];
+  explanations: ExplanationRecord[];
 };
+
+/**
+ * Sorts a typed explanation into a reply type with plain keyword rules, so the
+ * rule is readable and every result can be checked against the quote. First
+ * match wins, in this order:
+ *  - owned-mistake:   says the move was a mistake ("I made a mistake…")
+ *  - assumed-correct: trusts the AI student's work ("I assume they answered
+ *                     correctly", "It is the correct answer")
+ *  - didnt-know:      says they don't know or guessed ("not sure", "no idea",
+ *                     "I had to guess", "took a gamble")
+ *  - reasoning:       anything else — an attempt at a reason
+ */
+export function replyType(text: string): ReplyType {
+  const t = text.toLowerCase();
+  if (/\b(i made a mistake|my mistake|i was wrong|wrong (section|step|place)|i misplaced)\b/.test(t))
+    return "owned-mistake";
+  if (/\b(assume|assumed|answered correctly|is correct|correct answer|looks? (right|correct)|(they|he|she) (are|is|was|were) right)\b/.test(t))
+    return "assumed-correct";
+  if (/\b(don'?t know|do not know|not sure|unsure|no idea|no clue|guess|guessing|guessed|gamble|not good at)\b/.test(t))
+    return "didnt-know";
+  return "reasoning";
+}
 
 const median = (v: number[]): number | null => {
   if (!v.length) return null;
@@ -92,6 +137,8 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
   }
 
   const labels = new Map<string, string>();
+  const answerTitles = new Map<string, string>();
+  const explanations: ExplanationRecord[] = [];
   const crit = new Map<string, CriterionStruggle>();
   const fb = new Map<string, FeedbackQuality>();
   const engagement: ChatEngagement[] = [];
@@ -115,12 +162,18 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
     };
     const replyChars: number[] = [];
     const replySecs: number[] = [];
+    // For explanation records: last move result and last reply per thread, and
+    // records still waiting for the AI's next line.
+    const lastMoveRight = new Map<string, boolean>();
+    const lastReply = new Map<string, string>();
+    const awaitingAi = new Map<string, ExplanationRecord>();
 
     for (const d of list) {
       const data = (d.data ?? {}) as Data;
       const criterionId = String(data.criterion_id ?? "");
       if (d.event === "grade_lines_criterion_graded" && criterionId) {
         labels.set(criterionId, String(data.criterion_label ?? criterionId));
+        if (data.answer_id && data.answer_title) answerTitles.set(String(data.answer_id), String(data.answer_title));
       }
       const c =
         crit.get(criterionId) ??
@@ -136,6 +189,7 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
         const kind = d.event.includes("_status_") ? "status" : "placement";
         const thread = threadOf(data, kind);
         const right = ev.correct === true;
+        lastMoveRight.set(thread, right);
         c.moves += 1;
         e.moves += 1;
         if (!right) {
@@ -160,6 +214,25 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
       }
 
       if (d.event === "grade_lines_feedback_diagnosis") {
+        const kind = data.kind === "status" ? "status" : "placement";
+        const thread = threadOf(data, kind);
+        const reply = lastReply.get(thread) ?? "";
+        const rec: ExplanationRecord = {
+          subjectId,
+          at: d.timestamp ?? "",
+          answer: answerTitles.get(String(data.answer_id)) ?? String(data.answer_id ?? ""),
+          criterionId,
+          criterion: criterionId,
+          decision: kind,
+          moveRight: lastMoveRight.get(thread) ?? null,
+          reply,
+          replyType: replyType(reply),
+          sufficient: data.sufficient === true,
+          aiNextType: null,
+          aiNext: null,
+        };
+        explanations.push(rec);
+        awaitingAi.set(thread, rec);
         c.judged += 1;
         e.judged += 1;
         if (data.sufficient === false) {
@@ -176,6 +249,7 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
         const role = String(data.role ?? "");
         const text = String(data.text ?? "").trim();
         if (role === "user") {
+          lastReply.set(thread, text);
           if (QUICK_REPLY_TEXTS.has(text)) e.quickReplies += 1;
           else if (text) {
             e.typedReplies += 1;
@@ -188,6 +262,12 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
           }
         } else if (text) {
           lastAiAt.set(thread, ts(d));
+          const waiting = awaitingAi.get(thread);
+          if (waiting) {
+            waiting.aiNextType = String(data.feedback_type ?? (data.filled_by === "code" ? "template" : "ai"));
+            waiting.aiNext = text;
+            awaitingAi.delete(thread);
+          }
           const type =
             d.event === "grade_lines_flow_message" ? "mode 2" : String(data.feedback_type ?? "other");
           const source = data.filled_by === "code" ? "template" : "model";
@@ -206,6 +286,11 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
   }
 
   for (const c of crit.values()) c.label = labels.get(c.criterionId) ?? c.criterionId;
+  for (const x of explanations) {
+    x.criterion = labels.get(x.criterionId) ?? x.criterionId;
+    // Answer ids seen before their title event (first grading of that answer).
+    x.answer = answerTitles.get(x.answer) ?? x.answer;
+  }
 
   return {
     participants: bySubject.size,
@@ -214,5 +299,6 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
       .sort((a, b) => b.wrong / Math.max(1, b.moves) - a.wrong / Math.max(1, a.moves)),
     engagement: engagement.sort((a, b) => a.subjectId.localeCompare(b.subjectId)),
     feedback: [...fb.values()].sort((a, b) => a.type.localeCompare(b.type) || a.source.localeCompare(b.source)),
+    explanations: explanations.sort((a, b) => a.subjectId.localeCompare(b.subjectId) || a.at.localeCompare(b.at)),
   };
 }

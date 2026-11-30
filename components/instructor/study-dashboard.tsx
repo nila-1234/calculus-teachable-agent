@@ -125,6 +125,7 @@ export const MENU: MenuItem[] = [
   { id: "chat-logs", label: "Chat logs" },
   { id: "chat-engagement", label: "How they engage", sub: true },
   { id: "chat-feedback", label: "AI feedback quality", sub: true },
+  { id: "chat-explanations", label: "Explanations", sub: true },
   { id: "chat-transcripts", label: "Transcripts", sub: true },
   { id: "participants", label: "Full flow per participant" },
   { id: "downloads", label: "Downloads" },
@@ -2860,7 +2861,236 @@ export type ChatData = {
     judged: number;
   }[];
   feedback: { type: string; source: "template" | "model"; lines: number; followedByMove: number; nextRight: number }[];
+  explanations?: {
+    subjectId: string;
+    at: string;
+    answer: string;
+    criterionId: string;
+    criterion: string;
+    decision: "placement" | "status";
+    moveRight: boolean | null;
+    reply: string;
+    replyType: "didnt-know" | "assumed-correct" | "reasoning" | "owned-mistake";
+    sufficient: boolean;
+    aiNextType: string | null;
+    aiNext: string | null;
+  }[];
 };
+
+type Explanation = NonNullable<ChatData["explanations"]>[number];
+
+/** Reply types, in display order, with how the keyword rules sort them. */
+const REPLY_TYPES: { key: Explanation["replyType"]; label: string; rule: string }[] = [
+  { key: "didnt-know", label: "Said they didn't know or guessed", rule: "“not sure”, “no idea”, “guess”, “don’t know”…" },
+  { key: "assumed-correct", label: "Assumed the AI student was right", rule: "“I assume…”, “answered correctly”, “the correct answer”…" },
+  { key: "reasoning", label: "Gave a reason", rule: "anything else: an attempt to explain" },
+  { key: "owned-mistake", label: "Owned the mistake", rule: "“I made a mistake”, “wrong section”…" },
+];
+const REPLY_LABEL = Object.fromEntries(REPLY_TYPES.map((r) => [r.key, r.label])) as Record<Explanation["replyType"], string>;
+
+const DECISION_LABEL: Record<Explanation["decision"], string> = {
+  placement: "Which step",
+  status: "Pass / fail",
+};
+
+function JudgedChip({ ok }: { ok: boolean }) {
+  return (
+    <span
+      className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+      style={ok ? { background: "#eef5e2", color: "#2c4d07" } : { background: "#f1e3e3", color: "#8a2b2b" }}
+    >
+      {ok ? "Sufficient" : "Insufficient"}
+    </span>
+  );
+}
+
+/**
+ * Why explanations were judged insufficient: by reply type, by criterion and
+ * decision, and every judged explanation in order. Pooled across the agent-arm
+ * participants shown.
+ */
+function ExplanationsTables({ rows }: { rows: Explanation[] }) {
+  if (rows.length === 0) return <p className="mt-3 text-sm text-[#5e5e57]">No judged explanations yet.</p>;
+  const insufficient = rows.filter((r) => !r.sufficient).length;
+  const criteria = [...new Map(rows.map((r) => [r.criterionId, r.criterion])).entries()];
+  /** The most common reply type; a tie is shown as "Mixed: …". */
+  const dominant = (list: Explanation[]) => {
+    const counts = new Map<Explanation["replyType"], number>();
+    for (const r of list) counts.set(r.replyType, (counts.get(r.replyType) ?? 0) + 1);
+    const best = Math.max(0, ...counts.values());
+    const top = REPLY_TYPES.filter((t) => counts.get(t.key) === best).map((t) => t.label);
+    if (!top.length) return "";
+    const lower = (l: string) => l[0].toLowerCase() + l.slice(1);
+    return top.length === 1 ? top[0] : `Mixed: ${top.map(lower).join(" / ")}`;
+  };
+  const people = new Set(rows.map((r) => r.subjectId)).size;
+
+  return (
+    <>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        {insufficient} of {rows.length} explanations were judged insufficient
+        {people > 1 ? `, across ${people} participants` : ""}. Replies are sorted into types by
+        simple keyword rules, so every type can be checked against the quotes below.
+      </p>
+
+      {/* 1. Why: by reply type */}
+      <h4 className="mt-5 text-[15px] font-semibold text-stone-900">What they wrote</h4>
+      <div className={`${CARD} mt-2 overflow-x-auto`}>
+        <table className="w-full min-w-[680px] border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+              <th className="px-5 py-2.5 text-left font-semibold">Reply type</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Explanations</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Judged insufficient</th>
+              <th className="px-5 py-2.5 text-left font-semibold">Examples</th>
+            </tr>
+          </thead>
+          <tbody>
+            {REPLY_TYPES.map((t) => {
+              const list = rows.filter((r) => r.replyType === t.key);
+              const bad = list.filter((r) => !r.sufficient).length;
+              return (
+                <tr key={t.key} className="border-t border-[#ecece8] align-top">
+                  <td className="px-5 py-3">
+                    <span className="text-stone-900">{t.label}</span>
+                    <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{t.rule}</span>
+                  </td>
+                  <td className="px-3 py-3 text-right font-semibold text-stone-900">
+                    {list.length || <span className="font-normal text-[#b9b9b2]">–</span>}
+                  </td>
+                  <td className="px-3 py-3 text-right text-stone-800">
+                    {list.length ? `${bad} of ${list.length}` : <span className="text-[#b9b9b2]">–</span>}
+                  </td>
+                  <td className="px-5 py-3 text-[13px] text-stone-700">
+                    {[...new Set(list.map((r) => r.reply.trim()))]
+                      .slice(0, 2)
+                      .map((q) => `“${q}”`)
+                      .join("  ·  ") || <span className="text-[#b9b9b2]">–</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* 2. Where: criteria x decision */}
+      <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Where it happens</h4>
+      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+        Insufficient out of judged, per rubric criterion and decision, with the most common reply type.
+      </p>
+      <div className={`${CARD} mt-2 overflow-x-auto`}>
+        <table className="w-full min-w-[680px] border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+              <th className="px-5 py-2.5 text-left font-semibold">Criterion</th>
+              {(["placement", "status"] as const).map((d) => (
+                <th key={d} className="px-3 py-2.5 text-left font-semibold">
+                  {DECISION_LABEL[d]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {criteria.map(([id, label]) => (
+              <tr key={id} className="border-t border-[#ecece8] align-top">
+                <td className="px-5 py-3 text-stone-900">
+                  <MathDisplay className="inline" text={label} />
+                </td>
+                {(["placement", "status"] as const).map((d) => {
+                  const list = rows.filter((r) => r.criterionId === id && r.decision === d);
+                  const bad = list.filter((r) => !r.sufficient).length;
+                  return (
+                    <td key={d} className="px-3 py-3">
+                      {list.length ? (
+                        <>
+                          <span className="font-semibold text-stone-900">
+                            {bad} of {list.length}
+                          </span>{" "}
+                          <span className="text-[#5e5e57]">insufficient</span>
+                          <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{dominant(list)}</span>
+                        </>
+                      ) : (
+                        <span className="text-[#b9b9b2]">–</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* 3. Evidence: every judged explanation */}
+      <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Every judged explanation</h4>
+      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+        In order. Alex’s answer is correct; Bea’s and Charlie’s contain mistakes.
+      </p>
+      <div className={`${CARD} mt-2 overflow-x-auto`}>
+        <table className="w-full min-w-[980px] border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+              {people > 1 && <th className="px-5 py-2.5 text-left font-semibold">Participant</th>}
+              <th className={`${people > 1 ? "px-3" : "px-5"} py-2.5 text-left font-semibold`}>Answer · criterion</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Decision</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Move</th>
+              <th className="px-3 py-2.5 text-left font-semibold">What they wrote</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Judged</th>
+              <th className="px-5 py-2.5 text-left font-semibold">AI’s next line</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-[#ecece8] align-top">
+                {people > 1 && (
+                  <td className="px-5 py-3 font-mono text-[12px] text-stone-700" title={r.subjectId}>
+                    {r.subjectId.slice(0, 8)}…
+                  </td>
+                )}
+                <td className={`${people > 1 ? "px-3" : "px-5"} py-3 text-[13px] text-stone-900`}>
+                  <span className="font-semibold">{r.answer}</span> ·{" "}
+                  <MathDisplay className="inline" text={r.criterion} />
+                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-[13px] text-stone-700">{DECISION_LABEL[r.decision]}</td>
+                <td className="px-3 py-3 text-[13px]">
+                  {r.moveRight == null ? (
+                    <span className="text-[#b9b9b2]">–</span>
+                  ) : r.moveRight ? (
+                    <span className="font-bold text-[#2c4d07]">✓ right</span>
+                  ) : (
+                    <span className="font-bold text-[#8a2b2b]">✗ wrong</span>
+                  )}
+                </td>
+                <td className="px-3 py-3 text-[13px] text-stone-900">
+                  “{r.reply}”
+                  <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{REPLY_LABEL[r.replyType]}</span>
+                </td>
+                <td className="px-3 py-3">
+                  <JudgedChip ok={r.sufficient} />
+                </td>
+                <td className="px-5 py-3 text-[13px] text-stone-700">
+                  {r.aiNext ? (
+                    <>
+                      <MathDisplay className="inline" text={r.aiNext.length > 180 ? `${r.aiNext.slice(0, 180)}…` : r.aiNext} />
+                      {r.aiNextType && (
+                        <span className="mt-0.5 block text-[12px] text-[#6b6b63]">
+                          {FEEDBACK_LABELS[r.aiNextType] ?? r.aiNextType}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-[#b9b9b2]">–</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
 
 export type TranscriptPerson = {
   id: string;
@@ -3155,6 +3385,11 @@ export function ChatLogsSection({
           </table>
         </div>
       )}
+
+      <h3 id="chat-explanations" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+        Explanations
+      </h3>
+      <ExplanationsTables rows={chat.explanations ?? []} />
 
       <h3 id="chat-transcripts" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
         Transcripts
