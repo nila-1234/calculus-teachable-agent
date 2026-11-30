@@ -2,9 +2,9 @@ import type { LogDoc } from "./report";
 import { fullFlowSubjects } from "./export";
 
 /**
- * Agent-arm chat analysis for the Apply Rubric activity (/grade-lines): where
- * participants struggle, how they engage with the AI professor and student, and
- * which kinds of AI feedback are followed by a right next move.
+ * Agent-arm chat analysis for the Apply Rubric activity (/grade-lines): how
+ * participants engage with the AI professor and student, and every explanation
+ * the AI judged, with what was written and what the AI said next.
  *
  * Built from the raw events, which carry timestamps and outcomes: each move the
  * participant makes (`grade_lines_*_feedback_transition`, event ACT, with
@@ -23,30 +23,6 @@ export const QUICK_REPLY_TEXTS = new Set([
   "No, let me look again",
   "Oh, you're right",
 ]);
-
-export type CriterionStruggle = {
-  criterionId: string;
-  label: string;
-  /** Moves made (drops and pass/fail marks), and how many were wrong. */
-  moves: number;
-  wrong: number;
-  /** Threads where the first move was right, out of threads. */
-  firstTryRight: number;
-  threads: number;
-  /** Explanations the AI judged insufficient, out of those judged. */
-  insufficient: number;
-  judged: number;
-};
-
-export type FeedbackQuality = {
-  /** e.g. "probe", "sufficient", "insufficient", or "mode 2". */
-  type: string;
-  source: "template" | "model";
-  lines: number;
-  /** Lines followed by another move in the same thread, and how many were right. */
-  followedByMove: number;
-  nextRight: number;
-};
 
 export type ChatEngagement = {
   subjectId: string;
@@ -86,9 +62,7 @@ export type ExplanationRecord = {
 
 export type ChatAnalysis = {
   participants: number;
-  struggle: CriterionStruggle[];
   engagement: ChatEngagement[];
-  feedback: FeedbackQuality[];
   explanations: ExplanationRecord[];
 };
 
@@ -139,15 +113,10 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
   const labels = new Map<string, string>();
   const answerTitles = new Map<string, string>();
   const explanations: ExplanationRecord[] = [];
-  const crit = new Map<string, CriterionStruggle>();
-  const fb = new Map<string, FeedbackQuality>();
   const engagement: ChatEngagement[] = [];
 
   for (const [subjectId, raw] of bySubject) {
     const list = [...raw].sort((a, b) => ts(a) - ts(b) || (a.seq ?? 0) - (b.seq ?? 0));
-    const seenThread = new Set<string>();
-    /** AI lines waiting for the thread's next move: [thread, feedback key]. */
-    const pendingLines: { thread: string; key: string }[] = [];
     const lastAiAt = new Map<string, number>();
     const e: ChatEngagement = {
       subjectId,
@@ -175,9 +144,6 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
         labels.set(criterionId, String(data.criterion_label ?? criterionId));
         if (data.answer_id && data.answer_title) answerTitles.set(String(data.answer_id), String(data.answer_title));
       }
-      const c =
-        crit.get(criterionId) ??
-        { criterionId, label: criterionId, moves: 0, wrong: 0, firstTryRight: 0, threads: 0, insufficient: 0, judged: 0 };
 
       // A move (drop on a step, or a pass/fail mark), mode 3.
       if (
@@ -190,26 +156,8 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
         const thread = threadOf(data, kind);
         const right = ev.correct === true;
         lastMoveRight.set(thread, right);
-        c.moves += 1;
         e.moves += 1;
-        if (!right) {
-          c.wrong += 1;
-          e.wrong += 1;
-        }
-        if (!seenThread.has(thread)) {
-          seenThread.add(thread);
-          c.threads += 1;
-          if (right) c.firstTryRight += 1;
-        }
-        // Credit every AI line in this thread that preceded this move.
-        for (let i = pendingLines.length - 1; i >= 0; i -= 1) {
-          if (pendingLines[i].thread !== thread) continue;
-          const q = fb.get(pendingLines[i].key)!;
-          q.followedByMove += 1;
-          if (right) q.nextRight += 1;
-          pendingLines.splice(i, 1);
-        }
-        crit.set(criterionId, c);
+        if (!right) e.wrong += 1;
         continue;
       }
 
@@ -233,13 +181,8 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
         };
         explanations.push(rec);
         awaitingAi.set(thread, rec);
-        c.judged += 1;
         e.judged += 1;
-        if (data.sufficient === false) {
-          c.insufficient += 1;
-          e.insufficient += 1;
-        }
-        crit.set(criterionId, c);
+        if (data.sufficient === false) e.insufficient += 1;
         continue;
       }
 
@@ -268,14 +211,6 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
             waiting.aiNext = text;
             awaitingAi.delete(thread);
           }
-          const type =
-            d.event === "grade_lines_flow_message" ? "mode 2" : String(data.feedback_type ?? "other");
-          const source = data.filled_by === "code" ? "template" : "model";
-          const key = `${type}|${source}`;
-          const q = fb.get(key) ?? { type, source, lines: 0, followedByMove: 0, nextRight: 0 };
-          q.lines += 1;
-          fb.set(key, q);
-          pendingLines.push({ thread, key });
         }
       }
     }
@@ -285,7 +220,6 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
     engagement.push(e);
   }
 
-  for (const c of crit.values()) c.label = labels.get(c.criterionId) ?? c.criterionId;
   for (const x of explanations) {
     x.criterion = labels.get(x.criterionId) ?? x.criterionId;
     // Answer ids seen before their title event (first grading of that answer).
@@ -294,11 +228,7 @@ export function buildChatAnalysis(docs: LogDoc[]): ChatAnalysis {
 
   return {
     participants: bySubject.size,
-    struggle: [...crit.values()]
-      .filter((c) => c.criterionId)
-      .sort((a, b) => b.wrong / Math.max(1, b.moves) - a.wrong / Math.max(1, a.moves)),
     engagement: engagement.sort((a, b) => a.subjectId.localeCompare(b.subjectId)),
-    feedback: [...fb.values()].sort((a, b) => a.type.localeCompare(b.type) || a.source.localeCompare(b.source)),
     explanations: explanations.sort((a, b) => a.subjectId.localeCompare(b.subjectId) || a.at.localeCompare(b.at)),
   };
 }

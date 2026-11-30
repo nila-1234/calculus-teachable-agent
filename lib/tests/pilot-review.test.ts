@@ -49,7 +49,7 @@ test("AI evidence counts only pasted text that stayed in the answer", () => {
   assert.equal(row.totalPastedChars, 306);
 });
 
-test("chat analysis: wrong moves, first-try rate, judgments, replies and next-move credit", () => {
+test("chat analysis: moves, judgments, replies and the explanation record", () => {
   const t = (s: number) => new Date(Date.UTC(2026, 10, 24, 10, 0, s)).toISOString();
   const base = { answer_id: "a", criterion_id: "derivative" };
   const act = (correct: boolean, s: number) =>
@@ -67,16 +67,14 @@ test("chat analysis: wrong moves, first-try rate, judgments, replies and next-mo
     act(true, 30),
   ];
   const chat = buildChatAnalysis(docs);
-  const [c] = chat.struggle;
-  assert.equal(c.label, "Computes the derivative");
-  assert.deepEqual([c.moves, c.wrong, c.firstTryRight, c.threads, c.insufficient, c.judged], [2, 1, 0, 1, 1, 1]);
   const [e] = chat.engagement;
+  assert.deepEqual([e.moves, e.wrong, e.insufficient, e.judged], [2, 1, 1, 1]);
   assert.deepEqual([e.typedReplies, e.quickReplies, e.medianReplyChars, e.medianReplySeconds], [1, 0, 25, 10]);
-  // Both AI lines preceded the (right) second move.
-  const probe = chat.feedback.find((f) => f.type === "probe")!;
-  const insufficient = chat.feedback.find((f) => f.type === "insufficient")!;
-  assert.deepEqual([probe.source, probe.followedByMove, probe.nextRight], ["template", 1, 1]);
-  assert.deepEqual([insufficient.source, insufficient.followedByMove, insufficient.nextRight], ["model", 1, 1]);
+  // The judged explanation: the criterion's label, what was written, the AI's next line.
+  const [x] = chat.explanations;
+  assert.equal(x.criterion, "Computes the derivative");
+  assert.deepEqual([x.reply, x.sufficient, x.moveRight], ["because it differentiates", false, false]);
+  assert.deepEqual([x.aiNextType, x.aiNext], ["insufficient", "Look again at step 2."]);
 });
 
 test("one extra character is tolerated (tracker misses the last key); two is a flag", async () => {

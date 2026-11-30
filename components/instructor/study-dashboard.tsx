@@ -2845,16 +2845,6 @@ export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
 
 export type ChatData = {
   participants: number;
-  struggle: {
-    criterionId: string;
-    label: string;
-    moves: number;
-    wrong: number;
-    firstTryRight: number;
-    threads: number;
-    insufficient: number;
-    judged: number;
-  }[];
   engagement: {
     subjectId: string;
     moves: number;
@@ -2866,7 +2856,6 @@ export type ChatData = {
     insufficient: number;
     judged: number;
   }[];
-  feedback: { type: string; source: "template" | "model"; lines: number; followedByMove: number; nextRight: number }[];
   explanations?: {
     subjectId: string;
     at: string;
@@ -3362,8 +3351,8 @@ function Transcripts({ people }: { people: TranscriptPerson[] }) {
 }
 
 /**
- * Agent-arm chats in Apply Rubric: where participants struggle, how they
- * engage, which AI feedback is followed by a right move, and full transcripts.
+ * Agent-arm chats in Apply Rubric: how participants engage, why explanations
+ * were judged insufficient, and full transcripts.
  */
 export function ChatLogsSection({
   chat,
