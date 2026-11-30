@@ -2938,15 +2938,39 @@ function GroupRow({ label, pooled, rows, span }: { label: string; pooled: boolea
   );
 }
 
-/** The most common reply type; a tie is shown as "Mixed: …". */
-function dominantType(list: Explanation[]): string {
-  const counts = new Map<Explanation["replyType"], number>();
-  for (const r of list) counts.set(r.replyType, (counts.get(r.replyType) ?? 0) + 1);
-  const best = Math.max(0, ...counts.values());
-  const top = REPLY_TYPES.filter((t) => counts.get(t.key) === best).map((t) => t.label);
-  if (!top.length) return "";
-  const lower = (l: string) => l[0].toLowerCase() + l.slice(1);
-  return top.length === 1 ? top[0] : `Mixed: ${top.map(lower).join(" / ")}`;
+/** Short names for the reply types, for the ranked list. */
+const SHORT_TYPE: Record<Explanation["replyType"], string> = {
+  "didnt-know": "didn't know or guessed",
+  "assumed-correct": "assumed the AI student was right",
+  reasoning: "attempted to explain",
+  "owned-mistake": "owned the mistake",
+};
+
+/**
+ * Criterion + decision pairs with at least one insufficient explanation, most
+ * first, each with what those insufficient replies said.
+ */
+function shortfalls(rows: Explanation[]) {
+  const by = new Map<string, Explanation[]>();
+  for (const r of rows) {
+    if (r.sufficient) continue;
+    const k = `${r.criterionId}|${r.decision}`;
+    by.set(k, [...(by.get(k) ?? []), r]);
+  }
+  return [...by.values()]
+    .map((list) => {
+      const counts = REPLY_TYPES.map((t) => [t.key, list.filter((r) => r.replyType === t.key).length] as const)
+        .filter(([, n]) => n > 0)
+        .sort((a, b) => b[1] - a[1]);
+      return {
+        criterionId: list[0].criterionId,
+        criterion: list[0].criterion,
+        decision: list[0].decision,
+        count: list.length,
+        breakdown: counts.map(([k, n]) => `${n} ${SHORT_TYPE[k]}`).join(" · "),
+      };
+    })
+    .sort((a, b) => b.count - a.count || a.criterion.localeCompare(b.criterion));
 }
 
 /** One participant's judged explanations, closed until clicked. */
@@ -3031,7 +3055,6 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
   const groups = groupsOf(rows);
   const people = groups.filter((g) => !g.pooled).length;
   const evidence = groups.filter((g) => !g.pooled);
-  const criteriaOf = (list: Explanation[]) => [...new Map(list.map((r) => [r.criterionId, r.criterion])).entries()];
 
   return (
     <>
@@ -3097,51 +3120,35 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
         </p>
       )}
 
-      {/* 2. Where: criteria x decision */}
-      <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Where it happens</h4>
+      {/* 2. Where: a ranked list of criterion + decision, by insufficient explanations */}
+      <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Where explanations fall short most</h4>
       <p className="mt-0.5 text-[13px] text-[#5e5e57]">
-        Insufficient out of judged, per rubric criterion and decision, with the most common reply type.
+        Each line is one rubric criterion and one decision (which step it goes on, or pass / fail),
+        ranked by how many explanations about it were judged insufficient.
       </p>
       <div className={`${CARD} mt-2 overflow-x-auto`}>
-        <table className="w-full min-w-[680px] border-collapse text-sm">
+        <table className="w-full min-w-[620px] border-collapse text-sm">
           <thead>
             <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-              <th className="px-5 py-2.5 text-left font-semibold">Criterion</th>
-              {(["placement", "status"] as const).map((d) => (
-                <th key={d} className="px-3 py-2.5 text-left font-semibold">
-                  {DECISION_LABEL[d]}
-                </th>
-              ))}
+              <th className="w-10 px-5 py-2.5 text-left font-semibold">#</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Criterion · decision</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Insufficient</th>
+              <th className="px-5 py-2.5 text-left font-semibold">What those replies said</th>
             </tr>
           </thead>
           <tbody>
             {groups.map((g) => (
               <Fragment key={g.key}>
-                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={3} />
-                {criteriaOf(g.rows).map(([id, label]) => (
-                  <tr key={id} className="border-t border-[#ecece8] align-top">
-                    <td className="px-5 py-3 text-stone-900">
-                      <MathDisplay className="inline" text={label} />
+                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={4} />
+                {shortfalls(g.rows).map((x, i) => (
+                  <tr key={`${x.criterionId}|${x.decision}`} className="border-t border-[#ecece8] align-top">
+                    <td className="px-5 py-3 text-[13px] text-[#6b6b63]">{i + 1}</td>
+                    <td className="px-3 py-3 text-stone-900">
+                      <MathDisplay className="inline" text={x.criterion} />
+                      <span className="text-[#5e5e57]"> · {DECISION_LABEL[x.decision]}</span>
                     </td>
-                    {(["placement", "status"] as const).map((d) => {
-                      const list = g.rows.filter((r) => r.criterionId === id && r.decision === d);
-                      const bad = list.filter((r) => !r.sufficient).length;
-                      return (
-                        <td key={d} className="px-3 py-3">
-                          {list.length ? (
-                            <>
-                              <span className="font-semibold text-stone-900">
-                                {bad} of {list.length}
-                              </span>{" "}
-                              <span className="text-[#5e5e57]">insufficient</span>
-                              <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{dominantType(list)}</span>
-                            </>
-                          ) : (
-                            <span className="text-[#b9b9b2]">–</span>
-                          )}
-                        </td>
-                      );
-                    })}
+                    <td className="px-3 py-3 text-right font-semibold text-stone-900">{x.count}</td>
+                    <td className="px-5 py-3 text-[13px] text-stone-700">{x.breakdown}</td>
                   </tr>
                 ))}
               </Fragment>
