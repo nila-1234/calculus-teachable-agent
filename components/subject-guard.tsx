@@ -21,7 +21,7 @@ const EXEMPT = [
   // Internal-testing sandbox: team only, nothing logged, no participant ID.
   /^\/internal_test(\/|$)/,
   /^\/scenarios(\/|$)/,
-  /^\/[^/]+\/(question|create-rubric|grade-lines)(\/|$)/,
+  /^\/[^/]+\/(question|create-rubric|worked-example|grade-lines)(\/|$)/,
 ];
 
 /**
