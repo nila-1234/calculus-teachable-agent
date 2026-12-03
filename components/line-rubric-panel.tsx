@@ -117,6 +117,10 @@ export type StepAnswerReviewState = {
 // Keyed by answerId
 export type StepReviewState = Record<string, StepAnswerReviewState>;
 
+// Step-by-step mode: the professor's nudge after the TA tried to move past a step that
+// still has a rubric item in the bank belonging to it.
+export type SkipNotice = { stepIndex: number; text: string };
+
 // A thread key is `${criterionId}::placement` or `${criterionId}::status` — placement
 // and status are graded and commented on as two separate, sequential moments on the same
 // criterion, so the comment map below is keyed by thread, not by criterion.
@@ -145,6 +149,13 @@ type LineRubricPanelProps = {
   onStatusReply?: (answerId: string, criterionId: string, text: string) => void;
   // The already-marked status clicked again after a retry — still a fresh answer.
   onStatusRemark?: (answerId: string, criterionId: string) => void;
+  // Grading mode 2 (?mode=2): the TA walks the answer step by step instead of criterion by
+  // criterion. Only the current step (keyed by answerId, 0-based) takes drops, any bank item
+  // can go on it, and the TA moves on with onAdvanceStep once nothing else applies.
+  stepByStep?: boolean;
+  activeSteps?: Record<string, number>;
+  skipNotices?: Record<string, SkipNotice | null>;
+  onAdvanceStep?: (answerId: string) => void;
   currentIndex: number;
   onCurrentIndexChange: (index: number) => void;
   // Called from the last answer once every criterion in every answer has been graded.
@@ -167,6 +178,10 @@ export default function LineRubricPanel({
   statusThreads,
   onStatusReply,
   onStatusRemark,
+  stepByStep = false,
+  activeSteps,
+  skipNotices,
+  onAdvanceStep,
   currentIndex,
   onCurrentIndexChange,
   onComplete,
@@ -227,9 +242,24 @@ export default function LineRubricPanel({
     return isStatusSettled(criterionId, feedback);
   };
 
-  // Exactly one criterion is ever actionable, chosen by rubric order — everything before
-  // it is done, everything after it waits its turn.
-  const activeCriterionId = rubric.find((criterion) => !isCriterionComplete(criterion.id))?.id ?? null;
+  const unassigned = rubric.filter((criterion) => !currentPlacements[criterion.id]);
+
+  // Criterion by criterion: exactly one criterion is ever actionable, chosen by rubric
+  // order — everything before it is done, everything after it waits its turn.
+  // Step by step: the TA picks which item to put on the current step, so the actionable one
+  // is whichever is placed but not yet settled — at most one, since nothing else can be
+  // placed until it is. None means the TA is free to place another item or move on.
+  const activeCriterionId = stepByStep
+    ? (rubric.find(
+        (criterion) => currentPlacements[criterion.id] && !isCriterionComplete(criterion.id)
+      )?.id ?? null)
+    : (rubric.find((criterion) => !isCriterionComplete(criterion.id))?.id ?? null);
+  // Step by step: the step being worked on. Moving past the last step only succeeds once
+  // the bank is empty, so this never needs to run off the end.
+  const currentStepIndex = stepByStep
+    ? Math.min(activeSteps?.[currentAnswer.id] ?? 0, steps.length - 1)
+    : null;
+  const currentSkipNotice = stepByStep ? (skipNotices?.[currentAnswer.id] ?? null) : null;
   const activePlacement = activeCriterionId ? currentPlacements[activeCriterionId] : undefined;
   const activeFeedback = activeCriterionId
     ? currentReview?.feedback?.[activeCriterionId]
@@ -243,7 +273,9 @@ export default function LineRubricPanel({
   const isThreadPending = (key: string) => (currentComments[key] ?? []).some((c) => c.pending);
 
   const phase: Phase = !activeCriterionId
-    ? "done"
+    ? stepByStep && unassigned.length > 0
+      ? "place"
+      : "done"
     : !activePlacement
       ? "place"
       : activeIsGrading || !activeFeedback
@@ -281,7 +313,12 @@ export default function LineRubricPanel({
           text: `Answer ${activeStatusSpeaker === "student" ? currentAnswer.label : "the professor"}`,
           className: "bg-amber-100 text-amber-700",
         }
-      : PHASE_PILL[phase];
+      : stepByStep && phase === "place" && currentStepIndex != null
+        ? {
+            text: `Step ${currentStepIndex + 1}: drag on what applies`,
+            className: "bg-lime-100 text-lime-700",
+          }
+        : PHASE_PILL[phase];
 
   // A discussion opens by itself while the TA owes an answer, and whenever the other side
   // has said something the TA hasn't seen yet (e.g. the closing line). It can also be
@@ -329,7 +366,6 @@ export default function LineRubricPanel({
   const hasNext = currentIndex < answers.length - 1;
   const allSubmitted = answers.every((answer) => reviewStates[answer.id]?.submitted);
 
-  const unassigned = rubric.filter((criterion) => !currentPlacements[criterion.id]);
   const placementsByStep = (stepIndex: number) =>
     rubric.filter((criterion) => currentPlacements[criterion.id]?.stepIndex === stepIndex);
 
@@ -338,6 +374,12 @@ export default function LineRubricPanel({
   };
 
   const assignToStep = (criterionId: string, stepIndex: number) => {
+    // Step by step: only the current step takes drops, and only for the item in progress
+    // (if any) — the UI already prevents anything else, this just makes sure of it.
+    if (stepByStep) {
+      if (stepIndex !== currentStepIndex) return;
+      if (activeCriterionId && criterionId !== activeCriterionId) return;
+    }
     const existing = currentPlacements[criterionId];
     // Moving a criterion to a different step invalidates its earlier checks, so it's
     // placement-checked again (and has to be marked pass/fail again too).
@@ -468,6 +510,21 @@ export default function LineRubricPanel({
             </div>
           </div>
 
+          {stepByStep ? (
+          <p className="mb-4 text-sm text-stone-500">
+            You are grading this student&apos;s work{" "}
+            <span className="font-semibold text-stone-600">one step at a time</span>. For the
+            highlighted step, drag on every rubric item that applies to it — there may be none,
+            one, or several. As soon as you place one, you&apos;ll see whether the placement is
+            right; once it&apos;s placed, mark{" "}
+            <span className="font-semibold text-stone-600">Pass</span> if the step satisfies it
+            or <span className="font-semibold text-stone-600">Fail</span>{" "}
+            if it does not, and
+            you&apos;ll see whether that call is right too. When nothing else applies, move on to
+            the next step. The AI student or the professor may comment on or challenge any
+            decision.
+          </p>
+          ) : (
           <p className="mb-4 text-sm text-stone-500">
             You are grading this student&apos;s work.{" "}
             <span className="font-semibold text-stone-600">Drag all</span>{" "}
@@ -480,6 +537,7 @@ export default function LineRubricPanel({
             if it does not, and you&apos;ll see whether that call is right too. The AI student or
             the professor may comment on or challenge either decision.
           </p>
+          )}
 
           <div className="flex select-none flex-col gap-2">
             {steps.map((step, stepIndex) => {
@@ -490,13 +548,27 @@ export default function LineRubricPanel({
               // step, not just stuck wherever it landed); once it's correctly placed, only
               // its own step stays bright.
               const needsPlacement = phase === "place" || phase === "resolve-placement";
-              const isStepDimmed = !needsPlacement && activeStepIndex !== stepIndex;
+              // Step by step: only the current step is ever in play; the rest stay dimmed,
+              // and every step dims once the answer is done.
+              const isCurrentStep = stepByStep && stepIndex === currentStepIndex;
+              const isStepDimmed = stepByStep
+                ? phase === "done" || !isCurrentStep
+                : !needsPlacement && activeStepIndex !== stepIndex;
               // Skip the hint on the step the active criterion is already (wrongly) sitting
               // on — that step's card makes the drop target obvious without it. And only
               // show it once something is actually being dragged, not just sitting there
               // unplaced in the bank.
-              const showDropHint =
-                needsPlacement && activeStepIndex !== stepIndex && dragCriterionId != null;
+              const showDropHint = stepByStep
+                ? isCurrentStep &&
+                  phase === "place" &&
+                  dragCriterionId != null &&
+                  !currentPlacements[dragCriterionId]
+                : needsPlacement && activeStepIndex !== stepIndex && dragCriterionId != null;
+              // Step by step: with nothing in progress on the current step, the TA can move
+              // on — or be told something here still applies.
+              const showAdvance =
+                isCurrentStep && phase === "place" && !activeCriterionId && unassigned.length > 0;
+              const placedHereCount = stepPlacements.length;
 
               return (
                 <div
@@ -509,10 +581,17 @@ export default function LineRubricPanel({
                   onDrop={handleStepDrop(stepIndex)}
                   className={`flex gap-3 rounded-xl border-2 border-dashed p-3 transition-colors transition-opacity ${isDragOver
                       ? "border-lime-500 bg-lime-50"
-                      : "border-transparent hover:border-stone-200"
+                      : isCurrentStep && phase !== "done"
+                        ? "border-lime-300"
+                        : "border-transparent hover:border-stone-200"
                     } ${isStepDimmed ? DIM : ""}`}
                 >
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xs font-bold text-stone-500">
+                  <div
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${isCurrentStep && phase !== "done"
+                        ? "bg-lime-600 text-white"
+                        : "bg-stone-100 text-stone-500"
+                      }`}
+                  >
                     {stepIndex + 1}
                   </div>
 
@@ -750,6 +829,52 @@ export default function LineRubricPanel({
                         })}
                       </div>
                     ) : null}
+
+                    {showAdvance ? (
+                      <div className="animate-fade-in-slide mt-2 flex flex-col gap-2">
+                        {currentSkipNotice?.stepIndex === stepIndex ? (
+                          <div
+                            className={`flex items-start gap-2 rounded-xl px-3.5 py-3 text-xs shadow-sm ${SPEAKER_STYLES.professor.bubble}`}
+                          >
+                            <span
+                              title={PROFESSOR_NAME}
+                              aria-label={PROFESSOR_NAME}
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${SPEAKER_STYLES.professor.avatar}`}
+                            >
+                              {SPEAKER_STYLES.professor.initial}
+                            </span>
+                            <div className="flex-1">
+                              <span className="font-semibold">{PROFESSOR_NAME}: </span>
+                              <MathDisplay
+                                text={currentSkipNotice.text}
+                                className="inline text-xs"
+                              />
+                            </div>
+                          </div>
+                        ) : null}
+                        {/* Asked as a question the TA answers, so the UI never asserts
+                            for them that nothing applies. */}
+                        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
+                          <span className="flex-1">
+                            <span className="font-semibold text-stone-700">
+                              Does any {placedHereCount === 0 ? "" : "other "}rubric item apply
+                              to step {stepIndex + 1}?
+                            </span>{" "}
+                            Drag it on — or
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onAdvanceStep?.(currentAnswer.id)}
+                            className="flex w-fit items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-800"
+                          >
+                            {stepIndex < steps.length - 1
+                              ? `No, go to step ${stepIndex + 2}`
+                              : "No, finish this answer"}
+                            <ArrowRightIcon width={13} height={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               );
@@ -769,8 +894,17 @@ export default function LineRubricPanel({
               }`}
           >
             <span className="mb-3 block text-xs font-bold uppercase tracking-wider text-stone-400">
-              Drag rubrics to the appropriate step
+              {stepByStep && currentStepIndex != null && unassigned.length > 0
+                ? `Drag what applies to step ${currentStepIndex + 1}`
+                : "Drag rubrics to the appropriate step"}
             </span>
+
+            {stepByStep && phase === "resolve-placement" && currentStepIndex != null ? (
+              <p className="mb-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
+                Doesn&apos;t belong on step {currentStepIndex + 1}? Drag it back here. Drop it on
+                the step again to keep it there.
+              </p>
+            ) : null}
 
             {unassigned.length === 0 ? (
               <p className="text-xs text-stone-400">
@@ -780,21 +914,27 @@ export default function LineRubricPanel({
               <div className="flex flex-col gap-2">
                 {unassigned.map((criterion) => {
                   const isActive = criterion.id === activeCriterionId;
+                  // Step by step: no item is singled out — any of them may (or may not)
+                  // apply to the current step, so all are draggable while nothing is in
+                  // progress.
+                  const isAvailable = stepByStep ? phase === "place" : isActive;
 
                   return (
                     <div
                       key={criterion.id}
-                      draggable={isActive}
+                      draggable={isAvailable}
                       onDragStart={handleDragStart(criterion.id)}
                       onDragEnd={handleDragEnd}
                       title={
-                        isActive
+                        isAvailable
                           ? undefined
                           : "Finish the criterion in progress before starting another"
                       }
-                      className={`flex select-none flex-col gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-stone-700 transition-colors transition-opacity ${isActive
-                          ? "cursor-grab border-lime-500 bg-lime-50 active:cursor-grabbing animate-pulse-ring"
-                          : `cursor-not-allowed border-stone-200 bg-stone-50 ${DIM}`
+                      className={`flex select-none flex-col gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-stone-700 transition-colors transition-opacity ${stepByStep && isAvailable
+                          ? "cursor-grab border-stone-300 bg-white hover:border-lime-500 hover:bg-lime-50 active:cursor-grabbing"
+                          : isAvailable
+                            ? "cursor-grab border-lime-500 bg-lime-50 active:cursor-grabbing animate-pulse-ring"
+                            : `cursor-not-allowed border-stone-200 bg-stone-50 ${DIM}`
                         } ${dragCriterionId === criterion.id ? "opacity-40" : ""}`}
                     >
                       <div className="flex items-start gap-2">
@@ -872,7 +1012,9 @@ export default function LineRubricPanel({
             openThread.flow.kind === "dragging"
               ? openDiscussion.kind === "status"
                 ? "Close this and mark it again to try again"
-                : "Close this and drag the item to try again"
+                : stepByStep
+                  ? "Close this and drag the item back to the rubric list, or onto the step again to keep it"
+                  : "Close this and drag the item to try again"
               : openThread.flow.kind === "resolved"
                 ? openDiscussion.kind === "status"
                   ? "This call is settled"
@@ -882,7 +1024,9 @@ export default function LineRubricPanel({
           resolved={openThread.flow.kind === "resolved"}
           resolvedNote={
             openDiscussion.kind === "status"
-              ? "Call confirmed. Close this to move on to the next criterion."
+              ? stepByStep
+                ? "Call confirmed. Close this to keep going on this step."
+                : "Call confirmed. Close this to move on to the next criterion."
               : "Placement confirmed. Close this to mark pass or fail."
           }
           onSend={(text) =>
