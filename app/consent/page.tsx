@@ -145,6 +145,8 @@ function ConsentPageContent() {
             value={fullName}
             onChange={(event) => setFullName(event.target.value)}
             placeholder="Your full name"
+            // Never keystroke-tracked: names stay out of the analysis logs.
+            data-no-track
             className="h-11 w-full max-w-md rounded-xl border-2 border-stone-200 bg-white px-3 text-sm text-stone-800 focus:border-lime-600 focus:outline-none"
           />
         </label>

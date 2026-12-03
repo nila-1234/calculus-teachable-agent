@@ -12,10 +12,12 @@ import LineRubricPanel, {
   StepCriterionFeedback,
   StepReviewState,
   RubricCriterion,
+  SkipNotice,
 } from "@/components/line-rubric-panel";
 import { CommentSpeaker, pickPlacementSpeaker, pickStatusSpeaker } from "@/lib/grading-voice";
 import {
   INITIAL_PLACEMENT_FLOW,
+  MAX_PLACEMENT_ATTEMPTS,
   PlacementEffect,
   PlacementEvent,
   PlacementExplainSlot,
@@ -83,6 +85,17 @@ export default function GradeLinesActivity({
   // Defaults to 3, the study's flow; ?discussionMode=2 still runs the pilot's flow.
   const discussionMode = parseInt(searchParams.get("discussionMode") || "3", 10);
   const templatedFeedback = discussionMode === 3;
+  // How the TA walks the rubric: 1 = criterion by criterion (each item in rubric order is
+  // dragged to its step), 2 = step by step (each step of the answer in turn, dragging on
+  // whichever items apply to it — none, one or several — then moving on). Defaults to 1.
+  const gradingMode = searchParams.get("mode") === "2" ? 2 : 1;
+  const stepByStep = gradingMode === 2;
+  // Step-by-step mode only, keyed by answerId: the 0-based step being worked on, how many
+  // times the TA has tried to move past each step, and the professor's nudge after moving
+  // on too early (cleared as soon as something is placed, or the step is passed).
+  const [activeSteps, setActiveSteps] = useState<Record<string, number>>({});
+  const [skipAttempts, setSkipAttempts] = useState<Record<string, Record<number, number>>>({});
+  const [skipNotices, setSkipNotices] = useState<Record<string, SkipNotice | null>>({});
   const scenario = scenarioId ? getScenario(scenarioId) : null;
 
   if (!scenarioId || !scenario) {
@@ -770,6 +783,7 @@ export default function GradeLinesActivity({
       answer_title: answer.label,
       criterion_id: criterionId,
       criterion_label: criterion.label,
+      grading_mode: gradingMode,
       phase,
       placement,
       placed_step: placedStep,
@@ -867,6 +881,7 @@ export default function GradeLinesActivity({
         answer_id: answerId,
         criterion_id: criterionId,
         criterion_label: rubric.find((c) => c.id === criterionId)?.label ?? null,
+        grading_mode: gradingMode,
         action,
         from_step: fromStep,
         to_step: toStep,
@@ -876,6 +891,12 @@ export default function GradeLinesActivity({
         expected_status: fit ? (fit.pass ? "pass" : "fail") : null,
       });
     });
+
+    // Step-by-step mode: once the TA acts on the professor's "something still applies"
+    // nudge by placing an item, the nudge has done its job.
+    if (Object.keys(next).some((criterionId) => !prevForAnswer[criterionId])) {
+      setSkipNotices((prev) => (prev[answerId] ? { ...prev, [answerId]: null } : prev));
+    }
 
     // Newly placed, or moved to a different step: the old check (if any) no longer
     // applies, so drop it and re-check placement from scratch.
@@ -935,6 +956,56 @@ export default function GradeLinesActivity({
     gradeCriterion(answerId, criterionId, placement);
   };
 
+  // Step-by-step mode: the TA says nothing (more) in the rubric applies to the current step.
+  // That's checked against the answer key like any other call: if an item still in the bank
+  // belongs on this step, they stay on it and the professor nudges them — generically the
+  // first time, naming the item from MAX_PLACEMENT_ATTEMPTS on, mirroring how placement
+  // feedback escalates. Fixed lines, no LLM.
+  const handleAdvanceStep = (answerId: string) => {
+    const answer = FINAL_AI_ANSWERS.find((item) => item.id === answerId);
+    if (!answer) return;
+
+    const stepIndex = activeSteps[answerId] ?? 0;
+    const stepNumber = stepIndex + 1;
+    const placed = placements[answerId] ?? {};
+    const unplaced = rubric.filter((criterion) => !placed[criterion.id]);
+    const missing = unplaced.filter(
+      (criterion) => answer.rubricFit?.[criterion.id]?.step === stepNumber
+    );
+    const attempt = (skipAttempts[answerId]?.[stepIndex] ?? 0) + 1;
+    const correct = missing.length === 0;
+
+    logEvent("grade_lines_step_advance", scenarioId, {
+      answer_id: answerId,
+      grading_mode: gradingMode,
+      step: stepNumber,
+      attempt,
+      correct,
+      placed_on_step: Object.values(placed)
+        .filter((placement) => placement.stepIndex === stepIndex)
+        .map((placement) => placement.criterionId),
+      missing_criteria: missing.map((criterion) => criterion.id),
+      unplaced_criteria: unplaced.map((criterion) => criterion.id),
+    });
+
+    setSkipAttempts((prev) => ({
+      ...prev,
+      [answerId]: { ...prev[answerId], [stepIndex]: attempt },
+    }));
+
+    if (correct) {
+      setActiveSteps((prev) => ({ ...prev, [answerId]: stepIndex + 1 }));
+      setSkipNotices((prev) => ({ ...prev, [answerId]: null }));
+      return;
+    }
+
+    const text =
+      attempt < MAX_PLACEMENT_ATTEMPTS
+        ? `Not so fast — at least one rubric item still applies to step ${stepNumber}. Take another look.`
+        : `"${missing[0].label}" applies to step ${stepNumber} — drag it here.`;
+    setSkipNotices((prev) => ({ ...prev, [answerId]: { stepIndex, text } }));
+  };
+
   const handleComplete = () => {
     // The sandbox has no next page: just say it's done and offer a restart.
     if (internalTest) {
@@ -943,7 +1014,7 @@ export default function GradeLinesActivity({
       return;
     }
     sessionStorage.setItem(`scenario:${scenarioId}:rubricCompleted`, "true");
-    logEvent("grade_lines_completed", scenarioId, {});
+    logEvent("grade_lines_completed", scenarioId, { grading_mode: gradingMode });
     router.push(query ? `/scenarios?${query}` : "/scenarios");
   };
 
@@ -977,7 +1048,9 @@ export default function GradeLinesActivity({
           }
           paragraphs={[
             "Before applying your rubric to real student answers, test it with sample solutions. You asked AI to role-play as students and generate several responses.",
-            "You are the grader here. Drag a rubric item onto the exact step of the answer it applies to — you'll immediately find out if the placement is right. Once it's placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. The AI student or the professor may jump in to comment or challenge either decision as you go.",
+            stepByStep
+              ? "You are the grader here. Go through the answer one step at a time: for each step, drag on every rubric item that applies to it — there may be none, one, or several — and you'll immediately find out if the placement is right. Once an item is placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, move on to the next step. The AI student or the professor may jump in to comment or challenge any decision as you go."
+              : "You are the grader here. Drag a rubric item onto the exact step of the answer it applies to — you'll immediately find out if the placement is right. Once it's placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. The AI student or the professor may jump in to comment or challenge either decision as you go.",
           ]}
         />
 
@@ -1001,6 +1074,10 @@ export default function GradeLinesActivity({
           }
           onStatusRemark={handleStatusRemark}
           discussionMode={discussionMode}
+          stepByStep={stepByStep}
+          activeSteps={activeSteps}
+          skipNotices={skipNotices}
+          onAdvanceStep={handleAdvanceStep}
           currentIndex={currentIndex}
           onCurrentIndexChange={setCurrentIndex}
           onComplete={handleComplete}

@@ -4,6 +4,8 @@ import {
   AI_CHECK_ITEM,
   ALGEBRA_CHECK_OPTIONS,
   POWER_RULE_OPTIONS,
+  CEILING_Q5_CORRECT,
+  applyCeilingCheck,
   evaluateEligibility,
 } from "./eligibility";
 import { EMPTY_TYPING, TYPING_SUFFIX } from "./types";
@@ -106,4 +108,48 @@ test("a Q5 answer with no attempt counts as blank and is screened out", () => {
     [AI_CHECK_ITEM]: "x = 15",
   });
   assert.equal(r.eligible, true, r.reasons.join("; "));
+});
+
+test("over the ceiling: not screened out by self-report alone; needs the Q5 check", () => {
+  const r = evaluateEligibility({
+    ...withTyping({ keystrokes: 80, firstFocusAt: 1 }),
+    "highest-math": "Calculus III or higher",
+    "calculus-courses": "3 or more",
+  });
+  assert.equal(r.eligible, true, r.reasons.join("; "));
+  assert.equal(r.needsCeilingCheck, true);
+  assert.deepEqual(r.ceilingHits, ["Calculus III or higher", "3 or more"]);
+});
+
+test("over the ceiling: Q5 fully correct (5/5) screens out; anything less is admitted", () => {
+  const r = evaluateEligibility({
+    ...withTyping({ keystrokes: 80, firstFocusAt: 1 }),
+    "highest-math": "Calculus II",
+  });
+  const perfect = applyCeilingCheck(r, { status: "graded", points: 5, maxPoints: 5 });
+  assert.equal(perfect.eligible, false);
+  assert.deepEqual(perfect.failedItems, [CEILING_Q5_CORRECT]);
+  const partial = applyCeilingCheck(r, { status: "graded", points: 4, maxPoints: 5 });
+  assert.equal(partial.eligible, true);
+  assert.equal(partial.needsCeilingCheck, false);
+});
+
+test("over the ceiling: a grading failure admits them", () => {
+  const r = evaluateEligibility({
+    ...withTyping({ keystrokes: 80, firstFocusAt: 1 }),
+    "highest-math": "Calculus II",
+  });
+  const out = applyCeilingCheck(r, { status: "error", error: "timeout" });
+  assert.equal(out.eligible, true);
+});
+
+test("over the ceiling but failing another check: screened out, no grading needed", () => {
+  const r = evaluateEligibility({
+    ...withTyping({ keystrokes: 80, firstFocusAt: 1 }),
+    "highest-math": "Calculus II",
+    algebra_check: "wrong",
+  });
+  assert.equal(r.eligible, false);
+  assert.equal(r.needsCeilingCheck, false);
+  assert.deepEqual(r.failedItems, ["algebra_check"]);
 });

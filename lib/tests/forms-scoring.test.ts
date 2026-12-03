@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { getFormTest, getPhaseTest, Q1A_ITEM, getTest } from "./definitions";
 import { scoreTest } from "./score";
 import { collectSubmissions, type LogDoc } from "./report";
-import { buildAiCheck } from "./ai-check";
+import { buildAiCheck, keystrokeAnswers } from "./ai-check";
 import { seededShuffle } from "./forms";
 import {
   cohortSubjects,
@@ -277,4 +277,23 @@ test("screening Q1a is taken out of the A/B pre-test, so pre and post are out of
   const pair = buildPairReport(comparable).rows.find((r) => r.subject_id === "S");
   assert.equal(pair?.max_points, 1);
   assert.equal(pair?.gain, -1);
+});
+
+test("consent-form keystroke logs (the participant's name) are never analysed", () => {
+  const log = (scenario: string, qid: string, path: string) =>
+    ({
+      event: "keystroke_log",
+      scenario_id: scenario,
+      subject_id: "S",
+      timestamp: "2026-11-23T10:00:00Z",
+      // Autofilled name: far more characters than keys, which used to flag.
+      data: { qid, path, keypresses: 2, pastes: 0, text: "Jane Q. Participant" },
+    }) as LogDoc;
+  const docs = [
+    log("consent", "/consent|Your full name", "/consent"),
+    log("pretest", "pretest:2.2", "/test/pretest"),
+  ];
+  assert.deepEqual(keystrokeAnswers(docs).map((a) => a.qid), ["pretest:2.2"]);
+  const check = buildAiCheck(docs);
+  assert.ok(check.flagged.every((a) => !a.qid.includes("consent")));
 });
