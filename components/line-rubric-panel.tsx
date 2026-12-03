@@ -742,7 +742,7 @@ export default function LineRubricPanel({
                                       type="button"
                                       disabled={isGrading}
                                       onClick={() => setStatus(criterion.id, "pass")}
-                                      className={`h-10 rounded-lg border border-green-300 text-xs font-semibold transition-colors hover:bg-green-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 ${placement?.status === "pass" ? "bg-green-600 text-white" : "text-green-700"}`}
+                                      className={`h-10 rounded-lg border-2 border-green-600 text-xs font-semibold transition-colors hover:bg-green-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 ${placement?.status === "pass" ? "bg-green-600 text-white" : "text-green-700"}`}
                                     >
                                       {currentAnswer.label} Passes this Criterion
                                     </button>
@@ -750,7 +750,7 @@ export default function LineRubricPanel({
                                       type="button"
                                       disabled={isGrading}
                                       onClick={() => setStatus(criterion.id, "fail")}
-                                      className={`h-10 rounded-lg border border-red-300 text-xs font-semibold transition-colors hover:bg-red-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 ${placement?.status === "fail" ? "bg-red-600 text-white" : "text-red-700"}`}
+                                      className={`h-10 rounded-lg border-2 border-red-600 text-xs font-semibold transition-colors hover:bg-red-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 ${placement?.status === "fail" ? "bg-red-600 text-white" : "text-red-700"}`}
                                     >
                                       {currentAnswer.label} Fails this Criterion
                                     </button>
@@ -865,7 +865,7 @@ export default function LineRubricPanel({
                           <button
                             type="button"
                             onClick={() => onAdvanceStep?.(currentAnswer.id)}
-                            className="flex w-fit items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-800"
+                            className="flex w-fit items-center gap-1.5 rounded-lg border-2 border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-800"
                           >
                             {stepIndex < steps.length - 1
                               ? `No, go to step ${stepIndex + 2}`
@@ -930,8 +930,8 @@ export default function LineRubricPanel({
                           ? undefined
                           : "Finish the criterion in progress before starting another"
                       }
-                      className={`flex select-none flex-col gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-stone-700 transition-colors transition-opacity ${stepByStep && isAvailable
-                          ? "cursor-grab border-stone-300 bg-white hover:border-lime-500 hover:bg-lime-50 active:cursor-grabbing"
+                      className={`flex select-none flex-col gap-1.5 rounded-lg border-2 px-3 py-2 text-xs font-medium text-stone-700 transition-colors transition-opacity ${stepByStep && isAvailable
+                          ? "cursor-grab border-stone-200 bg-white hover:border-lime-500 hover:bg-lime-50 active:cursor-grabbing"
                           : isAvailable
                             ? "cursor-grab border-lime-500 bg-lime-50 active:cursor-grabbing animate-pulse-ring"
                             : `cursor-not-allowed border-stone-200 bg-stone-50 ${DIM}`
