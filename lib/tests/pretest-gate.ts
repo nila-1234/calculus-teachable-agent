@@ -1,5 +1,5 @@
 import type { FieldTyping } from "@/lib/keystroke-store";
-import { getSubjectId, UNKNOWN_SUBJECT_ID } from "@/lib/subject";
+import { getSubjectId, isGenerated, UNKNOWN_SUBJECT_ID } from "@/lib/subject";
 import { PASTE_SCREEN_OUT_CHARS } from "@/lib/surveys/eligibility";
 import type { TestAnswers } from "./types";
 
@@ -121,23 +121,68 @@ export function isStoppedAfterPretest(): boolean {
   }
 }
 
+/** The server's stop record: true / false, or null if it couldn't be checked. */
+async function serverStop(subject: string): Promise<boolean | null> {
+  try {
+    const res = await fetch(`/api/pretest-gate?subject=${encodeURIComponent(subject)}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const { stopped } = (await res.json()) as { stopped?: boolean };
+    return stopped === true;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Whether this participant was stopped, in this browser or any other: the
  * local flag first (free), then the server's record (one read). A server hit
  * is remembered locally, so later pages don't ask again. If the check cannot
  * be made (offline, server error), the participant is let through: an honest
- * participant is never blocked by a network problem.
+ * participant is never blocked by a network problem (decided 2026-11-30).
  */
 export async function checkPretestStop(): Promise<boolean> {
   if (isStoppedAfterPretest()) return true;
   const subject = getSubjectId();
   if (typeof window === "undefined" || subject === UNKNOWN_SUBJECT_ID) return false;
+  const stopped = await serverStop(subject);
+  if (stopped) recordPretestStop();
+  return stopped === true;
+}
+
+const checkedKey = (subject: string) => `pretestGate:checked:${subject}`;
+
+/**
+ * The on-arrival check, run by the route guard on every page: someone the
+ * gate stopped is sent to the screen-out page as soon as they arrive, before
+ * screening, consent or the pre-survey. Asks the server once per browser tab
+ * per participant (a clear answer is remembered in sessionStorage), so it
+ * costs one read per visit. Skipped for auto-generated IDs: only a real
+ * Prolific or ?pid= ID can have a stop record.
+ *
+ * The pre-test and /scenarios still run checkPretestStop() themselves, as a
+ * second line of defence.
+ */
+export async function checkPretestStopOnArrival(): Promise<boolean> {
+  if (isStoppedAfterPretest()) return true;
+  if (typeof window === "undefined") return false;
+  const subject = getSubjectId();
+  if (subject === UNKNOWN_SUBJECT_ID || isGenerated(subject)) return false;
   try {
-    const res = await fetch(`/api/pretest-gate?subject=${encodeURIComponent(subject)}`, { cache: "no-store" });
-    const { stopped } = (await res.json()) as { stopped?: boolean };
-    if (stopped) recordPretestStop();
-    return stopped === true;
+    if (sessionStorage.getItem(checkedKey(subject)) === "clear") return false;
   } catch {
-    return false;
+    /* no storage: ask the server */
   }
+  const stopped = await serverStop(subject);
+  if (stopped) {
+    recordPretestStop();
+    return true;
+  }
+  if (stopped === false) {
+    try {
+      sessionStorage.setItem(checkedKey(subject), "clear");
+    } catch {
+      /* ignore */
+    }
+  }
+  return false;
 }

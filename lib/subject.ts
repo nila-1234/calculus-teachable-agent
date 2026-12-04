@@ -58,7 +58,7 @@ function fromUrl(): string | null {
 /** Auto-assigned ids are provisional and may be replaced by a real one. */
 const GENERATED_PREFIX = "anon-";
 
-function isGenerated(id: string | null): boolean {
+export function isGenerated(id: string | null): boolean {
   return !!id && id.startsWith(GENERATED_PREFIX);
 }
 

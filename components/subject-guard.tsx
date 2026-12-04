@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { hasSubjectId } from "@/lib/subject";
 import { isPreviewActive } from "@/lib/preview";
-import { isStoppedAfterPretest } from "@/lib/tests/pretest-gate";
+import { checkPretestStopOnArrival, isStoppedAfterPretest } from "@/lib/tests/pretest-gate";
 
 /**
  * Routes reachable without a subject ID: the welcome page (where the study
@@ -37,7 +37,9 @@ const OPEN_AFTER_STOP = [/^\/not-eligible(\/|$)/, /^\/instructor(\/|$)/, /^\/int
  * "unknown", which is unrecoverable after the fact.
  *
  * Also keeps anyone the pre-test gate stopped (lib/tests/pretest-gate.ts) on
- * the screen-out page: a reload or the back button can't take them on.
+ * the screen-out page: a reload or the back button can't take them on, and
+ * someone returning in another browser is sent there as soon as they arrive
+ * (the server's record, checked once per tab).
  */
 export default function SubjectGuard() {
   const pathname = usePathname();
@@ -48,17 +50,30 @@ export default function SubjectGuard() {
     // Instructor preview opens any page directly, with no subject ID.
     if (isPreviewActive()) return;
 
-    if (isStoppedAfterPretest() && !OPEN_AFTER_STOP.some((pattern) => pattern.test(pathname))) {
+    const toScreenOut = () => {
       const query = window.location.search;
       router.replace(query ? `/not-eligible${query}` : "/not-eligible");
-      return;
+    };
+    let cancelled = false;
+    if (!OPEN_AFTER_STOP.some((pattern) => pattern.test(pathname))) {
+      if (isStoppedAfterPretest()) {
+        toScreenOut();
+        return;
+      }
+      void checkPretestStopOnArrival().then((stopped) => {
+        if (stopped && !cancelled) toScreenOut();
+      });
     }
 
-    if (EXEMPT.some((pattern) => pattern.test(pathname))) return;
-    if (hasSubjectId()) return;
+    const cleanup = () => {
+      cancelled = true;
+    };
+    if (EXEMPT.some((pattern) => pattern.test(pathname))) return cleanup;
+    if (hasSubjectId()) return cleanup;
 
     const query = window.location.search;
     router.replace(query ? `/survey/pre${query}` : "/survey/pre");
+    return cleanup;
   }, [pathname, router]);
 
   return null;
