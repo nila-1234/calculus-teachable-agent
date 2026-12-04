@@ -1,14 +1,16 @@
 /**
  * The professor's worked example shown before Alex on the Apply Rubric step —
- * a scripted click-through, no free typing and no AI. DEMO ONLY for now: it is
- * shown on /instructor/worked-example, not in the participant flow.
+ * a scripted click-through, no free typing and no AI. In the study it is its own
+ * page, /[id]/worked-example (scenario 5), between Create Rubric and grading;
+ * /instructor/worked-example previews it on its own.
  *
  * Everything a participant reads is in this file, so the example can be swapped
  * by editing text only. Math goes in \( … \).
  *
  * Design (team meeting, Nov 2026): one error up front, correct logic after it —
  * grade each step on its own, assuming the previous step is right. The function
- * is the screening power-rule check, which every participant has already solved.
+ * makes the follow-through visible: Sam's wrong derivative leads to different
+ * critical points (0 and 4, instead of ±2), yet step 2's algebra is correct.
  */
 
 export type WorkedCriterion = { id: string; label: string };
@@ -66,15 +68,18 @@ export const WORKED_EXAMPLE: WorkedExample = {
   professorName: "Prof. Phoenix",
   intro:
     "Before you grade on your own, let's grade one short answer together. Follow my instructions and click the choices as we go.",
-  question: "Find the critical point of \\(f(x) = x^5 + 7\\).",
+  question: "Find the critical points of \\(f(x) = x^3 - 12x\\).",
   steps: [
     {
-      text: "\\(f'(x) = 5x^5\\)",
+      // The error: the derivative of −12x is −12, not −12x.
+      text: "\\(f'(x) = 3x^2 - 12x\\)",
       criterionId: "derivative",
       status: "fail",
     },
     {
-      text: "\\(5x^5 = 0 \\Rightarrow x = 0\\)",
+      // Correct algebra for the equation Sam had — though the true critical
+      // points (from 3x² − 12 = 0) are x = ±2.
+      text: "\\(3x^2 - 12x = 0 \\Rightarrow 3x(x - 4) = 0 \\Rightarrow x = 0 \\text{ or } x = 4\\)",
       criterionId: "critical-value",
       status: "pass",
     },
@@ -101,8 +106,8 @@ export const WORKED_EXAMPLE: WorkedExample = {
       step: 0,
       professor: "Now, does step 1 meet that criterion? Click Pass or Fail.",
       correct:
-        "Right — it fails. By the power rule, the derivative of \\(x^5\\) is \\(5x^4\\), not \\(5x^5\\).",
-      hint: "Check the power rule: what is the derivative of \\(x^5\\)? Compare it with what Sam wrote.",
+        "Right — it fails. The derivative of \\(x^3\\) is \\(3x^2\\), but the derivative of \\(-12x\\) is \\(-12\\), not \\(-12x\\). The correct derivative is \\(f'(x) = 3x^2 - 12\\).",
+      hint: "Check each term. What is the derivative of \\(-12x\\)? Compare it with what Sam wrote.",
     },
     {
       kind: "place",
@@ -117,11 +122,24 @@ export const WORKED_EXAMPLE: WorkedExample = {
       professor:
         "Does step 2 meet it? Careful: grade this step on its own. Assume the step before it is right, and check only whether this step's work is correct.",
       correct:
-        "Right — it passes. Step 1 was wrong, but step 2 correctly solves the equation Sam had: \\(5x^5 = 0\\) does give \\(x = 0\\). An earlier mistake doesn't make a later step wrong.",
+        "Right — it passes. Because of the mistake in step 1, these aren't the true critical points (with \\(f'(x) = 3x^2 - 12\\) they would be \\(x = \\pm 2\\)). But step 2 correctly solves the equation Sam had: \\(3x^2 - 12x = 0\\) does give \\(x = 0\\) or \\(x = 4\\). The mistake was already counted in step 1, so we don't count it again here.",
       hint:
-        "Look only at step 2. Starting from \\(5x^5 = 0\\), is \\(x = 0\\) the correct solution? Don't count the mistake from step 1 again.",
+        "Look only at step 2. Starting from \\(3x^2 - 12x = 0\\), are \\(x = 0\\) and \\(x = 4\\) the correct solutions? Don't count the mistake from step 1 again.",
     },
   ],
   outro:
-    "That's how you'll grade: one step at a time, judging each step on its own. Next, you'll grade Alex's answer the same way.",
+    "That's how you'll grade: one step at a time, judging each step on its own. Next, you'll grade Alex's answer the same way. As you go, Alex or I may ask you to explain why you placed or marked a step — so be ready to say what you saw in the student's work.",
 };
+
+/** The page intro above the worked example, in the grading page's story. */
+export const WORKED_EXAMPLE_INTRO = {
+  eyebrow: "Your task",
+  title: "Step 3 · Evaluate AI student answers",
+  paragraphs: [
+    "Before applying your rubric to real student answers, test it with sample solutions. You asked AI to role-play as students and generate several responses.",
+    "You are the grader here. Before you grade on your own, Prof. Phoenix will walk you through one short answer from Sam. For each step, choose the rubric criterion it applies to, then mark whether the step passes or fails that criterion. If you pick something else, the professor will give you a hint so you can try again.",
+  ],
+};
+
+/** The scenario whose rubric the example uses (its criteria are scenario 5's). */
+export const WORKED_EXAMPLE_SCENARIO = 5;

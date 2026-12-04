@@ -202,6 +202,7 @@ export function scenarioIdFromPath(pathname: string): string | null {
 const SCENARIO_STEPS: { label: string; segment: string }[] = [
   { label: "Question", segment: "question" },
   { label: "Create rubric", segment: "create-rubric" },
+  { label: "Worked example", segment: "worked-example" },
   { label: "Grade lines", segment: "grade-lines" },
 ];
 

@@ -5,18 +5,34 @@ import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
 import Button from "@/components/button";
 import MathDisplay from "@/components/math-display";
 import type { WorkedBeat, WorkedExample } from "@/lib/tutorial/worked-example";
+import { logEvent } from "@/lib/logger";
+
+
 
 /**
  * The professor's worked-example click-through (see lib/tutorial/worked-example).
  * Scripted: each beat is a professor line, then one action from the participant
  * (pick the criterion for a step, or mark it Pass / Fail) with fixed feedback.
- * Nothing is logged — this is the instructor demo.
+ * Every start, choice and finish is logged (worked_example_* events), so
+ * engagement can be analysed once it is in the study. On instructor pages
+ * logEvent drops everything, so the demo itself records nothing.
  */
 
 type Turn = { who: "professor" | "you"; text: string; ok?: boolean };
 
 /** Every option can be clicked; a wrong pick gets the professor's hint and a retry. */
-export default function WorkedExampleDemo({ example }: { example: WorkedExample }) {
+export default function WorkedExampleDemo({
+  example,
+  logScenario = "worked-example",
+  onFinish,
+}: {
+  example: WorkedExample;
+  /** Scenario id the events are filed under (the scenario's id in the study). */
+  logScenario?: string | number;
+  /** In the study: continue to grading. Without it (instructor preview), Restart. */
+  onFinish?: () => void;
+}) {
+  const LOG_SCENARIO = logScenario;
   const { beats, steps, criteria } = example;
   const [beatIndex, setBeatIndex] = useState(0);
   // Whether the current beat's action has been done (correctly).
@@ -26,6 +42,10 @@ export default function WorkedExampleDemo({ example }: { example: WorkedExample 
   const [turns, setTurns] = useState<Turn[]>(
     beats[0] ? [{ who: "professor", text: beats[0].professor }] : []
   );
+
+  useEffect(() => {
+    logEvent("worked_example_started", LOG_SCENARIO, { student: example.studentName });
+  }, [example.studentName, LOG_SCENARIO]);
 
   // Keep the newest message in view, like a chat.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -48,12 +68,21 @@ export default function WorkedExampleDemo({ example }: { example: WorkedExample 
       setTurns((t) => [...t, { who: "professor", text: beats[i].professor }]);
     } else {
       setTurns((t) => [...t, { who: "professor", text: example.outro }]);
+      logEvent("worked_example_completed", LOG_SCENARIO, { student: example.studentName });
     }
   };
 
   const choose = (step: number, criterionId: string) => {
     if (!beat || beat.kind !== "place" || beat.step !== step || beatDone) return;
     const ok = criterionId === steps[step].criterionId;
+    logEvent("worked_example_action", LOG_SCENARIO, {
+      beat: beatIndex,
+      action: "place",
+      step: step + 1,
+      choice: criterionId,
+      expected: steps[step].criterionId,
+      correct: ok,
+    });
     setTurns((t) => [
       ...t,
       { who: "you", text: `Step ${step + 1}: “${criterionLabel(criterionId)}”` },
@@ -68,6 +97,14 @@ export default function WorkedExampleDemo({ example }: { example: WorkedExample 
   const mark = (step: number, status: "pass" | "fail") => {
     if (!beat || beat.kind !== "mark" || beat.step !== step || beatDone) return;
     const ok = status === steps[step].status;
+    logEvent("worked_example_action", LOG_SCENARIO, {
+      beat: beatIndex,
+      action: "mark",
+      step: step + 1,
+      choice: status,
+      expected: steps[step].status,
+      correct: ok,
+    });
     setTurns((t) => [
       ...t,
       { who: "you", text: `Step ${step + 1}: ${status === "pass" ? "Pass" : "Fail"}` },
@@ -80,6 +117,7 @@ export default function WorkedExampleDemo({ example }: { example: WorkedExample 
   };
 
   const restart = () => {
+    logEvent("worked_example_started", LOG_SCENARIO, { student: example.studentName, restart: true });
     setBeatIndex(0);
     setBeatDone(beats[0]?.kind === "say");
     setPlaced({});
@@ -198,9 +236,13 @@ export default function WorkedExampleDemo({ example }: { example: WorkedExample 
         </div>
         <div className="mt-4 flex justify-end gap-2">
           {finished ? (
-            <Button onClick={restart} variant="secondary">
-              Restart
-            </Button>
+            onFinish ? (
+              <Button onClick={onFinish}>Continue to grading</Button>
+            ) : (
+              <Button onClick={restart} variant="secondary">
+                Restart
+              </Button>
+            )
           ) : (
             <Button onClick={next} disabled={!beatDone}>
               {beatIndex === beats.length - 1 ? "Finish" : "Next"}

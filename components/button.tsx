@@ -14,7 +14,7 @@ const VARIANT_STYLES: Record<Variant, string> = {
   primary:
     "bg-lime-600 text-white hover:bg-lime-700 disabled:bg-stone-200 disabled:text-stone-400",
   secondary:
-    "bg-white text-stone-700 border border-stone-200 hover:border-stone-300 hover:bg-stone-50 disabled:text-stone-300 disabled:bg-stone-50",
+    "bg-white text-stone-700 border-2 border-stone-200 hover:border-stone-300 hover:bg-stone-50 disabled:text-stone-300 disabled:bg-stone-50",
   ghost:
     "bg-transparent text-stone-500 hover:bg-stone-100 disabled:text-stone-300",
 };
