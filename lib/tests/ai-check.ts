@@ -54,8 +54,9 @@ const MAX_TEXT = 1500;
 
 /**
  * Characters an answer may have beyond the keys logged before it counts as
- * "more characters than keys pressed": the tracker can miss the last key (it
- * counts key releases, and sending or leaving the box can come first).
+ * "more characters than keys pressed". Logs from before 2026-12-04 counted key
+ * releases, so a key still held when the box was sent or left was missed; the
+ * tracker now counts key presses, but older logs still need the tolerance.
  */
 export const TYPING_TOLERANCE = 1;
 
@@ -109,9 +110,8 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
       text: text.slice(0, MAX_TEXT),
       at: d.timestamp ?? "",
       flagPaste: pastes > 1,
-      // One extra character is tolerated: the tracker counts a key when it is
-      // released, so a key still held when the box is sent or left is missed
-      // (seen as "ok" logged with 1 key). Two or more is a flag.
+      // One extra character is tolerated (see TYPING_TOLERANCE): older logs
+      // counted key releases and could miss the last key. Two or more is a flag.
       flagTooShort: text.length > keypresses + keypadChars + TYPING_TOLERANCE,
     };
   });

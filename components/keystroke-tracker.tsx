@@ -9,7 +9,7 @@ import { loadFieldTyping, saveFieldTyping } from "@/lib/keystroke-store";
  * keystroke-tracker (Asher & Gold; github.com/the-oak-lab/keystroke-tracker).
  * Instead of judging what an answer says, it records how it was entered:
  *
- *   qid, keypresses (key-up events), pastes, copies, keystroke_order, text
+ *   qid, keypresses (key-down events), pastes, copies, keystroke_order, text
  *
  * plus what this app needs on top: cuts and drops, how much text was pasted or
  * dropped in, characters inserted with the on-screen math keypad (which has no
@@ -156,8 +156,13 @@ export default function KeystrokeTracker() {
     };
     const flushAll = () => [...dirty].forEach(flush);
 
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (!isTextField(e.target)) return;
+    // Counted on key-down (not key-up): a chat message is sent on Enter's
+    // key-down, so a key-up count missed the last key of a quickly sent reply
+    // and gave it to the next message. This listener is on the document in the
+    // capture phase, so it runs before the field's own Enter handler. Held-key
+    // auto-repeats are not extra presses.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isTextField(e.target) || e.repeat) return;
       record(e.target, e.key, (log) => {
         log.keypresses += 1;
       });
@@ -250,7 +255,7 @@ export default function KeystrokeTracker() {
       if (document.visibilityState === "hidden") flushAll();
     };
 
-    document.addEventListener("keyup", onKeyUp, true);
+    document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("paste", onPaste, true);
     document.addEventListener("copy", onCopy, true);
     document.addEventListener("cut", onCut, true);
@@ -263,7 +268,7 @@ export default function KeystrokeTracker() {
     window.addEventListener("pagehide", flushAll);
     return () => {
       flushAll();
-      document.removeEventListener("keyup", onKeyUp, true);
+      document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("paste", onPaste, true);
       document.removeEventListener("copy", onCopy, true);
       document.removeEventListener("cut", onCut, true);

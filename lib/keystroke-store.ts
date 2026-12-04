@@ -9,7 +9,7 @@
  */
 
 export type FieldTyping = {
-  /** Key releases in the box (includes Backspace, arrows, Shift…). */
+  /** Key presses in the box (includes Backspace, arrows, Shift…; auto-repeats not counted). */
   keypresses: number;
   pastes: number;
   drops: number;
