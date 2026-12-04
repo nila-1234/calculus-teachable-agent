@@ -22,6 +22,13 @@ import {
   type ArmSurveys,
   TimeOverview,
   type ArmTime,
+  ExcludedList,
+  AiPerformanceSection,
+  ChatLogsSection,
+  type ExcludedRow,
+  type AiPerfRow,
+  type ChatData,
+  type TranscriptPerson,
   type Arm,
   type ArmData,
 } from "@/components/instructor/study-dashboard";
@@ -74,6 +81,16 @@ type Summary = {
   armViews: { lesson: ArmView; agent: ArmView };
   /** Screening Q1a, graded but outside every pre/post figure. */
   screeningQ1a?: Q1aRow[];
+  /** Study cohort only (see studyExtras in /api/grading-export). */
+  showExcluded?: boolean;
+  dataQuality?: {
+    screeningOutcomes: FlowSummary["screeningOutcomes"];
+    completers: { total: number; agent: number; lesson: number };
+    aiCheck: { all: FlowSummary["aiCheck"]; agent: FlowSummary["aiCheck"]; lesson: FlowSummary["aiCheck"] };
+  };
+  exclusions?: ExcludedRow[];
+  aiPerformance?: AiPerfRow[];
+  chat?: ChatData;
 };
 
 type ArmView = { insights: Insights; flow: FlowSummary };
@@ -126,8 +143,10 @@ export default function StudyResults({
 }: StudyResultsProps) {
   // Study dashboard only: also show the team's own test- runs.
   const [includeTests, setIncludeTests] = useState(false);
+  // Study dashboard only: put excluded participants back into the figures.
+  const [showExcluded, setShowExcluded] = useState(false);
   const cohortParam = cohort
-    ? `&cohort=${cohort}${includeTests ? "&tests=1" : ""}`
+    ? `&cohort=${cohort}${includeTests ? "&tests=1" : ""}${showExcluded ? "&excluded=1" : ""}`
     : "";
   const [token, setToken] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -266,7 +285,7 @@ export default function StudyResults({
     }
     if (loadedToken.current) void load(loadedToken.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [includeTests]);
+  }, [includeTests, showExcluded]);
 
   /** An export's URL (respects "Include test runs" via cohortParam). */
   const hrefFor = (format: string, extra = "") =>
@@ -455,6 +474,23 @@ export default function StudyResults({
                       Include test runs
                     </label>
                   )}
+                  {cohort && (
+                    <label
+                      title="Participants excluded from the analysis (listed under Data quality)"
+                      className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={showExcluded}
+                        onChange={(event) => setShowExcluded(event.target.checked)}
+                        className="h-4 w-4 accent-lime-600"
+                      />
+                      Show excluded
+                      {summary.exclusions && summary.exclusions.length > 0 && (
+                        <span className="text-[#6b6b63]">({summary.exclusions.length})</span>
+                      )}
+                    </label>
+                  )}
                 </div>
 
                 <SmallSampleNote
@@ -556,15 +592,29 @@ export default function StudyResults({
                     filter={filters.quality}
                     onFilter={(a) => setFilters((f) => ({ ...f, quality: a }))}
                   />
+                  {/* The study dashboard counts everyone here, excluded or not
+                      (summary.dataQuality); other pages fall back to the flow. */}
                   {summary.flow?.screeningOutcomes && qualityView?.flow?.aiCheck ? (
                     <DataQuality
-                      outcomes={summary.flow.screeningOutcomes}
-                      aiCheck={qualityView.flow.aiCheck}
-                      completed={{
-                        total: summary.flow.completers,
-                        agent: summary.armViews.agent.flow.completers,
-                        lesson: summary.armViews.lesson.flow.completers,
-                      }}
+                      outcomes={summary.dataQuality?.screeningOutcomes ?? summary.flow.screeningOutcomes}
+                      aiCheck={
+                        summary.dataQuality
+                          ? summary.dataQuality.aiCheck[filters.quality ?? "all"]
+                          : qualityView.flow.aiCheck
+                      }
+                      completed={
+                        summary.dataQuality?.completers ?? {
+                          total: summary.flow.completers,
+                          agent: summary.armViews.agent.flow.completers,
+                          lesson: summary.armViews.lesson.flow.completers,
+                        }
+                      }
+                      excluded={summary.exclusions}
+                      excludedList={
+                        summary.exclusions && (
+                          <ExcludedList rows={summary.exclusions} shown={!!summary.showExcluded} />
+                        )
+                      }
                       filter={filters.quality}
                       screeningHref={hrefFor("screening")}
                       flaggedHref={hrefFor("answers", "&flagged=1")}
@@ -573,6 +623,14 @@ export default function StudyResults({
                     <p className="mt-3 text-sm text-stone-500">No screening data yet.</p>
                   )}
                 </section>
+
+                {/* ============================== AI use vs performance */}
+                {summary.aiPerformance && (
+                  <section id="ai-performance" className="mt-14 scroll-mt-6">
+                    <SectionHeading id="ai-performance" title="AI use vs performance" />
+                    <AiPerformanceSection rows={summary.aiPerformance} />
+                  </section>
+                )}
 
                 {/* ============================== Surveys */}
                 <section id="surveys" className="mt-14 scroll-mt-6">
@@ -601,6 +659,32 @@ export default function StudyResults({
                     onTogglePost={() => toggleOpen("post-survey")}
                   />
                 </section>
+
+                {/* ============================== Chat logs */}
+                {summary.chat && (
+                  <section id="chat-logs" className="mt-14 scroll-mt-6">
+                    <SectionHeading id="chat-logs" title="Chat logs" />
+                    <ChatLogsSection
+                      chat={summary.chat}
+                      transcripts={summary.flow.participants
+                        .filter((p) => p.arm === "agent")
+                        .map(
+                          (p): TranscriptPerson => ({
+                            id: p.subjectId,
+                            tasks: p.instruction.agentTasks.map((t) => ({
+                              task: t.task,
+                              summary: t.summary,
+                              items: t.items.map((it) => ({
+                                title: it.title,
+                                outcome: it.outcome,
+                                turns: it.turns,
+                              })),
+                            })),
+                          })
+                        )}
+                    />
+                  </section>
+                )}
 
                 {/* ============================== Participants */}
                 <section id="participants" className="mt-14 scroll-mt-6">
