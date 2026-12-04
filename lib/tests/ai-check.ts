@@ -1,3 +1,4 @@
+import { UNTYPED_TOLERANCE_CHARS } from "@/lib/page-clipboard";
 import type { LogDoc } from "./report";
 
 /**
@@ -11,6 +12,12 @@ import type { LogDoc } from "./report";
  *     last key of a box that is sent or left quickly). Characters
  *     entered with the on-screen math keypad count as typed here, since the
  *     keypad has no keystrokes and would otherwise flag every keypad user.
+ *     Logs recorded from 2026-12-04 on carry an outside-the-page paste count
+ *     (lib/page-clipboard) and are flagged by the pre-test gate's rule instead:
+ *     a paste or drop of more than 3 characters from outside the page, or more
+ *     than 3 characters that weren't typed (incl. phone keyboards and
+ *     autocorrect), keypad-entered, pasted or dropped. Pasting from the page
+ *     itself is not a flag.
  *  3. Manual review — flagged answers are listed (and exported as
  *     possible_cheaters.csv) with per-person counts n_with_pastes and
  *     n_too_short. A flag is a prompt to look, not a verdict.
@@ -25,9 +32,15 @@ export type KeystrokeAnswer = {
   pastes: number;
   copies: number;
   pastedChars: number;
+  /** Outside-the-page pastes and their length; null on logs from before 2026-12-04. */
+  outsidePastes: number | null;
+  outsidePastedChars: number;
+  /** Characters not typed, keypad-entered, pasted or dropped (new logs only, else 0). */
+  untypedChars: number;
   chars: number;
   text: string;
   at: string;
+  /** New logs: an outside-the-page paste. Older logs: more than one paste. */
   flagPaste: boolean;
   flagTooShort: boolean;
 };
@@ -97,6 +110,11 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
     const keypresses = n(d.data?.keypresses);
     const keypadChars = n(d.data?.keypad_chars);
     const pastes = n(d.data?.pastes);
+    const pastedChars = n(d.data?.pasted_chars) + n(d.data?.dropped_chars);
+    const newRule = typeof d.data?.outside_pastes === "number";
+    const outsidePastes = newRule ? n(d.data?.outside_pastes) : null;
+    const typed = Math.max(keypresses, n(d.data?.typed_chars));
+    const untypedChars = newRule ? Math.max(0, text.length - (typed + keypadChars + pastedChars)) : 0;
     return {
       subjectId: d.subject_id!,
       qid: String(d.data?.qid),
@@ -105,14 +123,19 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
       keypadChars,
       pastes,
       copies: n(d.data?.copies),
-      pastedChars: n(d.data?.pasted_chars) + n(d.data?.dropped_chars),
+      pastedChars,
+      outsidePastes,
+      outsidePastedChars: n(d.data?.outside_pasted_chars),
+      untypedChars,
       chars: text.length,
       text: text.slice(0, MAX_TEXT),
       at: d.timestamp ?? "",
-      flagPaste: pastes > 1,
-      // One extra character is tolerated (see TYPING_TOLERANCE): older logs
-      // counted key releases and could miss the last key. Two or more is a flag.
-      flagTooShort: text.length > keypresses + keypadChars + TYPING_TOLERANCE,
+      flagPaste: newRule ? outsidePastes! > 0 : pastes > 1,
+      // Older logs: one extra character is tolerated (see TYPING_TOLERANCE):
+      // they counted key releases and could miss the last key.
+      flagTooShort: newRule
+        ? untypedChars > UNTYPED_TOLERANCE_CHARS
+        : text.length > keypresses + keypadChars + TYPING_TOLERANCE,
     };
   });
 

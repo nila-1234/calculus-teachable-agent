@@ -1,3 +1,4 @@
+import { UNTYPED_TOLERANCE_CHARS } from "@/lib/page-clipboard";
 import {
   parseMulti,
   parseTyping,
@@ -65,11 +66,13 @@ export const SKILL_CHECK_ANSWERS: Record<string, string> = {
 export const AI_CHECK_ITEM = "q1a";
 
 /**
- * Pasted or dropped characters in that answer at or above which a participant
- * is screened out. Small enough to catch any pasted sentence, large enough to
- * ignore pasting a single word or symbol.
+ * The old AI-use threshold (until 2026-12-04): 20+ pasted, dropped or untyped
+ * characters. Now used only for typing records saved before the change, which
+ * have no outside-the-page paste count. The current rule (lib/page-clipboard):
+ * a paste or drop of more than 3 characters from outside the page, or more
+ * than 3 untyped characters.
  */
-export const PASTE_SCREEN_OUT_CHARS = 20;
+export const LEGACY_PASTE_CHARS = 20;
 
 /**
  * The ceiling: self-reports that suggest someone may already know the
@@ -168,10 +171,18 @@ export function evaluateEligibility(answers: SurveyAnswers): EligibilityResult {
     const typing = parseTyping(answers[`${AI_CHECK_ITEM}${TYPING_SUFFIX}`]);
     const aiReasons: string[] = [];
 
-    // 1. Pasted or dropped in rather than typed.
+    // 1. Pasted or dropped in from outside the page (more than 3 characters,
+    //    even if deleted afterwards). Pasting from the page itself — the
+    //    problem statement, their own text — is fine.
     const inserted = typing.pastedChars + typing.droppedChars;
-    if (inserted >= PASTE_SCREEN_OUT_CHARS) {
-      aiReasons.push(`${inserted} characters pasted in`);
+    const legacy = typing.outsidePasteCount === undefined;
+    const outside = legacy ? inserted >= LEGACY_PASTE_CHARS : typing.outsidePasteCount! > 0;
+    if (outside) {
+      aiReasons.push(
+        legacy
+          ? `${inserted} characters pasted in`
+          : `${typing.outsidePastedChars ?? 0} characters pasted from outside the page`
+      );
     }
 
     // 2. Text that arrived without being typed, pasted or entered on the keypad
@@ -182,7 +193,8 @@ export function evaluateEligibility(answers: SurveyAnswers): EligibilityResult {
       typing.pastedChars +
       typing.droppedChars;
     const unexplained = text.trim().length - accounted;
-    if (typing.firstFocusAt != null && inserted < PASTE_SCREEN_OUT_CHARS && unexplained >= PASTE_SCREEN_OUT_CHARS) {
+    const untypedLimit = legacy ? LEGACY_PASTE_CHARS - 1 : UNTYPED_TOLERANCE_CHARS;
+    if (typing.firstFocusAt != null && !outside && unexplained > untypedLimit) {
       aiReasons.push(`${unexplained} more characters than were typed`);
     }
 

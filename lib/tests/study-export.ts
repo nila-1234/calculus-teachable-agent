@@ -89,9 +89,18 @@ function keystrokeIndex(docs: LogDoc[]) {
     e.chars += a.chars;
     e.flagPaste ||= a.flagPaste;
     e.flagShort ||= a.flagTooShort;
-    if (a.flagPaste) e.detail.push(`more than one paste (${a.pastes})`);
+    if (a.flagPaste)
+      e.detail.push(
+        a.outsidePastes != null
+          ? `pasted from outside the page (${a.outsidePastedChars} chars)`
+          : `more than one paste (${a.pastes})`
+      );
     if (a.flagTooShort)
-      e.detail.push(`more characters than keys pressed (${a.chars} vs ${a.keypresses + a.keypadChars})`);
+      e.detail.push(
+        a.outsidePastes != null
+          ? `${a.untypedChars} characters not typed, pasted or keypad-entered`
+          : `more characters than keys pressed (${a.chars} vs ${a.keypresses + a.keypadChars})`
+      );
     index.set(key, e);
   }
   return index;

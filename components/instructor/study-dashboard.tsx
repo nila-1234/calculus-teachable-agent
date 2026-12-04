@@ -1835,6 +1835,11 @@ export function DataQuality({
                   const reasons = answers.map((a) => {
                     const where = whereAnswered(a.step, a.qid);
                     const typed = a.keypresses + a.keypadChars;
+                    if (a.outsidePastes != null) {
+                      return a.flagPaste
+                        ? `${a.outsidePastedChars} chars pasted from outside the page in ${where}`
+                        : `${a.untypedChars} characters not typed, pasted or keypad-entered in ${where}`;
+                    }
                     if (a.flagPaste) {
                       // A paste that was deleted again: say so, so it isn't read
                       // as pasted work (the final answer was typed).

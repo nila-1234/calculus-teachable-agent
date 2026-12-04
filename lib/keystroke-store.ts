@@ -17,6 +17,14 @@ export type FieldTyping = {
   droppedChars: number;
   /** Characters entered with the on-screen math keypad. */
   keypadChars: number;
+  /**
+   * Pastes and drops of more than 3 characters from outside the page
+   * (lib/page-clipboard). Missing on counts saved before 2026-12-04.
+   */
+  outsidePastes?: number;
+  outsidePastedChars?: number;
+  /** Characters the browser reported as typed input (phone keyboards, autocorrect). */
+  typedChars?: number;
   /** Length of the box's text after the last input. */
   chars: number;
 };

@@ -1,6 +1,7 @@
 import type { FieldTyping } from "@/lib/keystroke-store";
 import { getSubjectId, isGenerated, UNKNOWN_SUBJECT_ID } from "@/lib/subject";
-import { PASTE_SCREEN_OUT_CHARS } from "@/lib/surveys/eligibility";
+import { UNTYPED_TOLERANCE_CHARS } from "@/lib/page-clipboard";
+import { LEGACY_PASTE_CHARS } from "@/lib/surveys/eligibility";
 import type { TestAnswers } from "./types";
 
 /**
@@ -8,13 +9,18 @@ import type { TestAnswers } from "./types";
  * AI, or who put in minimal effort, ends the study there. They go to the
  * screen-out page (/not-eligible, screen-out code) instead of the instruction.
  *
- * Decided with the research team (2026-11-30):
+ * Decided with the research team (2026-11-30; paste rule changed 2026-12-04):
  *
- *  - AI use, in any single pre-test answer box (same thresholds as the
+ *  - AI use, in any single pre-test answer box (the same rule as the
  *    screener's AI check):
- *      · 20+ characters pasted or dropped in, even if deleted afterwards; or
- *      · 20+ characters more than were typed, entered on the keypad, pasted or
- *        dropped (text that arrived some other way: autofill, an extension).
+ *      · a paste or drop of more than 3 characters from OUTSIDE the page, even
+ *        if deleted afterwards. Text copied from the page itself (the problem
+ *        statement, their own answers) is fine — see lib/page-clipboard; or
+ *      · more than 3 characters beyond those typed, entered on the keypad,
+ *        pasted or dropped (text that arrived some other way: autofill, an
+ *        extension). Phone keyboards and autocorrect count as typed.
+ *    Counts saved before the change (no outside-paste count) keep the old
+ *    20-character rule.
  *  - Minimal effort: low effort on its own is fine. Only the combination ends
  *    the study: the whole pre-test took under 5 minutes AND the three written
  *    explanations (Q2.1's explanation, Q2.2, Q3.2) average under 30
@@ -25,8 +31,6 @@ import type { TestAnswers } from "./types";
  * the pre-test; no honest run came near either.
  */
 
-export const GATE_INSERTED_CHARS = PASTE_SCREEN_OUT_CHARS;
-export const GATE_UNTYPED_CHARS = PASTE_SCREEN_OUT_CHARS;
 export const EFFORT_MAX_MINUTES = 5;
 export const EFFORT_MIN_AVG_CHARS = 30;
 
@@ -39,7 +43,11 @@ export const WRITTEN_ANSWERS: { itemId: string; field: "explanation" | "text"; l
 
 export type GateFieldFlag = {
   qid: string;
+  /** Everything pasted or dropped in, from the page or not. */
   insertedChars: number;
+  /** Pastes/drops of more than 3 characters from outside the page, and their length. */
+  outsidePastes: number;
+  outsidePastedChars: number;
   untypedChars: number;
 };
 
@@ -52,6 +60,33 @@ export type PretestGateResult = {
   writtenAvgChars: number;
   aiFields: GateFieldFlag[];
 };
+
+/** One answer box's AI-use flag, or null if it is clean. */
+export function fieldFlag(qid: string, t: FieldTyping): { field: GateFieldFlag; reason: string } | null {
+  const insertedChars = t.pastedChars + t.droppedChars;
+  const typed = Math.max(t.keypresses, t.typedChars ?? 0);
+  const untypedChars = Math.max(0, t.chars - (typed + t.keypadChars + insertedChars));
+  const legacy = t.outsidePastes === undefined;
+  const outsidePastes = legacy
+    ? Number(insertedChars >= LEGACY_PASTE_CHARS)
+    : t.outsidePastes ?? 0;
+  const outsidePastedChars = legacy ? (outsidePastes ? insertedChars : 0) : t.outsidePastedChars ?? 0;
+  const untypedLimit = legacy ? LEGACY_PASTE_CHARS - 1 : UNTYPED_TOLERANCE_CHARS;
+
+  const field = { qid, insertedChars, outsidePastes, outsidePastedChars, untypedChars };
+  if (outsidePastes > 0) {
+    return {
+      field,
+      reason: legacy
+        ? `${qid}: ${insertedChars} characters pasted or dropped in`
+        : `${qid}: ${outsidePastedChars} characters pasted from outside the page`,
+    };
+  }
+  if (untypedChars > untypedLimit) {
+    return { field, reason: `${qid}: ${untypedChars} more characters than were typed` };
+  }
+  return null;
+}
 
 export function evaluatePretestGate({
   answers,
@@ -68,15 +103,10 @@ export function evaluatePretestGate({
 
   const aiFields: GateFieldFlag[] = [];
   for (const [qid, t] of Object.entries(fields)) {
-    const insertedChars = t.pastedChars + t.droppedChars;
-    const untypedChars = t.chars - (t.keypresses + t.keypadChars + insertedChars);
-    if (insertedChars >= GATE_INSERTED_CHARS || untypedChars >= GATE_UNTYPED_CHARS) {
-      aiFields.push({ qid, insertedChars, untypedChars: Math.max(0, untypedChars) });
-      reasons.push(
-        insertedChars >= GATE_INSERTED_CHARS
-          ? `${qid}: ${insertedChars} characters pasted or dropped in`
-          : `${qid}: ${untypedChars} more characters than were typed`
-      );
+    const flag = fieldFlag(qid, t);
+    if (flag) {
+      aiFields.push(flag.field);
+      reasons.push(flag.reason);
     }
   }
 
