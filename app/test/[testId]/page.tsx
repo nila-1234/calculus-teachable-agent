@@ -27,6 +27,7 @@ import {
   type PretestScore,
 } from "@/lib/tests/pretest-gate";
 import { loadSurveyAnswers } from "@/lib/surveys/storage";
+import { instructionComplete } from "@/lib/condition";
 import { AI_CHECK_ITEM } from "@/lib/surveys/eligibility";
 
 /** Whole seconds from an ISO time until now (called from event handlers). */
@@ -126,6 +127,17 @@ function TestPageContent() {
     ) {
       router.replace(query ? `/survey/pre?${query}` : "/survey/pre");
       return;
+    }
+
+    // The post-test comes after the pre-test and the instruction. Opened by URL
+    // before those, go back: /scenarios sends on to the next unfinished step.
+    if (test.id === "posttest") {
+      const pretestDone = sessionStorage.getItem("test:pretest:completed") === "true";
+      if (!pretestDone || !instructionComplete()) {
+        const back = pretestDone ? "/scenarios" : "/test/pretest";
+        router.replace(query ? `${back}?${query}` : back);
+        return;
+      }
     }
 
     // Someone the pre-test gate stopped can't retake the pre-test or take the

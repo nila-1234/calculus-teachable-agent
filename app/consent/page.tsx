@@ -12,7 +12,7 @@ import {
 } from "@/lib/surveys/consent";
 import { logEvent } from "@/lib/logger";
 import { PREVIEW_PARAM } from "@/lib/preview";
-import { isScreenedOut } from "@/lib/surveys/eligibility";
+import { getScreeningOutcome, isScreenedOut } from "@/lib/surveys/eligibility";
 import { getSubjectId } from "@/lib/subject";
 import { getProlificPid } from "@/lib/prolific";
 
@@ -28,11 +28,14 @@ function ConsentPageContent() {
   const [fullName, setFullName] = useState("");
 
   // Defence in depth: the screening page already redirects, but consent is the
-  // gate to the study proper and must not be reachable by URL after exclusion.
+  // gate to the study proper and must not be reachable by URL after exclusion —
+  // nor by skipping the screener altogether (no screening outcome yet).
   useEffect(() => {
     if (preview) return;
     if (isScreenedOut()) {
       router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+    } else if (getScreeningOutcome() !== "eligible") {
+      router.replace(query ? `/survey/screening?${query}` : "/survey/screening");
     }
   }, [preview, query, router]);
 

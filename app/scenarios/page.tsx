@@ -51,6 +51,12 @@ function ScenariosRouterContent() {
       isPreviewActive() ? previewCondition() : resolveCondition();
 
     void (async () => {
+      // Instruction comes after the pre-test: opened by URL before finishing
+      // it, go back to it (the pre-test sends on to the pre-survey if needed).
+      if (!isPreviewActive() && sessionStorage.getItem("test:pretest:completed") !== "true") {
+        if (!cancelled) router.replace(query ? `/test/pretest?${query}` : "/test/pretest");
+        return null;
+      }
       // Someone the pre-test gate stopped goes no further, in any browser —
       // checked before an arm is assigned, so they never take up a slot.
       if (!isPreviewActive() && (await checkPretestStop())) {
