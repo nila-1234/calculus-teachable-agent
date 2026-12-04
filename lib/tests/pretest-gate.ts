@@ -125,6 +125,71 @@ export function evaluatePretestGate({
 }
 
 /**
+ * The score check (added 2026-12-04): someone who already scores 90% or more
+ * on the whole pre-test — including screening Q5, their version's Q1a — ends
+ * the study too; they already know the material. Run only when the AI-use and
+ * effort checks passed. Graded by /api/pretest-score; if grading fails (after
+ * one retry) the participant is let through, like the screener's ceiling check.
+ */
+export const PRETEST_CEILING_PCT = 0.9;
+
+export type PretestScore =
+  | { status: "graded"; points: number; maxPoints: number; attempts: number }
+  | { status: "error"; error: string };
+
+export type PretestGateOutcome = PretestGateResult & {
+  tooAdvanced: boolean;
+  score: PretestScore | null;
+};
+
+export function applyScoreCeiling(gate: PretestGateResult, score: PretestScore | null): PretestGateOutcome {
+  const tooAdvanced =
+    gate.pass &&
+    score?.status === "graded" &&
+    score.maxPoints > 0 &&
+    score.points / score.maxPoints >= PRETEST_CEILING_PCT;
+  if (!tooAdvanced) return { ...gate, tooAdvanced: false, score };
+  const s = score as Extract<PretestScore, { status: "graded" }>;
+  return {
+    ...gate,
+    pass: false,
+    tooAdvanced: true,
+    score,
+    reasons: [
+      ...gate.reasons,
+      `already knows the material: ${s.points}/${s.maxPoints} (${Math.round((s.points / s.maxPoints) * 100)}%) on the pre-test`,
+    ],
+  };
+}
+
+/** Client-side wait before giving up; just over the route's two attempts. */
+const SCORE_CLIENT_TIMEOUT_MS = 58_000;
+
+/** Asks /api/pretest-score for the grade; any failure is an "error" score. */
+export async function fetchPretestScore(body: {
+  form: string;
+  items: string[];
+  answers: TestAnswers;
+}): Promise<PretestScore> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SCORE_CLIENT_TIMEOUT_MS);
+  try {
+    const res = await fetch("/api/pretest-score", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, subject_id: getSubjectId() }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return { status: "error", error: `HTTP ${res.status}` };
+    return (await res.json()) as PretestScore;
+  } catch (err) {
+    return { status: "error", error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Remembering a stopped participant, so a reload or the back button cannot
  * take them on into the study. Kept in localStorage (it outlives the tab, like
  * the screening outcome) and keyed by participant, so a teammate's next test

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluatePretestGate } from "./pretest-gate";
+import { applyScoreCeiling, evaluatePretestGate } from "./pretest-gate";
 import type { FieldTyping } from "@/lib/keystroke-store";
 import type { TestAnswers } from "./types";
 
@@ -149,4 +149,31 @@ test("more than 3 untyped characters end the study; phone typing and autocorrect
   assert.equal(evaluatePretestGate({ answers: written(120), fields: three, minutes: 20 }).aiUse, false);
   const phone = { "pretest:3.2": typedNow(130, { keypresses: 10, typedChars: 130 }) };
   assert.equal(evaluatePretestGate({ answers: written(120), fields: phone, minutes: 20 }).aiUse, false);
+});
+
+// ── The score check (2026-12-04) ──────────────────────────────────────────────
+const passed = () => evaluatePretestGate({ answers: written(120), fields: {}, minutes: 20 });
+
+test("90% or more on the pre-test ends the study; just under continues", () => {
+  const at90 = applyScoreCeiling(passed(), { status: "graded", points: 18, maxPoints: 20, attempts: 1 });
+  assert.equal(at90.pass, false);
+  assert.equal(at90.tooAdvanced, true);
+  assert.match(at90.reasons.join(" "), /18\/20 \(90%\)/);
+  const under = applyScoreCeiling(passed(), { status: "graded", points: 17.9, maxPoints: 20, attempts: 1 });
+  assert.equal(under.pass, true);
+  assert.equal(under.tooAdvanced, false);
+});
+
+test("if grading failed, the participant is let through", () => {
+  const out = applyScoreCeiling(passed(), { status: "error", error: "grading timed out" });
+  assert.equal(out.pass, true);
+  assert.equal(out.tooAdvanced, false);
+});
+
+test("the score check never overrides an AI-use or effort stop", () => {
+  const stopped = evaluatePretestGate({ answers: written(18), fields: {}, minutes: 0.9 });
+  const out = applyScoreCeiling(stopped, null);
+  assert.equal(out.pass, false);
+  assert.equal(out.lowEffort, true);
+  assert.equal(out.tooAdvanced, false);
 });

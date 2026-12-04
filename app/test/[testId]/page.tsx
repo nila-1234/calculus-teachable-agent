@@ -18,7 +18,16 @@ const TEST_DESIGN_VERSION = 2;
 import { logEvent } from "@/lib/logger";
 import { PREVIEW_PARAM, isPreviewActive } from "@/lib/preview";
 import { fieldTypingFor } from "@/lib/keystroke-store";
-import { checkPretestStop, evaluatePretestGate, recordPretestStop } from "@/lib/tests/pretest-gate";
+import {
+  applyScoreCeiling,
+  checkPretestStop,
+  evaluatePretestGate,
+  fetchPretestScore,
+  recordPretestStop,
+  type PretestScore,
+} from "@/lib/tests/pretest-gate";
+import { loadSurveyAnswers } from "@/lib/surveys/storage";
+import { AI_CHECK_ITEM } from "@/lib/surveys/eligibility";
 
 /** Whole seconds from an ISO time until now (called from event handlers). */
 function secondsSince(iso: string): number {
@@ -57,6 +66,8 @@ function TestPageContent() {
   const [screenIndex, setScreenIndex] = useState(-1);
   // Whether the pre-test gate's stop record has been checked (any browser).
   const [stopChecked, setStopChecked] = useState(false);
+  // The pre-test score check is running ("Checking your answers…").
+  const [checking, setChecking] = useState(false);
   const [answers, setAnswers] = useState<TestAnswers>({});
   // First / last edit per question, and when the current page was shown.
   const editTimes = useRef<Record<string, { first: string; last: string }>>({});
@@ -233,9 +244,9 @@ function TestPageContent() {
     advanceTo(0);
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     // Preview steps through without answering; a participant cannot.
-    if (!current || (!isAnswered() && !preview)) return;
+    if (checking || !current || (!isAnswered() && !preview)) return;
 
     const pageStartedAt = screenShownAt.current;
     const pageSeconds = pageStartedAt ? secondsSince(pageStartedAt) : null;
@@ -259,7 +270,9 @@ function TestPageContent() {
     }
 
     if (screenIndex === screens.length - 1 && !preview) {
-      sessionStorage.setItem(`test:${test.id}:completed`, "true");
+      // The pre-test counts as completed only once its checks pass (below), so a
+      // reload during the score check can't be used to skip ahead.
+      if (test.id !== "pretest") sessionStorage.setItem(`test:${test.id}:completed`, "true");
       logEvent("test_completed", test.id, {
         answers,
         form,
@@ -268,7 +281,8 @@ function TestPageContent() {
         items: items.map((entry) => entry.item.id),
       });
 
-      // The pre-test gate: AI use, or minimal effort, ends the study here.
+      // The pre-test gate: AI use, minimal effort, or already scoring 90%+
+      // ends the study here.
       if (test.id === "pretest") {
         const startedAt = sessionStorage.getItem(`test:${test.id}:startedAt`);
         const gate = evaluatePretestGate({
@@ -276,20 +290,46 @@ function TestPageContent() {
           fields: fieldTypingFor(`${test.id}:`),
           minutes: startedAt ? secondsSince(startedAt) / 60 : null,
         });
+
+        // The score check only for someone who passed the other checks. The
+        // whole pre-test is graded, with screening Q5 as its Q1a (item "1"),
+        // the way the dashboard grades it.
+        let score: PretestScore | null = null;
+        if (gate.pass && form) {
+          const q1a = String(loadSurveyAnswers("screening")[AI_CHECK_ITEM] ?? "").trim();
+          const ids = items.map((entry) => entry.item.id);
+          setChecking(true);
+          score = await fetchPretestScore({
+            form,
+            items: q1a && !ids.includes("1") ? ["1", ...ids] : ids,
+            answers: q1a ? { ...answers, "1": { text: q1a } } : answers,
+          });
+        }
+        const outcome = applyScoreCeiling(gate, score);
+
         logEvent("pretest_gate", test.id, {
-          passed: gate.pass,
-          ai_use: gate.aiUse,
-          low_effort: gate.lowEffort,
-          reasons: gate.reasons,
-          minutes: gate.minutes,
-          written_avg_chars: gate.writtenAvgChars,
-          ai_fields: gate.aiFields,
+          passed: outcome.pass,
+          ai_use: outcome.aiUse,
+          low_effort: outcome.lowEffort,
+          too_advanced: outcome.tooAdvanced,
+          reasons: outcome.reasons,
+          minutes: outcome.minutes,
+          written_avg_chars: outcome.writtenAvgChars,
+          ai_fields: outcome.aiFields,
+          score_status: score?.status ?? null,
+          score_points: score?.status === "graded" ? score.points : null,
+          score_max: score?.status === "graded" ? score.maxPoints : null,
+          score_pct:
+            score?.status === "graded" && score.maxPoints > 0 ? score.points / score.maxPoints : null,
+          score_error: score?.status === "error" ? score.error : null,
         });
-        if (!gate.pass) {
+        if (!outcome.pass) {
           recordPretestStop();
           router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
           return;
         }
+        sessionStorage.setItem(`test:${test.id}:completed`, "true");
+        setChecking(false);
       }
     }
 
@@ -366,7 +406,12 @@ function TestPageContent() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-3">
-                {!preview && (
+                {!preview && checking && (
+                  <span className="text-xs font-semibold text-stone-500" role="status">
+                    Saving and checking your answers. This can take up to a minute — please keep this page open.
+                  </span>
+                )}
+                {!preview && !checking && (
                   <span className="text-xs text-stone-400">
                     {current.length > 1
                       ? "Answer every part, then review your answers before continuing. Once you continue, you will not be able to go back and change them."
@@ -374,10 +419,14 @@ function TestPageContent() {
                   </span>
                 )}
                 <Button
-                  onClick={handleNext}
-                  disabled={!isAnswered() && !preview}
+                  onClick={() => void handleNext()}
+                  disabled={checking || (!isAnswered() && !preview)}
                 >
-                  {screenIndex === screens.length - 1 ? "Finish test" : "Next"}
+                  {checking
+                    ? "Checking your answers…"
+                    : screenIndex === screens.length - 1
+                      ? "Finish test"
+                      : "Next"}
                 </Button>
               </div>
             </div>
