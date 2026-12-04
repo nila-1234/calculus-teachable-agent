@@ -81,7 +81,8 @@ function CreateRubricPageContent() {
       JSON.stringify(selectedRubricIds)
     );
 
-    router.push(`/${scenarioId}/grade-lines`);
+    // Step 3 starts with the professor's worked example (its own page), then grading.
+    router.push(`/${scenarioId}/worked-example`);
   };
 
   const handleTryAgain = () => {

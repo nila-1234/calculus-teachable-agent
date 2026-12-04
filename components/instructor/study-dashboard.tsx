@@ -7,7 +7,7 @@
  * section. Pure UI — every number comes from the /api/grading-export summary.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -18,9 +18,9 @@ import {
 } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
 import { GOAL_LABELS, type Insights, type ItemStat } from "@/lib/tests/insights";
-import type { AiCheck } from "@/lib/tests/ai-check";
+import { TYPING_TOLERANCE, type AiCheck } from "@/lib/tests/ai-check";
 import type { ScreeningOutcomes, ScreeningPerson } from "@/lib/tests/screening-outcomes";
-import type { SurveyItemSummary } from "@/lib/tests/flow";
+import type { ConvTurn, SurveyItemSummary } from "@/lib/tests/flow";
 
 /* ------------------------------------------------------------------ arms -- */
 
@@ -116,10 +116,16 @@ export const MENU: MenuItem[] = [
   { id: "time", label: "Time" },
   { id: "data-quality", label: "Data quality" },
   { id: "screening", label: "Screening", sub: true },
+  { id: "excluded", label: "Excluded", sub: true },
   { id: "ai-flags", label: "AI-use flags", sub: true },
+  { id: "ai-performance", label: "AI use vs performance" },
   { id: "surveys", label: "Surveys" },
   { id: "pre-survey", label: "Pre-survey", sub: true },
   { id: "post-survey", label: "Post-survey", sub: true },
+  { id: "chat-logs", label: "Chat logs" },
+  { id: "chat-engagement", label: "How they engage", sub: true },
+  { id: "chat-explanations", label: "Explanations", sub: true },
+  { id: "chat-transcripts", label: "Transcripts", sub: true },
   { id: "participants", label: "Full flow per participant" },
   { id: "downloads", label: "Downloads" },
 ];
@@ -200,6 +206,8 @@ const SECTION_EMOJI: Record<string, string> = {
   time: "⏱️",
   "data-quality": "🔍",
   surveys: "📋",
+  "ai-performance": "🤖",
+  "chat-logs": "💬",
   participants: "🧭",
   downloads: "📥",
 };
@@ -1380,13 +1388,42 @@ function CsvLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-/** Where an answer was given, in words: "post-test Q2.2", "screening Q5". */
-function whereAnswered(step: string, qid: string): string {
-  const id = qid.includes(":") ? qid.split(":").pop()! : qid;
-  if (step === "pretest") return `pre-test Q${id}`;
-  if (step === "posttest") return `post-test Q${id}`;
-  if (step === "screening") return id === "q1a" ? "screening Q5" : `screening ${id}`;
-  return [step, id].filter(Boolean).join(" ");
+/** Short names for the open-ended survey questions. */
+const SURVEY_BOX_NAMES: Record<string, string> = {
+  learned: "What did you learn",
+  difficult: "What was confusing or difficult",
+  comments: "Other comments",
+};
+
+/** Drops \( \) math delimiters so criterion names read as plain text. */
+const plainMath = (s: string) => s.replace(/\\[()]/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * Where an answer was given, in plain words, from the keystroke tracker's
+ * answer id: "Pre-test Q2.1 (explanation)", "Post-survey · What did you
+ * learn", "Apply Rubric chat with Prof. Phoenix · <criterion> (reply 2)".
+ */
+export function whereAnswered(step: string, qid: string): string {
+  const [base, seg] = qid.split("#");
+  const parts = base.split(":");
+  const reply = seg ? ` (reply ${Number(seg) + 1})` : "";
+  const [head, ...rest] = parts;
+  if (head === "pretest" || head === "posttest") {
+    const [item, sub] = rest;
+    return `${head === "pretest" ? "Pre-test" : "Post-test"} Q${item}${sub ? ` (${sub})` : ""}`;
+  }
+  if (head === "pre" || head === "post") {
+    const name = SURVEY_BOX_NAMES[rest[0]] ?? rest[0];
+    return `${head === "pre" ? "Pre-survey" : "Post-survey"} · ${name}`;
+  }
+  if (head === "screening") return rest[0] === "q1a" ? "Screening Q5" : `Screening · ${rest[0]}`;
+  if (head === "discussion") {
+    const [speaker, ...criterion] = rest;
+    return `Apply Rubric chat with ${speaker} · ${plainMath(criterion.join(":"))}${reply}`;
+  }
+  if (head === "question") return `Create the question · part ${rest[0]} ${rest[1] ?? ""}`.trim();
+  if (step.startsWith("lesson-")) return `Lesson ${step.slice(7)} · ${plainMath(rest.join(":") || head)}`;
+  return plainMath([step, base].filter(Boolean).join(" · "));
 }
 
 /** Plain-language "why" for one person who didn't continue past screening. */
@@ -1515,6 +1552,29 @@ function DropNote({ children }: { children: ReactNode }) {
   return <p className="ml-[186px] mt-1.5 text-[13px] text-[#5e5e57]">↳ {children}</p>;
 }
 
+/** The study sections the flag table breaks down by, in order. */
+const FLAG_SECTIONS = [
+  { key: "pretest", label: "Pre-test" },
+  { key: "instruction", label: "Instruction" },
+  { key: "posttest", label: "Post-test" },
+  { key: "post", label: "Post-survey" },
+] as const;
+
+/** Which study section a keystroke answer's step belongs to. */
+function sectionOf(step: string): string {
+  if (step === "pretest" || step === "posttest" || step === "post") return step;
+  if (/^\d+$/.test(step) || step.startsWith("lesson-") || step === "instruction") return "instruction";
+  return "other";
+}
+
+function FlagCount({ n, strong }: { n: number; strong?: boolean }) {
+  return n === 0 ? (
+    <span className="text-[#b9b9b2]">–</span>
+  ) : (
+    <span className={strong ? "font-semibold text-stone-900" : "text-stone-900"}>{n}</span>
+  );
+}
+
 /**
  * The Data quality section body. Screening covers everyone who opened it;
  * AI-use flags cover eligible participants only, limited to `filter`'s arm.
@@ -1523,6 +1583,8 @@ export function DataQuality({
   outcomes,
   aiCheck,
   completed,
+  excluded = [],
+  excludedList,
   filter,
   screeningHref,
   flaggedHref,
@@ -1535,6 +1597,13 @@ export function DataQuality({
   aiCheck: AiCheck;
   /** Full-flow completers, in total and per arm. */
   completed: { total: number } & Record<Arm, number>;
+  /**
+   * Participants left out of the analysis (lib/tests/exclusions.ts). Those who
+   * completed the study add a final funnel step: included in the analysis.
+   */
+  excluded?: { arm: string | null; label: string; completed: boolean }[];
+  /** "Excluded from analysis", shown between screening and the AI-use flags. */
+  excludedList?: ReactNode;
   filter: Arm | null;
 }) {
   const [whoOpen, setWhoOpen] = useState(false);
@@ -1610,6 +1679,38 @@ export function DataQuality({
               total={completed.total}
             />
           </div>
+          {(() => {
+            // After completing, some runs are excluded from the analysis (AI
+            // use, timing out, minimal effort): the last step of the funnel.
+            const out = excluded.filter((x) => x.completed);
+            if (!out.length) return null;
+            const byReason = new Map<string, number>();
+            for (const x of out) byReason.set(x.label, (byReason.get(x.label) ?? 0) + 1);
+            const included: Record<Arm, number> = {
+              agent: Math.max(0, completed.agent - out.filter((x) => x.arm === "agent").length),
+              lesson: Math.max(0, completed.lesson - out.filter((x) => x.arm === "lesson").length),
+            };
+            const total = Math.max(0, completed.total - out.length);
+            return (
+              <>
+                <DropNote>
+                  {out.length} excluded after completing:{" "}
+                  {[...byReason]
+                    .map(([label, n]) => `${n} ${label[0].toLowerCase()}${label.slice(1)}`)
+                    .join(" · ")}
+                </DropNote>
+                <div className="mt-4">
+                  <FunnelRow
+                    label="Included in analysis"
+                    total={total}
+                    base={outcomes.started}
+                    split={included}
+                  />
+                  <SplitLegend split={included} total={total} />
+                </div>
+              </>
+            );
+          })()}
         </div>
 
         <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -1691,11 +1792,14 @@ export function DataQuality({
       </div>
 
       {/* ---------------------------------------------------- AI-use flags */}
+      {excludedList}
+
       <div id="ai-flags" className="mt-10 scroll-mt-6">
         <h3 className="text-lg font-semibold text-stone-900">AI-use flags</h3>
         <p className="mt-0.5 text-sm text-[#5e5e57]">
           Eligible participants only. An answer is flagged if it has more than one
-          paste, or more characters than keys pressed.
+          paste, or at least two more characters than keys pressed (a one-character
+          difference is a known tracker glitch and is ignored).
         </p>
         <div className="mt-1">
           <CsvLink href={flaggedHref}>Download flagged answers (CSV)</CsvLink>
@@ -1730,9 +1834,18 @@ export function DataQuality({
                 {flaggedPeople.map(({ id, answers }) => {
                   const reasons = answers.map((a) => {
                     const where = whereAnswered(a.step, a.qid);
-                    return a.flagPaste
-                      ? `${a.pastes} pastes in ${where}`
-                      : `More characters than keys in ${where} (${a.chars} vs ${a.keypresses + a.keypadChars})`;
+                    const typed = a.keypresses + a.keypadChars;
+                    if (a.flagPaste) {
+                      // A paste that was deleted again: say so, so it isn't read
+                      // as pasted work (the final answer was typed).
+                      const kept = a.chars > typed + TYPING_TOLERANCE;
+                      return `${a.pastes} pastes (${a.pastedChars} chars) in ${where}${
+                        kept
+                          ? ""
+                          : ` — pasted text likely deleted again: the final answer (${a.chars} chars) fits the ${typed} keys typed`
+                      }`;
+                    }
+                    return `${a.chars - typed} more characters than keys in ${where} (${a.chars} vs ${typed})`;
                   });
                   return (
                     <tr key={id} className="border-t border-[#ecece8] align-top">
@@ -1751,6 +1864,66 @@ export function DataQuality({
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {/* Where the flags happened, per participant and study section. */}
+        {flaggedPeople.length > 0 && (
+          <div className="mt-6">
+            <h4 className="text-[15px] font-semibold text-stone-900">Flags by section</h4>
+            <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+              Flagged answers per participant, in each part of the study.
+            </p>
+            <div className={`${CARD} mt-3 overflow-x-auto`}>
+              <table className="w-full min-w-[620px] border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                    <th className="px-5 py-2.5 text-left font-semibold">Participant</th>
+                    <th className="px-3 py-2.5 text-left font-semibold">Arm</th>
+                    {FLAG_SECTIONS.map((sec) => (
+                      <th key={sec.key} className="px-3 py-2.5 text-right font-semibold">
+                        {sec.label}
+                      </th>
+                    ))}
+                    <th className="px-5 py-2.5 text-right font-semibold">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {flaggedPeople.map(({ id, answers }) => (
+                    <tr key={id} className="border-t border-[#ecece8]">
+                      <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{id}</td>
+                      <td className="px-3 py-3">
+                        <ArmTag arm={armOf.get(id) ?? null} />
+                      </td>
+                      {FLAG_SECTIONS.map((sec) => (
+                        <td key={sec.key} className="px-3 py-3 text-right">
+                          <FlagCount n={answers.filter((a) => sectionOf(a.step) === sec.key).length} />
+                        </td>
+                      ))}
+                      <td className="px-5 py-3 text-right">
+                        <FlagCount n={answers.length} strong />
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-[#d6d6d0] bg-[#fafaf8]">
+                    <td className="px-5 py-3 text-[13px] font-semibold text-stone-900">Total</td>
+                    <td />
+                    {FLAG_SECTIONS.map((sec) => (
+                      <td key={sec.key} className="px-3 py-3 text-right">
+                        <FlagCount n={flaggedAnswers.filter((a) => sectionOf(a.step) === sec.key).length} strong />
+                      </td>
+                    ))}
+                    <td className="px-5 py-3 text-right">
+                      <FlagCount n={flaggedAnswers.length} strong />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            {flaggedAnswers.some((a) => sectionOf(a.step) === "other") && (
+              <p className="mt-2 text-[12px] text-[#5e5e57]">
+                Totals also include flags from screening or the pre-survey.
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -2460,6 +2633,800 @@ export function DownloadsPanel({
         </a>
       </p>
       <p className="mt-3 text-xs text-[#6b6b63]">Generated {new Date(generatedAt).toLocaleString()}</p>
+    </>
+  );
+}
+
+/* ---------------------------------------------------- excluded (quality) -- */
+
+export type ExcludedRow = {
+  id: string;
+  label: string;
+  reason: string;
+  approved: string;
+  arm: string | null;
+  completed: boolean;
+};
+
+/** Data quality: who is left out of the analysis, and why. */
+export function ExcludedList({ rows, shown }: { rows: ExcludedRow[]; shown: boolean }) {
+  return (
+    <div id="excluded" className="mt-10 scroll-mt-6">
+      <h3 className="text-lg font-semibold text-stone-900">Excluded from analysis</h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        Their data is kept, and they still count in the funnel above and in the exports.{" "}
+        {shown
+          ? "“Show excluded” is on, so they are included in the figures on this page right now."
+          : "They are left out of every other figure unless “Show excluded” is on."}
+      </p>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-sm text-[#5e5e57]">Nobody is excluded.</p>
+      ) : (
+        <div className={`${CARD} mt-4 overflow-x-auto`}>
+          <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                <th className="px-5 py-2.5 font-semibold">Participant</th>
+                <th className="px-3 py-2.5 font-semibold">Arm</th>
+                <th className="px-3 py-2.5 font-semibold">Why</th>
+                <th className="px-5 py-2.5 font-semibold">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-[#ecece8] align-top">
+                  <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{r.id}</td>
+                  <td className="px-3 py-3">
+                    <ArmTag arm={r.arm} />
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">
+                    <span className="rounded-full bg-[#ecebe6] px-2.5 py-0.5 text-[13px] font-medium text-stone-800">
+                      {r.label}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-stone-800">
+                    {r.reason}
+                    <span className="block text-[12px] text-[#6b6b63]">Approved {r.approved}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------- AI use vs performance -- */
+
+export type AiPerfRow = {
+  subjectId: string;
+  arm: string | null;
+  excluded: string | null;
+  pre: number | null;
+  post: number | null;
+  max: number | null;
+  gain: number | null;
+  testAnswersWithPaste: number;
+  testPastedChars: number;
+  instructionAnswersWithPaste: number;
+  pastedThenDeleted: number;
+  chatShortFlags: number;
+  totalPastedChars: number;
+};
+
+const EXCLUDED_LABEL: Record<string, string> = {
+  "timed-out": "Timed out",
+  "minimal-effort": "Minimal effort",
+  "ai-use": "Clear AI use",
+};
+
+/**
+ * AI use next to performance, for every completer — excluded ones included and
+ * marked, since they are the point of the comparison.
+ */
+export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
+  return (
+    <>
+      <p className="mt-1 text-sm text-[#5e5e57]">
+        Every completer, including excluded ones (marked). Only pasted text that stayed in an
+        answer counts as evidence; pastes that were deleted again are listed separately.
+      </p>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-sm text-[#5e5e57]">No completers yet</p>
+      ) : (
+        <>
+          <div className={`${CARD} mt-4 overflow-x-auto`}>
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead>
+                <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                  <th rowSpan={2} className="px-5 py-2.5 text-left align-bottom font-semibold">
+                    Participant
+                  </th>
+                  <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom font-semibold">
+                    Arm
+                  </th>
+                  <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom font-semibold">
+                    Pre → post
+                  </th>
+                  <th
+                    colSpan={2}
+                    className="border-b border-[#e1e1dc] px-3 pb-1.5 pt-2.5 text-center font-semibold"
+                  >
+                    Answers still holding pasted text
+                  </th>
+                  <th
+                    rowSpan={2}
+                    title="Pasted into, then the pasted text was likely removed: the final answer fits the keys typed. Not counted as evidence."
+                    className="px-3 py-2.5 text-right align-bottom font-semibold"
+                  >
+                    Pastes deleted
+                  </th>
+                  <th
+                    rowSpan={2}
+                    title="Chat replies with 2+ more characters than keys and no paste. The tracker can miss the last key, so treat these with care."
+                    className="px-5 py-2.5 text-right align-bottom font-semibold"
+                  >
+                    Chat flags*
+                  </th>
+                </tr>
+                <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                  <th className="px-3 pb-2.5 pt-1.5 text-right font-semibold">Tests</th>
+                  <th className="px-3 pb-2.5 pt-1.5 text-right font-semibold">Instruction</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  // Zeros fade so the real signals stand out.
+                  const n = (v: number, extra?: string) =>
+                    v === 0 ? (
+                      <span className="text-[#b9b9b2]">–</span>
+                    ) : (
+                      // The number alone on its line, so it lines up with the
+                      // column; any detail goes on a small line underneath.
+                      <>
+                        <span className="font-semibold text-stone-900">{v}</span>
+                        {extra && (
+                          <span className="block whitespace-nowrap text-[12px] text-[#6b6b63]">{extra}</span>
+                        )}
+                      </>
+                    );
+                  return (
+                    <tr key={r.subjectId} className="border-t border-[#ecece8] align-top">
+                      <td className="px-5 py-3">
+                        <span className="font-mono text-[13px] text-stone-900">{r.subjectId}</span>
+                        {r.excluded && (
+                          <span className="mt-1 block text-[12px] text-[#6b6b63]">
+                            Excluded · {EXCLUDED_LABEL[r.excluded] ?? r.excluded}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <ArmTag arm={r.arm} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-stone-800">
+                        {r.pre != null && r.post != null ? (
+                          <>
+                            {r.pre} → {r.post}
+                            <span className="text-[#6b6b63]"> / {r.max}</span>
+                            <span className="ml-1.5 font-bold text-stone-900">
+                              {r.gain === 0 ? "0" : `${r.gain! > 0 ? "+" : "−"}${Math.abs(r.gain!)}`}
+                            </span>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        {n(r.testAnswersWithPaste, r.testPastedChars > 0 ? `${r.testPastedChars.toLocaleString()} chars` : undefined)}
+                      </td>
+                      <td className="px-3 py-3 text-right">{n(r.instructionAnswersWithPaste)}</td>
+                      <td className="px-3 py-3 text-right">{n(r.pastedThenDeleted)}</td>
+                      <td className="px-5 py-3 text-right">{n(r.chatShortFlags)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[12px] text-[#5e5e57]">
+            * Chat flags: chat replies with at least two more characters than keys pressed and
+            nothing pasted. The keystroke tracker can miss keys in quickly sent replies, so treat
+            these with care. “–” means none.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------- chat logs -- */
+
+export type ChatData = {
+  participants: number;
+  engagement: {
+    subjectId: string;
+    moves: number;
+    wrong: number;
+    typedReplies: number;
+    quickReplies: number;
+    medianReplyChars: number | null;
+    medianReplySeconds: number | null;
+    insufficient: number;
+    judged: number;
+  }[];
+  explanations?: {
+    subjectId: string;
+    at: string;
+    answer: string;
+    criterionId: string;
+    criterion: string;
+    decision: "placement" | "status";
+    moveRight: boolean | null;
+    reply: string;
+    replyType: "didnt-know" | "assumed-correct" | "reasoning" | "owned-mistake";
+    sufficient: boolean;
+    aiNextType: string | null;
+    aiNext: string | null;
+  }[];
+};
+
+type Explanation = NonNullable<ChatData["explanations"]>[number];
+
+/** Reply types, in display order, with how the keyword rules sort them. */
+const REPLY_TYPES: { key: Explanation["replyType"]; label: string; rule: string }[] = [
+  { key: "didnt-know", label: "Said they didn't know or guessed", rule: "“not sure”, “no idea”, “guess”, “don’t know”…" },
+  { key: "assumed-correct", label: "Assumed the AI student was right", rule: "“I assume…”, “answered correctly”, “the correct answer”…" },
+  { key: "reasoning", label: "Gave a reason", rule: "anything else: an attempt to explain" },
+  { key: "owned-mistake", label: "Owned the mistake", rule: "“I made a mistake”, “wrong section”…" },
+];
+const REPLY_LABEL = Object.fromEntries(REPLY_TYPES.map((r) => [r.key, r.label])) as Record<Explanation["replyType"], string>;
+
+/** The rows of "What they wrote": insufficient explanations only, with clearer names. */
+const INSUFFICIENT_TYPES: { key: Explanation["replyType"]; label: string; rule: string; onlyIfAny?: boolean }[] = [
+  { key: "didnt-know", label: "Said they didn't know or guessed", rule: "“not sure”, “no idea”, “guess”, “don’t know”…" },
+  { key: "assumed-correct", label: "Assumed the AI student was right", rule: "“I assume…”, “answered correctly”, “the correct answer”…" },
+  { key: "reasoning", label: "Attempted to explain, but insufficiently", rule: "gave a reason the AI judged incomplete or off-target" },
+  { key: "owned-mistake", label: "Owned the mistake", rule: "“I made a mistake”, “wrong section”…", onlyIfAny: true },
+];
+
+const DECISION_LABEL: Record<Explanation["decision"], string> = {
+  placement: "Which step",
+  status: "Pass / fail",
+};
+
+function JudgedChip({ ok }: { ok: boolean }) {
+  return (
+    <span
+      className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+      style={ok ? { background: "#eef5e2", color: "#2c4d07" } : { background: "#f1e3e3", color: "#8a2b2b" }}
+    >
+      {ok ? "Sufficient" : "Insufficient"}
+    </span>
+  );
+}
+
+/** Rows grouped by participant, with an "All participants" group first once there are several. */
+function groupsOf(rows: Explanation[]): { key: string; label: string; pooled: boolean; rows: Explanation[] }[] {
+  const ids = [...new Set(rows.map((r) => r.subjectId))].sort();
+  const per = ids.map((id) => ({ key: id, label: id, pooled: false, rows: rows.filter((r) => r.subjectId === id) }));
+  return ids.length > 1
+    ? [{ key: "__all", label: "All participants", pooled: true, rows }, ...per]
+    : per;
+}
+
+/** A full-width row naming the participant a block of rows belongs to. */
+function GroupRow({ label, pooled, rows, span }: { label: string; pooled: boolean; rows: Explanation[]; span: number }) {
+  const bad = rows.filter((r) => !r.sufficient).length;
+  return (
+    <tr className="border-t border-[#d6d6d0] bg-[#f4f4f2]">
+      <td colSpan={span} className="px-5 py-2">
+        <span className={pooled ? "text-[13px] font-semibold text-stone-900" : "font-mono text-[13px] font-semibold text-stone-900"}>
+          {label}
+        </span>
+        <span className="ml-3 text-[12px] text-[#5e5e57]">
+          {bad} of {rows.length} judged insufficient
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/** Short names for the reply types, for the ranked list. */
+const SHORT_TYPE: Record<Explanation["replyType"], string> = {
+  "didnt-know": "didn't know or guessed",
+  "assumed-correct": "assumed the AI student was right",
+  reasoning: "attempted to explain",
+  "owned-mistake": "owned the mistake",
+};
+
+/**
+ * Criterion + decision pairs with at least one insufficient explanation, most
+ * first, each with what those insufficient replies said.
+ */
+function shortfalls(rows: Explanation[]) {
+  const by = new Map<string, Explanation[]>();
+  for (const r of rows) {
+    if (r.sufficient) continue;
+    const k = `${r.criterionId}|${r.decision}`;
+    by.set(k, [...(by.get(k) ?? []), r]);
+  }
+  return [...by.values()]
+    .map((list) => {
+      const counts = REPLY_TYPES.map((t) => [t.key, list.filter((r) => r.replyType === t.key).length] as const)
+        .filter(([, n]) => n > 0)
+        .sort((a, b) => b[1] - a[1]);
+      return {
+        criterionId: list[0].criterionId,
+        criterion: list[0].criterion,
+        decision: list[0].decision,
+        count: list.length,
+        breakdown: counts.map(([k, n]) => `${n} ${SHORT_TYPE[k]}`).join(" · "),
+      };
+    })
+    .sort((a, b) => b.count - a.count || a.criterion.localeCompare(b.criterion));
+}
+
+/** One participant's judged explanations, closed until clicked. */
+function ExplanationDropdown({ group }: { group: { key: string; rows: Explanation[] } }) {
+  const [open, setOpen] = useState(false);
+  const bad = group.rows.filter((r) => !r.sufficient).length;
+  return (
+    <Collapsible
+      id={`explanations-${group.key}`}
+      title={group.key}
+      meta={`${group.rows.length} ${group.rows.length === 1 ? "explanation" : "explanations"} · ${bad} judged insufficient`}
+      open={open}
+      onToggle={() => setOpen((o) => !o)}
+    >
+      <div className="-mx-5 overflow-x-auto">
+        <table className="w-full min-w-[980px] border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+              <th className="px-5 py-2.5 text-left font-semibold">Answer · criterion</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Decision</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Move</th>
+              <th className="px-3 py-2.5 text-left font-semibold">What they wrote</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Judged</th>
+              <th className="px-5 py-2.5 text-left font-semibold">AI’s next line</th>
+            </tr>
+          </thead>
+          <tbody>
+            {group.rows.map((r, i) => (
+              <tr key={i} className="border-t border-[#ecece8] align-top">
+                <td className="px-5 py-3 text-[13px] text-stone-900">
+                  <span className="font-semibold">{r.answer}</span> ·{" "}
+                  <MathDisplay className="inline" text={r.criterion} />
+                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-[13px] text-stone-700">{DECISION_LABEL[r.decision]}</td>
+                <td className="px-3 py-3 text-[13px]">
+                  {r.moveRight == null ? (
+                    <span className="text-[#b9b9b2]">–</span>
+                  ) : r.moveRight ? (
+                    <span className="font-bold text-[#2c4d07]">✓ right</span>
+                  ) : (
+                    <span className="font-bold text-[#8a2b2b]">✗ wrong</span>
+                  )}
+                </td>
+                <td className="px-3 py-3 text-[13px] text-stone-900">
+                  “{r.reply}”
+                  <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{REPLY_LABEL[r.replyType]}</span>
+                </td>
+                <td className="px-3 py-3">
+                  <JudgedChip ok={r.sufficient} />
+                </td>
+                <td className="px-5 py-3 text-[13px] text-stone-700">
+                  {r.aiNext ? (
+                    <>
+                      <MathDisplay className="inline" text={r.aiNext.length > 180 ? `${r.aiNext.slice(0, 180)}…` : r.aiNext} />
+                      {r.aiNextType && (
+                        <span className="mt-0.5 block text-[12px] text-[#6b6b63]">
+                          {FEEDBACK_LABELS[r.aiNextType] ?? r.aiNextType}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-[#b9b9b2]">–</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Collapsible>
+  );
+}
+
+/**
+ * Why explanations were judged insufficient: by reply type, by criterion and
+ * decision, and every judged explanation in order — each grouped by
+ * participant, with the pooled totals first once there are several.
+ */
+function ExplanationsTables({ rows }: { rows: Explanation[] }) {
+  if (rows.length === 0) return <p className="mt-3 text-sm text-[#5e5e57]">No judged explanations yet.</p>;
+  const insufficient = rows.filter((r) => !r.sufficient).length;
+  const groups = groupsOf(rows);
+  const people = groups.filter((g) => !g.pooled).length;
+  const evidence = groups.filter((g) => !g.pooled);
+
+  return (
+    <>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        {insufficient} of {rows.length} explanations were judged insufficient, from {people}{" "}
+        {people === 1 ? "participant" : "participants"}. Each table is grouped by participant.
+        Replies are sorted into types by simple keyword rules, so every type can be checked against
+        the quotes below.
+      </p>
+
+      {/* 1. Why: the explanations judged insufficient, by reply type */}
+      <h4 className="mt-5 text-[15px] font-semibold text-stone-900">What they wrote</h4>
+      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+        Only the explanations judged insufficient, sorted by what the reply said.
+      </p>
+      <div className={`${CARD} mt-2 overflow-x-auto`}>
+        <table className="w-full min-w-[620px] border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+              <th className="px-5 py-2.5 text-left font-semibold">What the reply said</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Judged insufficient</th>
+              <th className="px-5 py-2.5 text-left font-semibold">Examples</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <Fragment key={g.key}>
+                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={3} />
+                {INSUFFICIENT_TYPES.map((t) => {
+                  const list = g.rows.filter((r) => !r.sufficient && r.replyType === t.key);
+                  // "Owned the mistake" is shown only if one is ever judged insufficient,
+                  // so no insufficient explanation goes uncounted.
+                  if (t.onlyIfAny && !list.length) return null;
+                  return (
+                    <tr key={t.key} className="border-t border-[#ecece8] align-top">
+                      <td className="px-5 py-3">
+                        <span className="text-stone-900">{t.label}</span>
+                        <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{t.rule}</span>
+                      </td>
+                      <td className="px-3 py-3 text-right font-semibold text-stone-900">
+                        {list.length || <span className="font-normal text-[#b9b9b2]">–</span>}
+                      </td>
+                      <td className="px-5 py-3 text-[13px] text-stone-700">
+                        {[...new Set(list.map((r) => r.reply.trim()))]
+                          .slice(0, 2)
+                          .map((q) => `“${q}”`)
+                          .join("  ·  ") || <span className="text-[#b9b9b2]">–</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.some((r) => r.sufficient) && (
+        <p className="mt-2 text-[12px] text-[#5e5e57]">
+          {rows.filter((r) => r.sufficient).length} explanation
+          {rows.filter((r) => r.sufficient).length === 1 ? " was" : "s were"} judged sufficient and
+          {rows.filter((r) => r.sufficient).length === 1 ? " is" : " are"} not counted here; see Every judged
+          explanation below.
+        </p>
+      )}
+
+      {/* 2. Where: a ranked list of criterion + decision, by insufficient explanations */}
+      <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Where explanations fall short most</h4>
+      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+        Each line is one rubric criterion and one decision (which step it goes on, or pass / fail),
+        ranked by how many explanations about it were judged insufficient.
+      </p>
+      <div className={`${CARD} mt-2 overflow-x-auto`}>
+        <table className="w-full min-w-[620px] border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+              <th className="w-10 px-5 py-2.5 text-left font-semibold">#</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Criterion · decision</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Insufficient</th>
+              <th className="px-5 py-2.5 text-left font-semibold">What those replies said</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <Fragment key={g.key}>
+                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={4} />
+                {shortfalls(g.rows).map((x, i) => (
+                  <tr key={`${x.criterionId}|${x.decision}`} className="border-t border-[#ecece8] align-top">
+                    <td className="px-5 py-3 text-[13px] text-[#6b6b63]">{i + 1}</td>
+                    <td className="px-3 py-3 text-stone-900">
+                      <MathDisplay className="inline" text={x.criterion} />
+                      <span className="text-[#5e5e57]"> · {DECISION_LABEL[x.decision]}</span>
+                    </td>
+                    <td className="px-3 py-3 text-right font-semibold text-stone-900">{x.count}</td>
+                    <td className="px-5 py-3 text-[13px] text-stone-700">{x.breakdown}</td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* 3. Evidence: every judged explanation, per participant */}
+      <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Every judged explanation</h4>
+      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+        One dropdown per participant: open it to read their explanations in order. Alex’s answer
+        is correct; Bea’s and Charlie’s contain mistakes.
+      </p>
+      <div className="mt-2 space-y-2">
+        {evidence.map((g) => (
+          <ExplanationDropdown key={g.key} group={g} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+export type TranscriptPerson = {
+  id: string;
+  /** The agent instruction's tasks, in order, each with its conversations. */
+  tasks: {
+    task: string;
+    summary: string;
+    items: { title: string; outcome: string; turns: ConvTurn[] }[];
+  }[];
+};
+
+const FEEDBACK_LABELS: Record<string, string> = {
+  probe: "Probe (asks the TA to explain)",
+  sufficient: "After a sufficient explanation",
+  insufficient: "After an insufficient explanation",
+  insufficient_2nd: "After a second insufficient explanation (reveals the answer)",
+  "mode 2": "Older “Are you sure?” flow",
+};
+
+
+/** What one "conversation" is in each task, so the breakdown is clear. */
+const TASK_UNITS: Record<string, string> = {
+  Question: "One conversation per blank of the question: each pick, the explanation, and the AI's feedback.",
+  "Create Rubric": "One conversation per rubric submission: what was included or left out, and the AI's feedback.",
+  "Apply Rubric":
+    "One conversation per criterion, on one student's answer, for one decision — which step it goes on, or whether it passes.",
+};
+
+type Status = { label: string; bg: string; ink: string };
+
+/** How a conversation went, from the participant's graded moves. */
+function statusOf(turns: ConvTurn[]): Status | null {
+  const moves = turns.filter((t) => t.speaker === "participant" && t.kind === "action" && t.correct != null);
+  if (!moves.length) return null;
+  const wrong = moves.filter((m) => m.correct === false).length;
+  const endedRight = moves[moves.length - 1].correct === true;
+  if (endedRight && wrong === 0) return { label: "Right first time", bg: "#eef5e2", ink: "#2c4d07" };
+  if (endedRight) return { label: `Right after ${wrong} wrong`, bg: "#fbf1c2", ink: "#5c4a00" };
+  return { label: "Never right", bg: "#f1e3e3", ink: "#8a2b2b" };
+}
+
+const AI_NAME: Record<string, string> = { professor: "Professor", student: "Student" };
+
+/** One turn, laid out like a chat: AI left, participant replies right, moves as ✓/✗ lines. */
+function Turn({ t }: { t: ConvTurn }) {
+  if (t.speaker === "system") {
+    return (
+      // A div, not a p: MathDisplay renders a <div>, which a <p> can't contain.
+      <div className="py-0.5 text-center text-[12px] italic text-[#6b6b63]">
+        <MathDisplay className="inline" text={t.text} />
+      </div>
+    );
+  }
+  if (t.speaker === "participant" && t.kind === "action") {
+    const mark = t.correct === true ? "✓" : t.correct === false ? "✗" : "•";
+    const color = t.correct === true ? "#2c4d07" : t.correct === false ? "#8a2b2b" : "#6b6b63";
+    return (
+      <div className="flex items-start justify-end gap-2 py-0.5 text-[13px]">
+        <span className="max-w-[80%] text-right text-stone-700">
+          <MathDisplay className="inline" text={t.text} />
+        </span>
+        <span aria-hidden className="w-4 shrink-0 text-center font-bold" style={{ color }}>
+          {mark}
+        </span>
+      </div>
+    );
+  }
+  if (t.speaker === "participant") {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[80%] rounded-[14px] rounded-br-[4px] bg-[#eef5e2] px-3.5 py-2 text-[13px] text-stone-900">
+          <MathDisplay className="inline whitespace-pre-wrap" text={t.text} />
+        </div>
+      </div>
+    );
+  }
+  const name = AI_NAME[t.speaker] ?? t.speaker;
+  return (
+    <div className="flex items-start gap-2">
+      <span
+        aria-hidden
+        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-700 text-[11px] font-bold text-white"
+      >
+        {name[0]}
+      </span>
+      <div className="max-w-[80%]">
+        <p className="text-[11px] text-[#6b6b63]">
+          {name}
+          {t.kind === "scripted" ? " · template" : t.kind === "llm" ? " · AI-written" : ""}
+        </p>
+        <div className="mt-0.5 rounded-[14px] rounded-tl-[4px] border border-[#ecece8] bg-white px-3.5 py-2 text-[13px] text-stone-800">
+          <MathDisplay className="inline whitespace-pre-wrap" text={t.text} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Transcripts({ people }: { people: TranscriptPerson[] }) {
+  const [who, setWho] = useState(people[0]?.id ?? "");
+  const person = people.find((p) => p.id === who) ?? people[0];
+  if (!person) return <p className="mt-3 text-sm text-[#5e5e57]">No agent-arm completers yet.</p>;
+  const total = person.tasks.reduce((n, t) => n + t.items.length, 0);
+  return (
+    <div className="mt-3">
+      <label className="flex flex-wrap items-center gap-2 text-sm text-[#5e5e57]">
+        Participant
+        <select
+          value={person.id}
+          onChange={(e) => setWho(e.target.value)}
+          className="h-9 rounded-lg border border-[#e1e1dc] bg-white px-2 font-mono text-[13px] text-stone-900"
+        >
+          {people.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.id}
+            </option>
+          ))}
+        </select>
+        <span>
+          {total} conversations across {person.tasks.length} tasks
+        </span>
+      </label>
+
+      {person.tasks.map((task, ti) => {
+        const statuses = task.items.map((it) => statusOf(it.turns));
+        const firstTime = statuses.filter((st) => st?.label === "Right first time").length;
+        const scored = statuses.filter(Boolean).length;
+        return (
+          <div key={task.task} className="mt-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-[15px] font-semibold text-stone-900">
+                <span className="mr-2 text-[#6b6b63]">{ti + 1}.</span>
+                {task.task}
+                <span className="ml-2 text-[13px] font-normal text-[#5e5e57]">
+                  · {task.items.length} {task.items.length === 1 ? "conversation" : "conversations"}
+                </span>
+              </h4>
+              {scored > 0 && (
+                <span className="text-[13px] text-[#5e5e57]">
+                  {firstTime} of {scored} right first time
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-[13px] text-[#5e5e57]">{TASK_UNITS[task.task] ?? task.summary}</p>
+            <div className="mt-2 space-y-2">
+              {task.items.map((it, i) => {
+                const st = statuses[i];
+                return (
+                  <details key={i} className={CARD}>
+                    <summary className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3">
+                      <span className="min-w-0 text-[14px] text-stone-900">
+                        <MathDisplay className="inline" text={it.title} />
+                        {it.outcome && (
+                          <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{it.outcome}</span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {st && (
+                          <span
+                            className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+                            style={{ background: st.bg, color: st.ink }}
+                          >
+                            {st.label}
+                          </span>
+                        )}
+                        <span className="whitespace-nowrap text-[12px] text-[#6b6b63]">{it.turns.length} turns</span>
+                      </span>
+                    </summary>
+                    <div className="space-y-2.5 border-t border-[#ecece8] bg-[#fafaf8] px-5 py-4">
+                      {it.turns.map((t, j) => (
+                        <Turn key={j} t={t} />
+                      ))}
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Agent-arm chats in Apply Rubric: how participants engage, why explanations
+ * were judged insufficient, and full transcripts.
+ */
+export function ChatLogsSection({
+  chat,
+  transcripts,
+}: {
+  chat: ChatData;
+  transcripts: TranscriptPerson[];
+}) {
+  return (
+    <>
+      <p className="mt-1 text-sm text-[#5e5e57]">
+        The Apply Rubric conversations with the AI professor and student, agent arm, completers
+        only ({chat.participants} {chat.participants === 1 ? "participant" : "participants"}).
+      </p>
+
+      <h3 id="chat-engagement" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+        How they engage
+      </h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        How many replies they typed, how long those replies usually were, and how long they take
+        to answer the AI.
+      </p>
+      {chat.engagement.length === 0 ? (
+        <p className="mt-3 text-sm text-[#5e5e57]">No conversations yet.</p>
+      ) : (
+        <div className={`${CARD} mt-3 overflow-x-auto`}>
+          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                <th className="px-5 py-2.5 font-semibold">Participant</th>
+                <th className="px-3 py-2.5 font-semibold">Moves (wrong)</th>
+                <th className="px-3 py-2.5 font-semibold">Typed replies</th>
+                <th className="px-3 py-2.5 font-semibold">Median reply</th>
+                <th className="px-3 py-2.5 font-semibold">Median time to reply</th>
+                <th className="px-5 py-2.5 font-semibold">Judged insufficient</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chat.engagement.map((e) => (
+                <tr key={e.subjectId} className="border-t border-[#ecece8]">
+                  <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{e.subjectId}</td>
+                  <td className="px-3 py-3 text-stone-800">
+                    {e.moves} ({e.wrong})
+                  </td>
+                  <td className="px-3 py-3 text-stone-800">
+                    {e.typedReplies}
+                  </td>
+                  <td className="px-3 py-3 text-stone-800">
+                    {e.medianReplyChars == null ? "—" : `${Math.round(e.medianReplyChars)} chars`}
+                  </td>
+                  <td className="px-3 py-3 text-stone-800">{fmtDuration(e.medianReplySeconds)}</td>
+                  <td className="px-5 py-3 text-stone-800">
+                    {e.insufficient} of {e.judged}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h3 id="chat-explanations" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+        Explanations
+      </h3>
+      <ExplanationsTables rows={chat.explanations ?? []} />
+
+      <h3 id="chat-transcripts" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+        Transcripts
+      </h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">
+        Grouped by task, in the order the participant did them. Open a conversation to read it:
+        the AI on the left, the participant on the right, with each move marked ✓ or ✗.
+      </p>
+      <Transcripts people={transcripts} />
     </>
   );
 }
