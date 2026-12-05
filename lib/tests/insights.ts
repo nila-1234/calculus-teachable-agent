@@ -1,4 +1,4 @@
-import { getFormTest, getTest } from "./definitions";
+import { getFormTest, getPhaseTest, getTest } from "./definitions";
 import { fullFlowSubjects } from "./export";
 import { findItem, formatAnswer } from "./format";
 import type { GradedSubmission, LogDoc } from "./report";
@@ -143,6 +143,8 @@ export type GoalStat = {
 };
 
 export type Insights = {
+  /** Each completer's Question 1 page time (its parts have no time of their own). */
+  sharedPage: PageTime[];
   participants: number;
   pairedParticipants: number;
   items: ItemStat[];
@@ -167,60 +169,43 @@ function median(values: number[]): number | null {
 }
 
 /**
- * Seconds spent per test item.
+ * Time spent per test question.
  *
- * Derived from the gap between consecutive test_item_answered events, with the
- * first item measured from test_started. Each question is a separate screen, so
- * this is genuinely per-question rather than per-page.
+ * Each `test_item_answered` carries its page's exact time (`page_seconds`,
+ * since the counterbalanced design): a single-question page's time is that
+ * question's time. Question 1's parts share one page and are logged together
+ * at "Next", so there is no per-part time — the page is timed as a whole, as
+ * "Q1 · all parts" (SHARED_PAGE_ITEMS; decided 2026-12-04).
  *
- * Gaps beyond the ceiling are dropped: a participant who walks away mid-test
+ * Older events without `page_seconds` fall back to the gap since the previous
+ * logged question (or test_started). For Question 1's parts that gap is ~0 —
+ * every part is logged at the same moment — so they get no time at all rather
+ * than a wrong one; their page total needs test_started, which those runs
+ * mostly lack.
+ *
+ * Times over the ceiling are dropped: a participant who walks away mid-test
  * would otherwise register as having thought about one question for an hour.
  */
 const MAX_ITEM_SECONDS = 30 * 60;
 
-function secondsPerItem(docs: LogDoc[]): Map<string, number[]> {
-  const perItem = new Map<string, number[]>();
+/** Items shown together on one page (the shuffled Question 1 section). */
+export const SHARED_PAGE_ITEMS = new Set(
+  getPhaseTest("pretest", "A")
+    .sections.filter((section) => section.shuffle)
+    .flatMap((section) => section.items.map((item) => item.id))
+);
+export const SHARED_PAGE_LABEL = "Q1 · all parts (one page)";
 
-  const bySession = new Map<string, LogDoc[]>();
-  for (const doc of docs) {
-    if (doc.event !== "test_item_answered" && doc.event !== "test_started") continue;
-    const key = `${doc.subject_id ?? ""}::${doc.scenario_id ?? ""}`;
-    bySession.set(key, [...(bySession.get(key) ?? []), doc]);
-  }
-
-  for (const list of bySession.values()) {
-    const ordered = [...list].sort((a, b) =>
-      (a.timestamp ?? "").localeCompare(b.timestamp ?? "")
-    );
-
-    let previous: string | null =
-      ordered.find((d) => d.event === "test_started")?.timestamp ?? null;
-
-    for (const doc of ordered) {
-      if (doc.event !== "test_item_answered") continue;
-      const itemId = doc.data?.item_id as string | undefined;
-      if (!itemId || !doc.timestamp) continue;
-
-      if (previous) {
-        const seconds = (Date.parse(doc.timestamp) - Date.parse(previous)) / 1000;
-        if (seconds > 0 && seconds <= MAX_ITEM_SECONDS) {
-          perItem.set(itemId, [...(perItem.get(itemId) ?? []), seconds]);
-        }
-      }
-      previous = doc.timestamp;
-    }
-  }
-
-  return perItem;
-}
+export type PageTime = { subjectId: string; testId: TestId; seconds: number };
 
 /**
- * Seconds per (subject, test, item) — the same gap measure as secondsPerItem,
- * but kept per participant so each person's card can show how long they spent
- * on each question. Keyed `${subject}::${testId}::${itemId}`.
+ * Seconds per (subject, test, item), keyed `${subject}::${testId}::${itemId}`
+ * (only measurable ones), plus each participant's Question 1 page time.
  */
-function secondsBySubjectItem(docs: LogDoc[]): Map<string, number> {
-  const out = new Map<string, number>();
+export function testItemTimes(docs: LogDoc[]): { byKey: Map<string, number>; sharedPage: PageTime[] } {
+  const byKey = new Map<string, number>();
+  const sharedPage: PageTime[] = [];
+  const ok = (s: number) => Number.isFinite(s) && s > 0 && s <= MAX_ITEM_SECONDS;
 
   const bySession = new Map<string, LogDoc[]>();
   for (const doc of docs) {
@@ -230,27 +215,41 @@ function secondsBySubjectItem(docs: LogDoc[]): Map<string, number> {
   }
 
   for (const [sessionKey, list] of bySession) {
-    const ordered = [...list].sort((a, b) =>
-      (a.timestamp ?? "").localeCompare(b.timestamp ?? "")
-    );
-    let previous: string | null =
-      ordered.find((d) => d.event === "test_started")?.timestamp ?? null;
+    const [subjectId, testId] = sessionKey.split("::") as [string, TestId];
+    const ordered = [...list].sort((a, b) => (a.timestamp ?? "").localeCompare(b.timestamp ?? ""));
+    let previous: string | null = ordered.find((d) => d.event === "test_started")?.timestamp ?? null;
+    // Whether the previous log was a part of the shared page: the gap from one
+    // part to the next is ~0 (logged together), never a page time.
+    let previousShared = false;
+    let sharedSeconds: number | null = null;
 
     for (const doc of ordered) {
       if (doc.event !== "test_item_answered") continue;
       const itemId = doc.data?.item_id as string | undefined;
       if (!itemId || !doc.timestamp) continue;
-      if (previous) {
-        const seconds = (Date.parse(doc.timestamp) - Date.parse(previous)) / 1000;
-        if (seconds > 0 && seconds <= MAX_ITEM_SECONDS) {
-          out.set(`${sessionKey}::${itemId}`, seconds);
-        }
+      const pageSeconds = typeof doc.data?.page_seconds === "number" ? doc.data.page_seconds : null;
+      const shared = SHARED_PAGE_ITEMS.has(itemId);
+      const gap =
+        previous && !(shared && previousShared)
+          ? (Date.parse(doc.timestamp) - Date.parse(previous)) / 1000
+          : null;
+      // Each part on the shared page logs the same page time; the gap to the
+      // first of them is that page's time in older runs.
+      const measured = pageSeconds ?? (gap != null && gap > 0 ? gap : null);
+
+      if (shared) {
+        if (sharedSeconds == null && measured != null && ok(measured)) sharedSeconds = measured;
+      } else if (measured != null && ok(measured)) {
+        byKey.set(`${sessionKey}::${itemId}`, measured);
       }
       previous = doc.timestamp;
+      previousShared = shared;
     }
+
+    if (sharedSeconds != null) sharedPage.push({ subjectId, testId, seconds: sharedSeconds });
   }
 
-  return out;
+  return { byKey, sharedPage };
 }
 
 function accuracyByItem(graded: GradedSubmission[], testId?: TestId) {
@@ -476,8 +475,12 @@ export function buildInsights(
     (d) => !!d.subject_id && flowComplete.has(d.subject_id)
   );
 
-  const timing = secondsPerItem(completeDocs);
-  const timingByKey = secondsBySubjectItem(completeDocs);
+  const { byKey: timingByKey, sharedPage } = testItemTimes(completeDocs);
+  const timing = new Map<string, number[]>();
+  for (const [key, seconds] of timingByKey) {
+    const itemId = key.split("::")[2];
+    timing.set(itemId, [...(timing.get(itemId) ?? []), seconds]);
+  }
   const overall = accuracyByItem(graded);
   const discrimination = discriminationByItem(graded);
   const pointValues = pointValuesByItem(graded);
@@ -574,6 +577,7 @@ export function buildInsights(
       .map((g) => g.result.totalPoints);
 
   return {
+    sharedPage,
     participants: subjects.size,
     pairedParticipants,
     items,

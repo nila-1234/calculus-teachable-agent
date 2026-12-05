@@ -17,7 +17,13 @@ import {
   MagnifyingGlassIcon,
 } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
-import { GOAL_LABELS, type Insights, type ItemStat } from "@/lib/tests/insights";
+import {
+  GOAL_LABELS,
+  SHARED_PAGE_ITEMS,
+  SHARED_PAGE_LABEL,
+  type Insights,
+  type ItemStat,
+} from "@/lib/tests/insights";
 import { TYPING_TOLERANCE, type AiCheck } from "@/lib/tests/ai-check";
 import type { ScreeningOutcomes, ScreeningPerson } from "@/lib/tests/screening-outcomes";
 import type { ConvTurn, SurveyItemSummary } from "@/lib/tests/flow";
@@ -1183,14 +1189,22 @@ function PhaseCard({ arms, data }: { arms: Arm[]; data: Record<Arm, ArmTime> }) 
 
 type Spread = { min: number; median: number; max: number } | null;
 
-function spreadOf(t: ArmTime, itemId: string, test: "pretest" | "posttest"): Spread {
-  const secs =
+const spreadFrom = (secs: number[]): Spread =>
+  secs.length ? { min: Math.min(...secs), median: medianOf(secs)!, max: Math.max(...secs) } : null;
+
+/** Answer times for one question in one arm (both tests unless `test` is given). */
+function itemSeconds(t: ArmTime, itemId: string, test?: "pretest" | "posttest"): number[] {
+  return (
     t?.insights.items
       .find((i) => i.itemId === itemId)
-      ?.detail.responses.filter((r) => r.testId === test && r.seconds != null)
-      .map((r) => r.seconds as number) ?? [];
-  if (!secs.length) return null;
-  return { min: Math.min(...secs), median: medianOf(secs)!, max: Math.max(...secs) };
+      ?.detail.responses.filter((r) => (!test || r.testId === test) && r.seconds != null)
+      .map((r) => r.seconds as number) ?? []
+  );
+}
+
+/** Question 1's page times in one arm: its parts share a page and have no time of their own. */
+function sharedPageSeconds(t: ArmTime, test?: "pretest" | "posttest"): number[] {
+  return (t?.insights.sharedPage ?? []).filter((p) => !test || p.testId === test).map((p) => p.seconds);
 }
 
 function SpreadLine({ arm, s, scale }: { arm: Arm; s: Spread; scale: number }) {
@@ -1252,22 +1266,32 @@ function QuestionTimeCard({
   arms: Arm[];
   data: Record<Arm, ArmTime>;
 }) {
-  const rows = items.map((item) => {
+  // Question 1's parts share one page: one row for the page, none per part.
+  const sources = [
+    ...items
+      .filter((item) => !SHARED_PAGE_ITEMS.has(item.itemId))
+      .map((item) => ({
+        key: item.itemId,
+        ...parseItemLabel(item.label),
+        seconds: (a: Arm, test?: "pretest" | "posttest") => itemSeconds(data[a], item.itemId, test),
+      })),
+    ...(items.some((item) => SHARED_PAGE_ITEMS.has(item.itemId))
+      ? [
+          {
+            key: "shared-page",
+            id: "Q1",
+            name: SHARED_PAGE_LABEL.replace(/^Q1 · /, ""),
+            seconds: (a: Arm, test?: "pretest" | "posttest") => sharedPageSeconds(data[a], test),
+          },
+        ]
+      : []),
+  ];
+  const rows = sources.map(({ key, id, name, seconds }) => {
     const spreads = Object.fromEntries(
-      arms.map((a) => [
-        a,
-        { pre: spreadOf(data[a], item.itemId, "pretest"), post: spreadOf(data[a], item.itemId, "posttest") },
-      ])
+      arms.map((a) => [a, { pre: spreadFrom(seconds(a, "pretest")), post: spreadFrom(seconds(a, "posttest")) }])
     ) as Record<Arm, { pre: Spread; post: Spread }>;
     // Sort key: median over every answer time shown (both tests, visible arms).
-    const all = arms.flatMap(
-      (a) =>
-        data[a]?.insights.items
-          .find((i) => i.itemId === item.itemId)
-          ?.detail.responses.filter((r) => r.seconds != null)
-          .map((r) => r.seconds as number) ?? []
-    );
-    return { item, spreads, sortKey: medianOf(all) ?? -1 };
+    return { key, id, name, spreads, sortKey: medianOf(arms.flatMap((a) => seconds(a))) ?? -1 };
   });
   rows.sort((a, b) => b.sortKey - a.sortKey);
 
@@ -1286,10 +1310,9 @@ function QuestionTimeCard({
           <span>Pre-test</span>
           <span>Post-test</span>
         </div>
-        {rows.map(({ item, spreads }) => {
-          const { id, name } = parseItemLabel(item.label);
+        {rows.map(({ key, id, name, spreads }) => {
           return (
-            <div key={item.itemId} className={`${T_GRID} items-center border-b border-[#ecece8] py-2.5`}>
+            <div key={key} className={`${T_GRID} items-center border-b border-[#ecece8] py-2.5`}>
               <span className="text-[14px] text-stone-900">
                 <span className="font-bold">{id}</span> {name}
               </span>
