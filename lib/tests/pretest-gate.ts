@@ -1,5 +1,13 @@
 import type { FieldTyping } from "@/lib/keystroke-store";
 import { getSubjectId, isGenerated, UNKNOWN_SUBJECT_ID } from "@/lib/subject";
+import { logEvent } from "@/lib/logger";
+import {
+  holdsSitting,
+  localSittingStart,
+  sittingBroken,
+  sittingFinishedLocally,
+  type ServerSitting,
+} from "@/lib/sitting";
 import { UNTYPED_TOLERANCE_CHARS } from "@/lib/page-clipboard";
 import { LEGACY_PASTE_CHARS } from "@/lib/surveys/eligibility";
 import type { TestAnswers } from "./types";
@@ -217,16 +225,33 @@ export function isStoppedAfterPretest(): boolean {
   }
 }
 
-/** The server's stop record: true / false, or null if it couldn't be checked. */
-async function serverStop(subject: string): Promise<boolean | null> {
+/** The server's records: the stop, and the sitting. Null if they couldn't be checked. */
+async function serverState(subject: string): Promise<{ stopped: boolean; sitting: ServerSitting } | null> {
   try {
     const res = await fetch(`/api/pretest-gate?subject=${encodeURIComponent(subject)}`, { cache: "no-store" });
     if (!res.ok) return null;
-    const { stopped } = (await res.json()) as { stopped?: boolean };
-    return stopped === true;
+    const { stopped, sitting } = (await res.json()) as { stopped?: boolean; sitting?: ServerSitting };
+    return { stopped: stopped === true, sitting: sitting === "open" || sitting === "done" ? sitting : "none" };
   } catch {
     return null;
   }
+}
+
+const serverStop = async (subject: string): Promise<boolean | null> =>
+  (await serverState(subject))?.stopped ?? null;
+
+/**
+ * Ends the study for someone who left their sitting and came back (lib/sitting):
+ * the same stop as the gate's, so every later check keeps them out, and an
+ * event /api/log turns into the server's stop record.
+ */
+function breakSitting(detected: "new tab" | "another browser"): void {
+  recordPretestStop();
+  void logEvent("sitting_broken", "study", {
+    detected,
+    started_at: localSittingStart(),
+    reasons: [`left the study and came back (${detected}); it must be done in one sitting`],
+  });
 }
 
 /**
@@ -262,18 +287,45 @@ export async function checkPretestStopOnArrival(): Promise<boolean> {
   if (isStoppedAfterPretest()) return true;
   if (typeof window === "undefined") return false;
   const subject = getSubjectId();
-  if (subject === UNKNOWN_SUBJECT_ID || isGenerated(subject)) return false;
+  if (subject === UNKNOWN_SUBJECT_ID) return false;
+
+  // One sitting, this browser (free): a sitting started here, in another tab.
+  const here = sittingBroken({
+    holds: holdsSitting(),
+    startedHere: Boolean(localSittingStart()),
+    finishedHere: sittingFinishedLocally(),
+    server: null,
+  });
+  if (here) {
+    breakSitting(here);
+    return true;
+  }
+
+  if (isGenerated(subject)) return false;
   try {
     if (sessionStorage.getItem(checkedKey(subject)) === "clear") return false;
   } catch {
     /* no storage: ask the server */
   }
-  const stopped = await serverStop(subject);
-  if (stopped) {
+  const state = await serverState(subject);
+  if (state?.stopped) {
     recordPretestStop();
     return true;
   }
-  if (stopped === false) {
+  // One sitting, any browser: a sitting is open on the server, not held here.
+  const elsewhere = state
+    ? sittingBroken({
+        holds: holdsSitting(),
+        startedHere: false,
+        finishedHere: sittingFinishedLocally(),
+        server: state.sitting,
+      })
+    : null;
+  if (elsewhere) {
+    breakSitting(elsewhere);
+    return true;
+  }
+  if (state) {
     try {
       sessionStorage.setItem(checkedKey(subject), "clear");
     } catch {

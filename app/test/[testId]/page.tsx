@@ -27,6 +27,7 @@ import {
   type PretestScore,
 } from "@/lib/tests/pretest-gate";
 import { instructionComplete } from "@/lib/condition";
+import { startSitting } from "@/lib/sitting";
 
 /** Whole seconds from an ISO time until now (called from event handlers). */
 function secondsSince(iso: string): number {
@@ -246,6 +247,8 @@ function TestPageContent() {
   };
 
   const handleStart = () => {
+    // From here to the post-survey, the study is done in one sitting.
+    if (test.id === "pretest" && !preview) startSitting();
     logEvent("test_started", test.id, {
       form,
       version: TEST_DESIGN_VERSION,

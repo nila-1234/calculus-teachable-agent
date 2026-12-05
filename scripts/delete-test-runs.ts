@@ -19,6 +19,7 @@ import getFirestore from "../lib/firestore";
  *   consents/{id}              their consent record
  *   grades/{id}__{test}        stored AI grades
  *   pretest_stops/{id}         the pre-test gate's stop record
+ *   sittings/{id}              their one-sitting record (lib/sitting.ts)
  *
  * Only prefixes starting with "test-" are accepted, so a real participant can
  * never be matched. The dry run prints IDs and counts only — never content.
@@ -72,6 +73,7 @@ async function main() {
     consents: await byId("consents"),
     grades: await byId("grades"),
     pretest_stops: await byId("pretest_stops"),
+    sittings: await byId("sittings"),
   };
 
   // subjects/{id}: the top document may not exist (only its nested data), so
@@ -80,7 +82,7 @@ async function main() {
 
   // Which participants were found (from the subjects/ folders and per-participant records).
   const ids = new Set<string>(subjects.map((r) => r.id));
-  for (const ref of [...flat.assignments, ...flat.consents, ...flat.pretest_stops]) ids.add(decodeURIComponent(ref.id));
+  for (const ref of [...flat.assignments, ...flat.consents, ...flat.pretest_stops, ...flat.sittings]) ids.add(decodeURIComponent(ref.id));
 
   console.log(`Prefix "${prefix}" — participants: ${[...ids].sort().join(", ") || "none found"}`);
   for (const [name, refs] of Object.entries(flat)) console.log(`  ${name.padEnd(14)} ${refs.length}`);

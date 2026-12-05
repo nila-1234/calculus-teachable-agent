@@ -21,20 +21,45 @@ function finishedSubjects(entries: unknown[]): string[] {
 }
 
 /**
- * Participants the pre-test gate just stopped (lib/tests/pretest-gate.ts).
- * Their stop is kept server-side too, in `pretest_stops/{subject_id}`, so a
- * new browser or private window cannot retake the pre-test or go on to the
+ * Participants just stopped: by the pre-test gate (lib/tests/pretest-gate.ts),
+ * or for leaving their one sitting and coming back (lib/sitting.ts). Their
+ * stop is kept server-side too, in `pretest_stops/{subject_id}`, so a new
+ * browser or private window cannot retake the pre-test or go on to the
  * instruction (/api/pretest-gate checks it).
  */
 function pretestStops(entries: unknown[]): { subjectId: string; reasons: unknown }[] {
   return entries
     .map((e) => e as Record<string, unknown>)
-    .filter((e) => e?.event === "pretest_gate" && (e.data as Record<string, unknown>)?.passed === false)
+    .filter(
+      (e) =>
+        (e?.event === "pretest_gate" && (e.data as Record<string, unknown>)?.passed === false) ||
+        e?.event === "sitting_broken"
+    )
     .map((e) => ({
       subjectId: String(e.subject_id ?? "").trim(),
       reasons: (e.data as Record<string, unknown>)?.reasons ?? [],
     }))
     .filter((s) => s.subjectId && s.subjectId !== "unknown");
+}
+
+/**
+ * One sitting (lib/sitting.ts): starts with the pre-test's `test_started`, ends
+ * with the post-survey's `survey_completed`. Kept in `sittings/{subject_id}`.
+ */
+function sittingEvents(entries: unknown[]): { starts: string[]; ends: string[] } {
+  const list = entries.map((e) => e as Record<string, unknown>);
+  const ids = (match: (e: Record<string, unknown>) => boolean) => [
+    ...new Set(
+      list
+        .filter(match)
+        .map((e) => String(e.subject_id ?? "").trim())
+        .filter((id) => id && id !== "unknown")
+    ),
+  ];
+  return {
+    starts: ids((e) => e.event === "test_started" && e.scenario_id === "pretest"),
+    ends: ids((e) => e.event === "survey_completed" && e.scenario_id === "post"),
+  };
 }
 
 const ALREADY_EXISTS = 6;
@@ -155,6 +180,24 @@ export async function POST(req: NextRequest) {
         )
       );
     }
+
+    // The one-sitting record, before the response like the stops: a return in
+    // another browser is judged against it. The first start is kept.
+    const sitting = sittingEvents(mainEntries);
+    await Promise.all([
+      ...sitting.starts.map((id) =>
+        db
+          .collection("sittings")
+          .doc(id)
+          .create({ started_at: receivedAt, env })
+          .catch((err: { code?: number }) => {
+            if (err?.code !== ALREADY_EXISTS) console.error("Could not record sitting start:", err);
+          })
+      ),
+      ...sitting.ends.map((id) =>
+        db.collection("sittings").doc(id).set({ done_at: receivedAt }, { merge: true })
+      ),
+    ]);
 
     // Grade a run as soon as it finishes, in the background so the participant's
     // request returns immediately. Only whole runs are graded (gradeFinishedRun
