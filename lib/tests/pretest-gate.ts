@@ -126,8 +126,9 @@ export function evaluatePretestGate({
 
 /**
  * The score check (added 2026-12-04): someone who already scores 90% or more
- * on the whole pre-test — including screening Q5, their version's Q1a — ends
- * the study too; they already know the material. Run only when the AI-use and
+ * on the questions asked in the pre-test ends the study too; they already know
+ * the material. Screening Q5 (the version's Q1a) is not counted: it already
+ * screened at the screener. Run only when the AI-use and
  * effort checks passed. Graded by /api/pretest-score; if grading fails (after
  * one retry) the participant is let through, like the screener's ceiling check.
  */
@@ -177,7 +178,7 @@ export async function fetchPretestScore(body: {
     const res = await fetch("/api/pretest-score", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, subject_id: getSubjectId() }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
     if (!res.ok) return { status: "error", error: `HTTP ${res.status}` };

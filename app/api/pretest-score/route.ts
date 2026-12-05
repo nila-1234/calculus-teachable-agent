@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { gradeTest } from "@/lib/tests/grade";
-import { writeStoredGrade } from "@/lib/tests/grade-store";
 import type { PretestScore } from "@/lib/tests/pretest-gate";
 import type { TestAnswers } from "@/lib/tests/types";
 
@@ -8,13 +7,14 @@ import type { TestAnswers } from "@/lib/tests/types";
  * The pre-test score check (lib/tests/pretest-gate.ts, applyScoreCeiling).
  *
  * At "Finish test" on the pre-test, a participant who already scores 90% or
- * more — on the whole pre-test, including screening Q5 (their version's Q1a) —
- * ends the study there: they already know the material (decided 2026-12-04).
+ * more on the questions asked in the pre-test ends the study there: they
+ * already know the material (decided 2026-12-04). Screening Q5 (the version's
+ * Q1a) is not included — it already screened at the screener.
  *
  * Grades with the same grader as the dashboard. One retry on a timeout, an
  * error or an incomplete result; after that it answers { status: "error" },
- * which the caller treats as "let through". A complete grade is stored, so the
- * dashboard reuses it instead of grading the same answers again.
+ * which the caller treats as "let through". Nothing is stored: the dashboard
+ * grades the pre-test with Q5 included, so this grade isn't the same one.
  */
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,6 @@ export async function POST(req: Request) {
   let score: PretestScore = { status: "error", error: "not graded" };
   try {
     const body = await req.json();
-    const subjectId = typeof body?.subject_id === "string" ? body.subject_id.trim() : "";
     const form = body?.form === "A" || body?.form === "B" ? (body.form as "A" | "B") : null;
     const items = Array.isArray(body?.items) ? body.items.map(String) : null;
     const answers =
@@ -52,7 +51,6 @@ export async function POST(req: Request) {
       try {
         const result = await gradeOnce(answers, form, items);
         if (result.complete && result.totalMaxPoints > 0) {
-          if (subjectId) await writeStoredGrade(subjectId, "pretest", answers, result);
           score = {
             status: "graded",
             points: result.totalPoints,

@@ -26,9 +26,7 @@ import {
   recordPretestStop,
   type PretestScore,
 } from "@/lib/tests/pretest-gate";
-import { loadSurveyAnswers } from "@/lib/surveys/storage";
 import { instructionComplete } from "@/lib/condition";
-import { AI_CHECK_ITEM } from "@/lib/surveys/eligibility";
 
 /** Whole seconds from an ISO time until now (called from event handlers). */
 function secondsSince(iso: string): number {
@@ -303,18 +301,16 @@ function TestPageContent() {
           minutes: startedAt ? secondsSince(startedAt) / 60 : null,
         });
 
-        // The score check only for someone who passed the other checks. The
-        // whole pre-test is graded, with screening Q5 as its Q1a (item "1"),
-        // the way the dashboard grades it.
+        // The score check only for someone who passed the other checks. Only
+        // the questions asked in the pre-test are graded: screening Q5 (the
+        // version's Q1a) already screened at the screener.
         let score: PretestScore | null = null;
         if (gate.pass && form) {
-          const q1a = String(loadSurveyAnswers("screening")[AI_CHECK_ITEM] ?? "").trim();
-          const ids = items.map((entry) => entry.item.id);
           setChecking(true);
           score = await fetchPretestScore({
             form,
-            items: q1a && !ids.includes("1") ? ["1", ...ids] : ids,
-            answers: q1a ? { ...answers, "1": { text: q1a } } : answers,
+            items: items.map((entry) => entry.item.id),
+            answers,
           });
         }
         const outcome = applyScoreCeiling(gate, score);
