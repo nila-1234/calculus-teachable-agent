@@ -148,8 +148,12 @@ export default function StudyResults({
   const [includeTests, setIncludeTests] = useState(false);
   // Study dashboard only: put excluded participants back into the figures.
   const [showExcluded, setShowExcluded] = useState(false);
+  // Show the pilot's participants too (from Nov 23), e.g. for a demo.
+  const [includePilot, setIncludePilot] = useState(false);
   const cohortParam = cohort
-    ? `&cohort=${cohort}${includeTests ? "&tests=1" : ""}${showExcluded ? "&excluded=1" : ""}`
+    ? `&cohort=${cohort}${includeTests ? "&tests=1" : ""}${showExcluded ? "&excluded=1" : ""}${
+        includePilot ? "&pilot=1" : ""
+      }`
     : "";
   const [token, setToken] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -288,7 +292,7 @@ export default function StudyResults({
     }
     if (loadedToken.current) void load(loadedToken.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [includeTests, showExcluded]);
+  }, [includeTests, showExcluded, includePilot]);
 
   /** An export's URL (respects "Include test runs" via cohortParam). */
   const hrefFor = (format: string, extra = "") =>
@@ -494,7 +498,27 @@ export default function StudyResults({
                       )}
                     </label>
                   )}
+                  {cohort && (
+                    <label
+                      title="Also show the pilot's participants (screened from Nov 23), e.g. to demonstrate a populated dashboard"
+                      className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={includePilot}
+                        onChange={(event) => setIncludePilot(event.target.checked)}
+                        className="h-4 w-4 accent-lime-600"
+                      />
+                      Include pilot data (from Nov 23)
+                    </label>
+                  )}
                 </div>
+                {includePilot && (
+                  <p className="mt-3 rounded-[10px] border border-[#e8d9b4] bg-[#fbf5e6] px-4 py-2.5 text-sm text-[#6b5410]">
+                    Showing the pilot&rsquo;s participants too (screened from Nov 23). Turn this off to see only the
+                    current study.
+                  </p>
+                )}
 
                 <SmallSampleNote
                   counts={{ agent: perArm.agent.completers, lesson: perArm.lesson.completers }}

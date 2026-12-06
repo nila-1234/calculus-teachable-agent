@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeInstructor } from "@/lib/instructor-auth";
-import { studyStart } from "@/lib/tests/cohort";
+import { cohortStart } from "@/lib/tests/cohort";
 import { loadStudyCohortCached } from "@/lib/tests/study-data";
 import { buildStep1Analysis } from "@/lib/tests/question-analysis";
 import { buildChatAnalysis } from "@/lib/tests/chat-analysis";
@@ -24,7 +24,9 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
   try {
     const includeTeamTests = req.nextUrl.searchParams.get("tests") === "1";
-    const docs = await loadStudyCohortCached(studyStart(), { includeTeamTests });
+    const docs = await loadStudyCohortCached(cohortStart(req.nextUrl.searchParams.get("pilot") === "1"), {
+      includeTeamTests,
+    });
 
     const step1 = buildStep1Analysis(docs);
     const labels = Object.fromEntries(step1.parts.map((p) => [p.partId, p.label]));

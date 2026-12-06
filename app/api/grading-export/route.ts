@@ -25,7 +25,7 @@ import {
   buildScreeningSheet,
 } from "@/lib/tests/study-export";
 import { rehydrateLog } from "@/lib/log-rehydrate";
-import { dropTestRuns, filterTeamTests, isCohort, studyStart } from "@/lib/tests/cohort";
+import { cohortStart, dropTestRuns, filterTeamTests, isCohort } from "@/lib/tests/cohort";
 import {
   cohortFingerprint,
   gradeSubmissions,
@@ -65,6 +65,8 @@ export async function GET(req: NextRequest) {
     const cohort = req.nextUrl.searchParams.get("cohort");
     const isStudy = isCohort(cohort);
     const includeTeamTests = req.nextUrl.searchParams.get("tests") === "1";
+    // ?pilot=1: start from the pilot (Nov 23) instead, to show earlier participants.
+    const start = cohortStart(req.nextUrl.searchParams.get("pilot") === "1");
 
     // ?format=status: a cheap fingerprint for the dashboard's auto-refresh. Count
     // aggregations only — no documents are read — so polling it costs almost
@@ -73,7 +75,6 @@ export async function GET(req: NextRequest) {
     // participant clicking through a step doesn't trigger a reload each poll.
     if (format === "status") {
       const db = getFirestore();
-      const start = studyStart();
       const [events, grades] = await Promise.all([
         cohortFingerprint(start),
         db.collection("grades").count().get(),
@@ -90,7 +91,7 @@ export async function GET(req: NextRequest) {
 
     let docs: LogDoc[];
     if (isStudy) {
-      docs = await loadStudyCohortCached(studyStart(), { includeTeamTests });
+      docs = await loadStudyCohortCached(start, { includeTeamTests });
       if (subject) docs = docs.filter((d) => d.subject_id === subject);
       if (env) docs = docs.filter((d) => d.env === env);
     } else {
@@ -177,7 +178,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(
         {
           generatedAt: new Date().toISOString(),
-          ...(isStudy ? { studyStart: studyStart(), includeTeamTests } : {}),
+          ...(isStudy ? { studyStart: start, includeTeamTests } : {}),
           events: docs.length,
           submissions: fullGrades.length,
           gradedFresh,
