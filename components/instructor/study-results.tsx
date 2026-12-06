@@ -156,9 +156,12 @@ export default function StudyResults({
   since,
 }: StudyResultsProps) {
   // Study dashboard only: also show the team's own test- runs.
-  const [includeTests, setIncludeTests] = useState(false);
+  // Team test runs and excluded participants are always left out (decided
+  // 2026-12-06); their toggles were removed. The API still supports
+  // ?tests=1 / ?excluded=1 for a direct export.
+  const includeTests = false;
   // Study dashboard only: put excluded participants back into the figures.
-  const [showExcluded, setShowExcluded] = useState(false);
+  const showExcluded = false;
   // Show the pilot's participants too (from Nov 23), e.g. for a demo.
   const [includePilot, setIncludePilot] = useState(false);
   const cohortParam = cohort
@@ -294,7 +297,7 @@ export default function StudyResults({
     };
   }, [cohort, loaded, fetchFingerprint, load]);
 
-  // Flipping "Show test runs" reloads with the new filter.
+  // Flipping "Include pilot data" reloads with the new start.
   const firstFilter = useRef(true);
   useEffect(() => {
     if (firstFilter.current) {
@@ -303,9 +306,9 @@ export default function StudyResults({
     }
     if (loadedToken.current) void load(loadedToken.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [includeTests, showExcluded, includePilot]);
+  }, [includePilot]);
 
-  /** An export's URL (respects "Include test runs" via cohortParam). */
+  /** An export's URL (respects "Include pilot data" via cohortParam). */
   const hrefFor = (format: string, extra = "") =>
     `/api/grading-export?format=${format}&token=${encodeURIComponent(token)}${cohortParam}${extra}`;
 
@@ -482,58 +485,31 @@ export default function StudyResults({
 
             {summary && perArm && allView && (
               <>
-                <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-[#e1e1dc] pb-5">
-                  {cohort && (
-                    <label
-                      title="Test runs use participant IDs starting with test-"
-                      className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={includeTests}
-                        onChange={(event) => setIncludeTests(event.target.checked)}
-                        className="h-4 w-4 accent-lime-600"
-                      />
-                      Include test runs
-                    </label>
-                  )}
-                  {cohort && (
-                    <label
-                      title="Participants excluded from the analysis (listed under Data quality)"
-                      className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={showExcluded}
-                        onChange={(event) => setShowExcluded(event.target.checked)}
-                        className="h-4 w-4 accent-lime-600"
-                      />
-                      Show excluded
-                      {summary.exclusions && summary.exclusions.length > 0 && (
-                        <span className="text-[#6b6b63]">({summary.exclusions.length})</span>
-                      )}
-                    </label>
-                  )}
-                  {cohort && (
-                    <label
+                {cohort && (
+                  <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-[#e1e1dc] pb-5">
+                    {/* A switch, not a checkbox, so pilot data isn't turned on by a stray click. */}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={includePilot}
+                      onClick={() => setIncludePilot((on) => !on)}
                       title="Also show the pilot's participants (screened from Nov 23), e.g. to demonstrate a populated dashboard"
-                      className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
+                      className="group inline-flex items-center gap-3 text-sm text-stone-700"
                     >
-                      <input
-                        type="checkbox"
-                        checked={includePilot}
-                        onChange={(event) => setIncludePilot(event.target.checked)}
-                        className="h-4 w-4 accent-lime-600"
-                      />
+                      <span
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                          includePilot ? "bg-lime-600" : "bg-stone-300 group-hover:bg-stone-400"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                            includePilot ? "translate-x-[22px]" : "translate-x-0.5"
+                          }`}
+                        />
+                      </span>
                       Include pilot data (from Nov 23)
-                    </label>
-                  )}
-                </div>
-                {includePilot && (
-                  <p className="mt-3 rounded-[10px] border border-[#e8d9b4] bg-[#fbf5e6] px-4 py-2.5 text-sm text-[#6b5410]">
-                    Showing the pilot&rsquo;s participants too (screened from Nov 23). Turn this off to see only the
-                    current study.
-                  </p>
+                    </button>
+                  </div>
                 )}
 
                 <SmallSampleNote

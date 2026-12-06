@@ -1732,7 +1732,7 @@ export function DataQuality({
    * completed the study add a final funnel step: included in the analysis.
    */
   excluded?: { id: string; arm: string | null; label: string; completed: boolean }[];
-  /** "Show excluded" is on: excluded participants count in the AI-use flags too. */
+  /** Excluded participants count in the AI-use flags too (only via ?excluded=1). */
   showExcluded?: boolean;
   /** "Excluded from analysis", shown between screening and the AI-use flags. */
   excludedList?: ReactNode;
@@ -1766,7 +1766,7 @@ export function DataQuality({
       .join(" · ");
 
   // AI-use flags (lib/tests/ai-check instructionFlags): instruction answers of
-  // completers who weren't stopped; excluded people only with "Show excluded".
+  // completers who weren't stopped; excluded people left out.
   const completerIds = new Set(people.filter((p) => p.furthest === "Post-survey done").map((p) => p.subjectId));
   const scope = {
     completers: completerIds,
@@ -2845,8 +2845,8 @@ export function ExcludedList({ rows, shown }: { rows: ExcludedRow[]; shown: bool
       <p className="mt-0.5 text-sm text-[#5e5e57]">
         Their data is kept, and they still count in the funnel above and in the exports.{" "}
         {shown
-          ? "“Show excluded” is on, so they are included in the figures on this page right now."
-          : "They are left out of every other figure unless “Show excluded” is on."}
+          ? "They are included in the figures on this page right now."
+          : "They are left out of every other figure on this page."}
       </p>
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-[#5e5e57]">Nobody is excluded.</p>
