@@ -15,6 +15,8 @@ import { buildAiPerformance } from "@/lib/tests/ai-performance";
 import { buildChatAnalysis } from "@/lib/tests/chat-analysis";
 import { applyCodes, buildStep1Analysis, CATEGORY_LABELS } from "@/lib/tests/question-analysis";
 import { readCodes } from "@/lib/tests/question-codes";
+import { buildInstructionAnalysis } from "@/lib/tests/instruction-analysis";
+import type { FlowSummary } from "@/lib/tests/flow";
 import { buildAiCheck } from "@/lib/tests/ai-check";
 import { buildScreeningOutcomes } from "@/lib/tests/screening-outcomes";
 import {
@@ -191,7 +193,12 @@ export async function GET(req: NextRequest) {
           flow,
           armViews,
           screeningQ1a: screeningQ1aWithArm,
-          ...(isStudy ? studyExtras(allDocs, allGraded, docs, showExcluded, await readCodes()) : {}),
+          ...(isStudy
+            ? studyExtras(allDocs, allGraded, docs, showExcluded, flow, {
+                step1: await readCodes("step1"),
+                chat: await readCodes("chat"),
+              })
+            : {}),
         },
         { headers: { "Cache-Control": "no-store" } }
       );
@@ -201,7 +208,7 @@ export async function GET(req: NextRequest) {
     // the raw event log. Each is built only when asked for.
     // Exports always cover everyone (excluded people are marked, not dropped).
     const allFlow = () => (allDocs === docs ? flow : buildFlowSummary(allDocs));
-    const codes = format === "explanations" ? await readCodes() : {};
+    const codes = format === "explanations" ? await readCodes("step1") : {};
     const sheet = (() => {
       switch (format) {
         case "participants": {
@@ -299,8 +306,11 @@ function studyExtras(
   allGraded: ReturnType<typeof splitScreeningQ1a>["comparable"],
   analysisDocs: LogDoc[],
   showExcluded: boolean,
-  codes: Awaited<ReturnType<typeof readCodes>>
+  flow: FlowSummary,
+  codes: { step1: Awaited<ReturnType<typeof readCodes>>; chat: Awaited<ReturnType<typeof readCodes>> }
 ) {
+  const chat = buildChatAnalysis(analysisDocs);
+  const step1 = applyCodes(buildStep1Analysis(analysisDocs), codes.step1);
   const arms = new Map<string, string>();
   for (const d of allDocs) {
     const c = d.event === "condition_assigned" ? d.data?.condition : undefined;
@@ -323,8 +333,8 @@ function studyExtras(
       completed: completers.has(e.id),
     })),
     aiPerformance: buildAiPerformance(allDocs, allGraded),
-    chat: buildChatAnalysis(analysisDocs),
-    step1: applyCodes(buildStep1Analysis(analysisDocs), codes),
+    chat,
+    instruction: buildInstructionAnalysis({ docs: analysisDocs, flow, step1, chat, chatCodes: codes.chat }),
   };
 }
 
