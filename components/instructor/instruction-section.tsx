@@ -205,7 +205,7 @@ function Glance({ g }: { g: InstructionAnalysis["glance"] }) {
     { label: "Right on the first try", agent: pct(g.agent.rightFirst), control: pct(g.control.rightFirst) },
     {
       label: "Help used",
-      agent: `${pct(g.agent.helpUsed)} of grading decisions questioned or answer shown`,
+      agent: `${pct(g.agent.helpUsed)} of grading decisions where the answer was shown`,
       control: `${pct(g.control.helpUsed)} of questions with a hint opened`,
     },
   ];
@@ -235,6 +235,13 @@ function Glance({ g }: { g: InstructionAnalysis["glance"] }) {
           ))}
         </tbody>
       </table>
+      <p className="border-t border-[#ecece8] px-5 py-3 text-[12px] leading-5 text-[#5e5e57]">
+        The arms practise different things, so read these side by side with care. <b>Right on the first try</b>: agent
+        counts Step 1 choices and Step 3 grading decisions; control counts lesson questions. <b>Help used</b>: the
+        closest match on each side — the tutor showing the answer (agent) and opening a hint (control). The agent
+        tutor&rsquo;s questions aren&rsquo;t counted: they&rsquo;re automatic (after every wrong first try, and at
+        random after some right ones).
+      </p>
     </div>
   );
 }
@@ -609,7 +616,7 @@ export function InstructionSection({
           arm="agent"
           total={agent.minutes}
           parts={agent.steps.map((s) => ({ label: s.step, minutes: s.minutes }))}
-          otherLabel="Other (worked example, moving between steps)"
+          otherLabel="Other (intro screens, moving between steps)"
         />
       </ArmHeading>
 

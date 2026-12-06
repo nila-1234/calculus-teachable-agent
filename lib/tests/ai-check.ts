@@ -177,3 +177,40 @@ export function buildAiCheck(docs: LogDoc[]): AiCheck {
     logged: answers.length,
   };
 }
+
+/** Which study section a keystroke answer's step belongs to. */
+export function sectionOf(step: string): "pretest" | "posttest" | "post" | "instruction" | "other" {
+  if (step === "pretest" || step === "posttest" || step === "post") return step;
+  if (/^\d+$/.test(step) || step.startsWith("lesson-") || step === "instruction") return "instruction";
+  return "other";
+}
+
+/**
+ * The dashboard's AI-use flag (decided 2026-12-06, "AI-use flags" section):
+ * an answer logged from 2026-12-04 on is flagged only for a paste from outside
+ * the page (pasting the problem statement or one's own work is allowed);
+ * older answers keep the earlier rule (more than one paste, or more characters
+ * than keys pressed).
+ */
+export function isAiFlag(a: KeystrokeAnswer): boolean {
+  return a.outsidePastes != null ? a.flagPaste : a.flagPaste || a.flagTooShort;
+}
+
+/**
+ * The answers the "AI-use flags" section lists: instruction answers of
+ * completers who weren't stopped, flagged by isAiFlag. `excludedIds` are left
+ * out unless shown on purpose.
+ */
+export function instructionFlags(
+  answers: KeystrokeAnswer[],
+  { completers, stopped, excludedIds }: { completers: Set<string>; stopped: Set<string>; excludedIds: Set<string> }
+): KeystrokeAnswer[] {
+  return answers.filter(
+    (a) =>
+      completers.has(a.subjectId) &&
+      !stopped.has(a.subjectId) &&
+      !excludedIds.has(a.subjectId) &&
+      sectionOf(a.step) === "instruction" &&
+      isAiFlag(a)
+  );
+}

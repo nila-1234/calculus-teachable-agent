@@ -2,7 +2,7 @@ import scenario from "@/public/data/scenarios/5/module.json";
 import { getLesson } from "@/lib/lessons/definitions";
 import type { ChatAnalysis } from "./chat-analysis";
 import { fullFlowSubjects } from "./export";
-import type { FlowSummary } from "./flow";
+import { secondsByPage, type FlowSummary } from "./flow";
 import {
   attemptKey,
   plainMath,
@@ -151,9 +151,11 @@ const RUBRIC = (scenario.rubricOptions as { id: string; label: string; correct: 
   label: plainMath(o.label),
 }));
 
-const PART_TO_STEP: Record<string, string> = {
+/** The agent arm's parts, in order: the three steps and the worked example before Step 3. */
+export const AGENT_STEP_NAMES: Record<string, string> = {
   Question: "Step 1 · Write the question",
   "Create Rubric": "Step 2 · Build the rubric",
+  "Worked example": "Worked example",
   "Apply Rubric": "Step 3 · Grade the AI students",
 };
 
@@ -308,10 +310,17 @@ export function buildInstructionAnalysis({
   const agent: AgentInstruction = {
     participants: agents.length,
     minutes: median(nums(agents.map((p) => p.instruction.minutes))),
-    steps: Object.entries(PART_TO_STEP).map(([part, step]) => ({
+    steps: Object.entries(AGENT_STEP_NAMES).map(([part, step]) => ({
       step,
       minutes: (() => {
-        const m = median(nums(agents.map((p) => p.instruction.agentParts.find((x) => x.part === part)?.seconds)));
+        // The worked example is its own page, not part of a step's score.
+        const secs =
+          part === "Worked example"
+            ? agents.map((p) =>
+                secondsByPage(docs.filter((d) => d.subject_id === p.subjectId)).get("worked-example")
+              )
+            : agents.map((p) => p.instruction.agentParts.find((x) => x.part === part)?.seconds);
+        const m = median(nums(secs));
         return m == null ? null : m / 60;
       })(),
     })),
@@ -389,7 +398,10 @@ export function buildInstructionAnalysis({
   const step1Firsts = step1.attempts.filter((a) => a.attempt === 1);
   const threadsN = hardSpots.reduce((s, h) => s + h.n, 0);
   const threadsWrongFirst = hardSpots.reduce((s, h) => s + (h.wrongFirst ?? 0) * h.n, 0);
-  const helped = hardSpots.reduce((s, h) => s + (h.helped ?? 0) * h.n, 0);
+  // The agent arm's closest match to opening a hint: the tutor showed the
+  // answer (after a second wrong try). Its questions are automatic (every wrong
+  // first try, and a random share of right ones), so they don't count as help.
+  const shown = hardSpots.reduce((s, h) => s + (h.revealed ?? 0) * h.n, 0);
 
   return {
     glance: {
@@ -399,7 +411,7 @@ export function buildInstructionAnalysis({
           step1Firsts.filter((a) => a.correct).length + (threadsN - threadsWrongFirst),
           step1Firsts.length + threadsN
         ),
-        helpUsed: share(Math.round(helped), threadsN),
+        helpUsed: share(Math.round(shown), threadsN),
       },
       control: { minutes: control.minutes, rightFirst: control.rightFirst, helpUsed: control.hintShare },
     },

@@ -87,20 +87,19 @@ function keystrokeIndex(docs: LogDoc[]) {
     e.pasted += a.pastedChars;
     e.keys += a.keypresses + a.keypadChars;
     e.chars += a.chars;
+    // The dashboard's AI-use rule (isAiFlag): answers from Dec 4 on are flagged
+    // only for pasting from outside the page.
+    const newRule = a.outsidePastes != null;
     e.flagPaste ||= a.flagPaste;
-    e.flagShort ||= a.flagTooShort;
+    e.flagShort ||= !newRule && a.flagTooShort;
     if (a.flagPaste)
       e.detail.push(
         a.outsidePastes != null
           ? `pasted from outside the page (${a.outsidePastedChars} chars)`
           : `more than one paste (${a.pastes})`
       );
-    if (a.flagTooShort)
-      e.detail.push(
-        a.outsidePastes != null
-          ? `${a.untypedChars} characters not typed, pasted or keypad-entered`
-          : `more characters than keys pressed (${a.chars} vs ${a.keypresses + a.keypadChars})`
-      );
+    if (a.flagTooShort && !newRule)
+      e.detail.push(`more characters than keys pressed (${a.chars} vs ${a.keypresses + a.keypadChars})`);
     index.set(key, e);
   }
   return index;

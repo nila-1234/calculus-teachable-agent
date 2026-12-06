@@ -13,9 +13,14 @@ import { exclusionFor, type ExclusionCategory } from "./exclusions";
  * deleted does not count — the pilot had an accidental 186-character paste that
  * left a 7-character answer.
  *
- * Chat boxes are reported on their own: the keystroke tracker can miss the last
- * key of a quickly sent chat reply, so their "more characters than keys" flags
- * are not reliable evidence (pinned issue).
+ * Chat boxes are reported on their own: the keystroke tracker could miss the
+ * last key of a quickly sent chat reply (fixed 2026-12-04), so older chat
+ * "more characters than keys" flags are not reliable evidence.
+ *
+ * Answers logged from 2026-12-04 on know where a paste came from
+ * (lib/page-clipboard): only text pasted from OUTSIDE the page counts here —
+ * pasting the problem statement or one's own work is allowed. Older answers
+ * count every paste.
  */
 
 export type AiPerformanceRow = {
@@ -41,9 +46,13 @@ export type AiPerformanceRow = {
 
 const isChat = (a: KeystrokeAnswer) => a.qid.startsWith("discussion:");
 const isTest = (a: KeystrokeAnswer) => a.step === "pretest" || a.step === "posttest";
-/** Final text not explained by typing or the keypad: pasted text remains. */
+/** Characters pasted that count as evidence: from outside the page (new logs), or any (older). */
+const evidenceChars = (a: KeystrokeAnswer) => (a.outsidePastes != null ? a.outsidePastedChars : a.pastedChars);
+/** Pasted from the page itself (allowed): accounted for like typing. */
+const pageChars = (a: KeystrokeAnswer) => (a.outsidePastes != null ? a.pastedChars - a.outsidePastedChars : 0);
+/** Final text not explained by typing, the keypad or page pastes: pasted text remains. */
 const keepsPaste = (a: KeystrokeAnswer) =>
-  a.pastedChars > 0 && a.chars > a.keypresses + a.keypadChars + TYPING_TOLERANCE;
+  evidenceChars(a) > 0 && a.chars > a.keypresses + a.keypadChars + pageChars(a) + TYPING_TOLERANCE;
 
 export function buildAiPerformance(
   docs: LogDoc[],
@@ -74,11 +83,11 @@ export function buildAiPerformance(
       max: pre?.totalMaxPoints ?? post?.totalMaxPoints ?? null,
       gain: pre && post ? post.totalPoints - pre.totalPoints : null,
       testAnswersWithPaste: testKept.length,
-      testPastedChars: testKept.reduce((s, a) => s + a.pastedChars, 0),
+      testPastedChars: testKept.reduce((s, a) => s + evidenceChars(a), 0),
       instructionAnswersWithPaste: mine.filter((a) => !isTest(a) && !isChat(a) && keepsPaste(a)).length,
-      pastedThenDeleted: mine.filter((a) => a.pastedChars > 0 && !keepsPaste(a)).length,
-      chatShortFlags: mine.filter((a) => isChat(a) && a.flagTooShort && a.pastedChars === 0).length,
-      totalPastedChars: mine.reduce((s, a) => s + a.pastedChars, 0),
+      pastedThenDeleted: mine.filter((a) => evidenceChars(a) > 0 && !keepsPaste(a)).length,
+      chatShortFlags: mine.filter((a) => isChat(a) && a.flagTooShort && evidenceChars(a) === 0).length,
+      totalPastedChars: mine.reduce((s, a) => s + evidenceChars(a), 0),
     };
   });
 }

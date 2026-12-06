@@ -791,7 +791,7 @@ const MAX_PAGE_SPAN_MS = 90 * 60 * 1000;
  * who glanced at another tab during the Question step was credited with only
  * the seconds before that glance.
  */
-function secondsByPage(list: LogDoc[]): Map<string, number> {
+export function secondsByPage(list: LogDoc[]): Map<string, number> {
   const out = new Map<string, number>();
   const bySession = new Map<string, LogDoc[]>();
   for (const d of list) {

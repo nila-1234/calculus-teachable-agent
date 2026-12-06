@@ -125,6 +125,17 @@ const CRIT_LABELS: Record<string, string> = {
 };
 const critLabel = (id: string) => CRIT_LABELS[id] ?? id;
 
+/** The cohort start as the team reads it: Eastern time (the study runs from CMU). */
+function formatSince(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export type StudyResultsProps = {
   title: string;
   intro: string;
@@ -435,7 +446,12 @@ export default function StudyResults({
               )}
             </div>
             <p className="mt-2 text-[15px] leading-6 text-stone-600">
-              {intro.replace("{since}", since ?? "the study start")}
+              {intro.replace(
+                "{since}",
+                // The start the loaded data actually used (follows "Include pilot data");
+                // before loading, the server's.
+                summary?.studyStart ? formatSince(summary.studyStart) : (since ?? "the study start")
+              )}
             </p>
 
             {/* The token is only asked for until results load. */}
@@ -637,6 +653,7 @@ export default function StudyResults({
                         }
                       }
                       excluded={summary.exclusions}
+                      showExcluded={!!summary.showExcluded}
                       excludedList={
                         summary.exclusions && (
                           <ExcludedList rows={summary.exclusions} shown={!!summary.showExcluded} />

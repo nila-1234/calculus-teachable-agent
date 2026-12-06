@@ -24,7 +24,7 @@ import {
   type Insights,
   type ItemStat,
 } from "@/lib/tests/insights";
-import { TYPING_TOLERANCE, type AiCheck } from "@/lib/tests/ai-check";
+import { TYPING_TOLERANCE, instructionFlags, type AiCheck } from "@/lib/tests/ai-check";
 import {
   STOP_LABELS,
   type ScreeningOutcomes,
@@ -1118,17 +1118,15 @@ const phaseMedian = (t: ArmTime, key: string) => {
   return p && p.n > 0 && p.medianMin != null ? p.medianMin : null;
 };
 
-/** "Lesson 1 · 5.0 min · Lesson 2 · 3.3 min" / "Question · 2.1 min · Create rubric · …". */
+/** "Lesson 1 · 5.0 min · Lesson 2 · 3.3 min" / "Step 1 · 2.1 min · Step 2 · …", named as in Instruction. */
+const STEP_SHORT: Record<string, string> = { Question: "Step 1", "Create Rubric": "Step 2", "Apply Rubric": "Step 3" };
 function instructionBreakdown(arm: Arm, t: ArmTime): string | null {
   if (!t) return null;
   const prefix = arm === "agent" ? "agent_" : "lesson_";
   const parts = t.phases
     .filter((p) => p.key.startsWith(prefix) && p.n > 0 && p.medianMin != null)
-    .map((p) => {
-      const label = p.label[0] + p.label.slice(1).toLowerCase();
-      return `${label} · ${p.medianMin!.toFixed(1)} min`;
-    });
-  return parts.length ? parts.join(" · ") : null;
+    .map((p) => `${STEP_SHORT[p.label] ?? p.label} · ${p.medianMin!.toFixed(1)} min`);
+  return parts.length ? `${parts.join(" · ")} (full split under Instruction)` : null;
 }
 
 function TotalCard({ arm, t }: { arm: Arm; t: ArmTime }) {
@@ -1625,10 +1623,15 @@ const REASON_CARDS: { group: "high" | "low" | "ai"; title: string; subtitle: str
   {
     group: "ai",
     title: "Possible AI use",
-    subtitle: "Pasted into a screening answer",
+    subtitle: "In the worked-problem answer (Q5)",
     // The paste check reads screening Q5 (item q1a): the worked optimization
     // problem, i.e. the Q1a of the participant's pre-test version.
-    checks: [{ item: "q1a", label: "Pasted the worked-problem answer (Q5)" }],
+    checks: [
+      {
+        item: "q1a",
+        label: "Pasted from outside the page, text not typed, or AI-style formatting",
+      },
+    ],
   },
 ];
 
@@ -1698,29 +1701,6 @@ function DropNote({ children }: { children: ReactNode }) {
   return <p className="ml-[186px] mt-1.5 text-[13px] text-[#5e5e57]">↳ {children}</p>;
 }
 
-/** The study sections the flag table breaks down by, in order. */
-const FLAG_SECTIONS = [
-  { key: "pretest", label: "Pre-test" },
-  { key: "instruction", label: "Instruction" },
-  { key: "posttest", label: "Post-test" },
-  { key: "post", label: "Post-survey" },
-] as const;
-
-/** Which study section a keystroke answer's step belongs to. */
-function sectionOf(step: string): string {
-  if (step === "pretest" || step === "posttest" || step === "post") return step;
-  if (/^\d+$/.test(step) || step.startsWith("lesson-") || step === "instruction") return "instruction";
-  return "other";
-}
-
-function FlagCount({ n, strong }: { n: number; strong?: boolean }) {
-  return n === 0 ? (
-    <span className="text-[#b9b9b2]">–</span>
-  ) : (
-    <span className={strong ? "font-semibold text-stone-900" : "text-stone-900"}>{n}</span>
-  );
-}
-
 /**
  * The Data quality section body. Screening covers everyone who opened it;
  * AI-use flags cover eligible participants only, limited to `filter`'s arm.
@@ -1730,6 +1710,7 @@ export function DataQuality({
   aiCheck,
   completed,
   excluded = [],
+  showExcluded = false,
   excludedList,
   filter,
   screeningHref,
@@ -1747,7 +1728,9 @@ export function DataQuality({
    * Participants left out of the analysis (lib/tests/exclusions.ts). Those who
    * completed the study add a final funnel step: included in the analysis.
    */
-  excluded?: { arm: string | null; label: string; completed: boolean }[];
+  excluded?: { id: string; arm: string | null; label: string; completed: boolean }[];
+  /** "Show excluded" is on: excluded participants count in the AI-use flags too. */
+  showExcluded?: boolean;
   /** "Excluded from analysis", shown between screening and the AI-use flags. */
   excludedList?: ReactNode;
   filter: Arm | null;
@@ -1779,17 +1762,23 @@ export function DataQuality({
       .map(({ kind, n }) => `${n} ${STOP_LABELS[kind].toLowerCase()}`)
       .join(" · ");
 
-  // AI-use flags: participants who went on into the study only. Anyone screened
-  // out or stopped later (their AI evidence is under "Screened out") is left out.
-  const eligibleIds = new Set(eligible.filter((p) => !p.stop).map((p) => p.subjectId));
+  // AI-use flags (lib/tests/ai-check instructionFlags): instruction answers of
+  // completers who weren't stopped; excluded people only with "Show excluded".
+  const completerIds = new Set(people.filter((p) => p.furthest === "Post-survey done").map((p) => p.subjectId));
+  const scope = {
+    completers: completerIds,
+    stopped: new Set(stopped.map((p) => p.subjectId)),
+    excludedIds: new Set(showExcluded ? [] : excluded.map((x) => x.id)),
+  };
   const armOf = new Map(people.map((p) => [p.subjectId, p.arm]));
-  const checked = aiCheck.people.filter((p) => eligibleIds.has(p.subjectId));
-  const flaggedAnswers = aiCheck.flagged.filter((a) => eligibleIds.has(a.subjectId));
+  const checked = aiCheck.people.filter(
+    (p) => completerIds.has(p.subjectId) && !scope.stopped.has(p.subjectId) && !scope.excludedIds.has(p.subjectId)
+  );
+  const flaggedAnswers = instructionFlags(aiCheck.flagged, scope);
   const flaggedPeople = [...new Set(flaggedAnswers.map((a) => a.subjectId))].map((id) => ({
     id,
     answers: flaggedAnswers.filter((a) => a.subjectId === id),
   }));
-  const answersChecked = checked.reduce((s, p) => s + p.answers, 0);
 
   return (
     <>
@@ -2048,7 +2037,10 @@ export function DataQuality({
           Participants who finished the study that showed AI usage in the instruction
           section. An answer is flagged for AI use if there is a paste that comes from
           outside of the page (so people can copy and paste things from the problem
-          statement and their own work).
+          statement and their own work). Answers from before Dec 4 can&rsquo;t tell where a
+          paste came from, so they use the earlier rule (more than one paste, or more
+          characters than keys pressed). AI evidence in the pre- and post-tests is under AI use
+          vs performance.
         </p>
         <div className="mt-1">
           <CsvLink href={flaggedHref}>Download flagged answers (CSV)</CsvLink>
@@ -2061,11 +2053,10 @@ export function DataQuality({
             </span>
             <div>
               <p className="text-base font-semibold text-stone-900">
-                No flags among eligible participants
+                No AI-use flags in the instruction
               </p>
               <p className="text-sm text-[#5e5e57]">
-                {answersChecked} {answersChecked === 1 ? "answer" : "answers"} checked from{" "}
-                {checked.length} {checked.length === 1 ? "participant" : "participants"}.
+                {checked.length} {checked.length === 1 ? "completer" : "completers"} checked.
               </p>
             </div>
           </div>
@@ -2085,9 +2076,7 @@ export function DataQuality({
                     const where = whereAnswered(a.step, a.qid);
                     const typed = a.keypresses + a.keypadChars;
                     if (a.outsidePastes != null) {
-                      return a.flagPaste
-                        ? `${a.outsidePastedChars} chars pasted from outside the page in ${where}`
-                        : `${a.untypedChars} characters not typed, pasted or keypad-entered in ${where}`;
+                      return `${a.outsidePastedChars} chars pasted from outside the page in ${where}`;
                     }
                     if (a.flagPaste) {
                       // A paste that was deleted again: say so, so it isn't read
@@ -2118,66 +2107,6 @@ export function DataQuality({
                 })}
               </tbody>
             </table>
-          </div>
-        )}
-        {/* Where the flags happened, per participant and study section. */}
-        {flaggedPeople.length > 0 && (
-          <div className="mt-6">
-            <h4 className="text-[15px] font-semibold text-stone-900">Flags by section</h4>
-            <p className="mt-0.5 text-[13px] text-[#5e5e57]">
-              Flagged answers per participant, in each part of the study.
-            </p>
-            <div className={`${CARD} mt-3 overflow-x-auto`}>
-              <table className="w-full min-w-[620px] border-collapse text-sm">
-                <thead>
-                  <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                    <th className="px-5 py-2.5 text-left font-semibold">Participant</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Arm</th>
-                    {FLAG_SECTIONS.map((sec) => (
-                      <th key={sec.key} className="px-3 py-2.5 text-right font-semibold">
-                        {sec.label}
-                      </th>
-                    ))}
-                    <th className="px-5 py-2.5 text-right font-semibold">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {flaggedPeople.map(({ id, answers }) => (
-                    <tr key={id} className="border-t border-[#ecece8]">
-                      <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{id}</td>
-                      <td className="px-3 py-3">
-                        <ArmTag arm={armOf.get(id) ?? null} />
-                      </td>
-                      {FLAG_SECTIONS.map((sec) => (
-                        <td key={sec.key} className="px-3 py-3 text-right">
-                          <FlagCount n={answers.filter((a) => sectionOf(a.step) === sec.key).length} />
-                        </td>
-                      ))}
-                      <td className="px-5 py-3 text-right">
-                        <FlagCount n={answers.length} strong />
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="border-t border-[#d6d6d0] bg-[#fafaf8]">
-                    <td className="px-5 py-3 text-[13px] font-semibold text-stone-900">Total</td>
-                    <td />
-                    {FLAG_SECTIONS.map((sec) => (
-                      <td key={sec.key} className="px-3 py-3 text-right">
-                        <FlagCount n={flaggedAnswers.filter((a) => sectionOf(a.step) === sec.key).length} strong />
-                      </td>
-                    ))}
-                    <td className="px-5 py-3 text-right">
-                      <FlagCount n={flaggedAnswers.length} strong />
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            {flaggedAnswers.some((a) => sectionOf(a.step) === "other") && (
-              <p className="mt-2 text-[12px] text-[#5e5e57]">
-                Totals also include flags from screening or the pre-survey.
-              </p>
-            )}
           </div>
         )}
       </div>
@@ -2987,8 +2916,10 @@ export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
   return (
     <>
       <p className="mt-1 text-sm text-[#5e5e57]">
-        Every completer, including excluded ones (marked). Only pasted text that stayed in an
-        answer counts as evidence; pastes that were deleted again are listed separately.
+        Every completer, including excluded ones (marked). Only text pasted from outside the page
+        counts as evidence (copying the problem statement or their own work is allowed; answers
+        before Dec 4 count every paste). Pasted text that stayed in an answer is evidence; pastes
+        that were deleted again are listed separately.
       </p>
       {rows.length === 0 ? (
         <p className="mt-4 text-sm text-[#5e5e57]">No completers yet</p>
@@ -3088,9 +3019,10 @@ export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
             </table>
           </div>
           <p className="mt-2 text-[12px] text-[#5e5e57]">
-            * Chat flags: chat replies with at least two more characters than keys pressed and
-            nothing pasted. The keystroke tracker can miss keys in quickly sent replies, so treat
-            these with care. “–” means none.
+            * Chat flags: chat replies with text that wasn&rsquo;t typed, keypad-entered or pasted
+            (more than 3 characters; before Dec 4, at least two more characters than keys pressed,
+            which the tracker could miss in quickly sent replies, so treat those with care). “–”
+            means none.
           </p>
         </>
       )}

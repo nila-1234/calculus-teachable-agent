@@ -17,7 +17,7 @@ import { applyCodes, buildStep1Analysis, CATEGORY_LABELS } from "@/lib/tests/que
 import { readCodes } from "@/lib/tests/question-codes";
 import { buildInstructionAnalysis } from "@/lib/tests/instruction-analysis";
 import type { FlowSummary } from "@/lib/tests/flow";
-import { buildAiCheck } from "@/lib/tests/ai-check";
+import { buildAiCheck, instructionFlags, keystrokeAnswers } from "@/lib/tests/ai-check";
 import { buildScreeningOutcomes } from "@/lib/tests/screening-outcomes";
 import {
   buildAnswersSheet,
@@ -224,6 +224,10 @@ export async function GET(req: NextRequest) {
           return { report, name: `participants-${stamp}.csv` };
         }
         case "answers": {
+          // ?flagged=1: exactly the answers the dashboard's "AI-use flags" lists.
+          if (req.nextUrl.searchParams.get("flagged") === "1") {
+            return { report: flaggedSheet(allDocs, showExcluded), name: `flagged-answers-${stamp}.csv` };
+          }
           // Response seconds, from the per-item insights.
           const seconds = new Map<string, number>();
           const allInsights = allDocs === docs ? insights : buildInsights(allDocs, allGraded);
@@ -232,17 +236,6 @@ export async function GET(req: NextRequest) {
               if (r.seconds != null) seconds.set(`${r.subjectId}::${r.testId}::${item.itemId}`, r.seconds);
           const everyone = allFlow();
           const report = buildAnswersSheet(allDocs, allGraded, allFullGrades, collectSubmissions(allDocs), everyone, seconds);
-          // ?flagged=1: flagged answers of eligible participants only — the same
-          // rule as the dashboard's AI-use flags list.
-          if (req.nextUrl.searchParams.get("flagged") === "1") {
-            const eligible = new Set(
-              everyone.screeningOutcomes.people.filter((p) => p.outcome === "eligible" && !p.stop).map((p) => p.subjectId)
-            );
-            report.rows = report.rows.filter(
-              (r) => r.flagged === "yes" && eligible.has(String(r.participant_id))
-            );
-            return { report, name: `flagged-answers-${stamp}.csv` };
-          }
           return { report, name: `answers-${stamp}.csv` };
         }
         case "screening":
@@ -336,6 +329,52 @@ function studyExtras(
     aiPerformance: buildAiPerformance(allDocs, allGraded),
     chat,
     instruction: buildInstructionAnalysis({ docs: analysisDocs, flow, step1, chat, chatCodes: codes.chat }),
+  };
+}
+
+/**
+ * flagged-answers.csv: the instruction answers the "AI-use flags" section
+ * lists (lib/tests/ai-check instructionFlags), one row each.
+ */
+function flaggedSheet(allDocs: LogDoc[], showExcluded: boolean) {
+  const outcomes = buildScreeningOutcomes(allDocs);
+  const arms = new Map(outcomes.people.map((p) => [p.subjectId, p.arm]));
+  const rows = instructionFlags(keystrokeAnswers(allDocs), {
+    completers: fullFlowSubjects(allDocs),
+    stopped: new Set(outcomes.people.filter((p) => p.stop).map((p) => p.subjectId)),
+    excludedIds: new Set(showExcluded ? [] : EXCLUSIONS.map((e) => e.id)),
+  }).map((a) => ({
+    participant_id: a.subjectId,
+    arm: arms.get(a.subjectId) ?? "",
+    step: a.step,
+    answer_box: a.qid,
+    rule: a.outsidePastes != null ? "pasted from outside the page" : "earlier rule (before Dec 4)",
+    outside_pasted_chars: a.outsidePastes != null ? a.outsidePastedChars : "",
+    pasted_chars: a.pastedChars,
+    pastes: a.pastes,
+    keys_pressed: a.keypresses,
+    keypad_chars: a.keypadChars,
+    answer_chars: a.chars,
+    answer_text: a.text,
+    logged_at: a.at,
+  }));
+  return {
+    rows,
+    columns: [
+      "participant_id",
+      "arm",
+      "step",
+      "answer_box",
+      "rule",
+      "outside_pasted_chars",
+      "pasted_chars",
+      "pastes",
+      "keys_pressed",
+      "keypad_chars",
+      "answer_chars",
+      "answer_text",
+      "logged_at",
+    ],
   };
 }
 
