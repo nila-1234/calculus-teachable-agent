@@ -419,25 +419,45 @@ function HardSpotGrid({ spots }: { spots: InstructionAnalysis["agent"]["hardSpot
   );
 }
 
+/** Step 3 explanations, one dropdown per participant, in the order they wrote them. */
 function ChatExplanationList({ list }: { list: ChatExplanation[] }) {
   if (!list.length) return <p className="pt-4 text-sm text-[#5e5e57]">No explanations yet.</p>;
+  const people = [...new Set(list.map((e) => e.subjectId))];
   return (
-    <ul className="divide-y divide-[#ecece8] pt-2">
-      {list.map((e) => (
-        <li key={e.key} className="py-2.5 text-[13px]">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-stone-900">{e.subjectId}</span>
-            <span className="text-[#6b6b63]">
-              {e.answer} · {e.criterion} · {e.decision === "status" ? "pass/fail" : "placement"}
-              {e.moveRight != null && (e.moveRight ? " · move right" : " · move wrong")}
-            </span>
-            <CategoryPill category={e.category} />
-            <span className="text-[12px] text-[#6b6b63]">AI judged: {e.sufficient ? "sufficient" : "insufficient"}</span>
-          </div>
-          <p className="mt-1 whitespace-pre-wrap text-stone-800">{e.reply || <span className="italic text-[#6b6b63]">(no reply)</span>}</p>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2 pt-4">
+      {people.map((id) => {
+        const mine = list.filter((e) => e.subjectId === id);
+        const reasoning = mine.filter((e) => e.category === "reasoning").length;
+        return (
+          <details key={id} className="rounded-lg border border-[#ecece8] bg-white">
+            <summary className="cursor-pointer px-4 py-2.5 text-[13px]">
+              <span className="font-mono font-semibold text-stone-900">{id}</span>{" "}
+              <span className="text-[#6b6b63]">
+                · {mine.length} {mine.length === 1 ? "explanation" : "explanations"} · {reasoning} real reasoning ·{" "}
+                {mine.filter((e) => !e.sufficient).length} judged insufficient by the AI
+              </span>
+            </summary>
+            <ol className="divide-y divide-[#ecece8] border-t border-[#ecece8]">
+              {mine.map((e) => (
+                <li key={e.key} className="px-4 py-2.5 text-[13px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[#6b6b63]">
+                      {e.answer} · {e.criterion} · {e.decision === "status" ? "pass/fail" : "which step"}
+                      {e.moveRight != null && (e.moveRight ? " · move ✓" : " · move ✗")}
+                    </span>
+                    <CategoryPill category={e.category} />
+                    <span className="text-[12px] text-[#6b6b63]">AI judged: {e.sufficient ? "sufficient" : "insufficient"}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap text-stone-800">
+                    {e.reply || <span className="italic text-[#6b6b63]">(no reply)</span>}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </details>
+        );
+      })}
+    </div>
   );
 }
 
@@ -624,8 +644,8 @@ export function InstructionSection({
       <div className="mt-3 space-y-3">
         <Collapsible
           id="instr-step3-explanations"
-          title="Every explanation"
-          meta={`${agent.chatExplanations.length}`}
+          title="Every explanation, by person"
+          meta={`${new Set(agent.chatExplanations.map((e) => e.subjectId)).size} people · ${agent.chatExplanations.length} explanations`}
           open={chatOpen}
           onToggle={() => setChatOpen((o) => !o)}
         >

@@ -3190,41 +3190,6 @@ function GroupRow({ label, pooled, rows, span }: { label: string; pooled: boolea
   );
 }
 
-/** Short names for the reply types, for the ranked list. */
-const SHORT_TYPE: Record<Explanation["replyType"], string> = {
-  "didnt-know": "didn't know or guessed",
-  "assumed-correct": "assumed the AI student was right",
-  reasoning: "attempted to explain",
-  "owned-mistake": "owned the mistake",
-};
-
-/**
- * Criterion + decision pairs with at least one insufficient explanation, most
- * first, each with what those insufficient replies said.
- */
-function shortfalls(rows: Explanation[]) {
-  const by = new Map<string, Explanation[]>();
-  for (const r of rows) {
-    if (r.sufficient) continue;
-    const k = `${r.criterionId}|${r.decision}`;
-    by.set(k, [...(by.get(k) ?? []), r]);
-  }
-  return [...by.values()]
-    .map((list) => {
-      const counts = REPLY_TYPES.map((t) => [t.key, list.filter((r) => r.replyType === t.key).length] as const)
-        .filter(([, n]) => n > 0)
-        .sort((a, b) => b[1] - a[1]);
-      return {
-        criterionId: list[0].criterionId,
-        criterion: list[0].criterion,
-        decision: list[0].decision,
-        count: list.length,
-        breakdown: counts.map(([k, n]) => `${n} ${SHORT_TYPE[k]}`).join(" · "),
-      };
-    })
-    .sort((a, b) => b.count - a.count || a.criterion.localeCompare(b.criterion));
-}
-
 /** One participant's judged explanations, closed until clicked. */
 function ExplanationDropdown({ group }: { group: { key: string; rows: Explanation[] } }) {
   const [open, setOpen] = useState(false);
@@ -3372,43 +3337,6 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
         </p>
       )}
 
-      {/* 2. Where: a ranked list of criterion + decision, by insufficient explanations */}
-      <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Where explanations fall short most</h4>
-      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
-        Each line is one rubric criterion and one decision (which step it goes on, or pass / fail),
-        ranked by how many explanations about it were judged insufficient.
-      </p>
-      <div className={`${CARD} mt-2 overflow-x-auto`}>
-        <table className="w-full min-w-[620px] border-collapse text-sm">
-          <thead>
-            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-              <th className="w-10 px-5 py-2.5 text-left font-semibold">#</th>
-              <th className="px-3 py-2.5 text-left font-semibold">Criterion · decision</th>
-              <th className="px-3 py-2.5 text-right font-semibold">Insufficient</th>
-              <th className="px-5 py-2.5 text-left font-semibold">What those replies said</th>
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((g) => (
-              <Fragment key={g.key}>
-                <GroupRow label={g.label} pooled={g.pooled} rows={g.rows} span={4} />
-                {shortfalls(g.rows).map((x, i) => (
-                  <tr key={`${x.criterionId}|${x.decision}`} className="border-t border-[#ecece8] align-top">
-                    <td className="px-5 py-3 text-[13px] text-[#6b6b63]">{i + 1}</td>
-                    <td className="px-3 py-3 text-stone-900">
-                      <MathDisplay className="inline" text={x.criterion} />
-                      <span className="text-[#5e5e57]"> · {DECISION_LABEL[x.decision]}</span>
-                    </td>
-                    <td className="px-3 py-3 text-right font-semibold text-stone-900">{x.count}</td>
-                    <td className="px-5 py-3 text-[13px] text-stone-700">{x.breakdown}</td>
-                  </tr>
-                ))}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
       {/* 3. Evidence: every judged explanation, per participant */}
       <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Every judged explanation</h4>
       <p className="mt-0.5 text-[13px] text-[#5e5e57]">
@@ -3421,6 +3349,83 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
         ))}
       </div>
     </>
+  );
+}
+
+/** One participant's transcript as plain text, for download. */
+function transcriptText(person: TranscriptPerson): string {
+  const who: Record<ConvTurn["speaker"], string> = {
+    participant: "Participant",
+    professor: "AI professor",
+    student: "AI student",
+    system: "System",
+  };
+  const lines = [`Transcript · participant ${person.id}`, ""];
+  for (const task of person.tasks) {
+    lines.push(`=== ${task.task} ===`, task.summary, "");
+    for (const item of task.items) {
+      lines.push(`--- ${item.title} ---`);
+      if (item.outcome) lines.push(`(${item.outcome})`);
+      for (const t of item.turns) {
+        const mark = t.correct === true ? " ✓" : t.correct === false ? " ✗" : "";
+        const kind = t.kind === "note" ? " [note]" : t.kind === "action" ? " [move]" : "";
+        lines.push(`${who[t.speaker]}${kind}${mark}: ${t.text}`);
+      }
+      lines.push("");
+    }
+  }
+  return lines.join("\n");
+}
+
+function downloadText(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** A download per participant (and all at once), instead of the full transcripts on the page. */
+function TranscriptDownloads({ people }: { people: TranscriptPerson[] }) {
+  if (!people.length) return <p className="mt-3 text-sm text-[#5e5e57]">No agent-arm completers yet.</p>;
+  return (
+    <div className={`${CARD} mt-3`}>
+      <div className="flex items-center justify-between gap-3 border-b border-[#ecece8] px-5 py-3">
+        <span className="text-sm text-[#5e5e57]">
+          {people.length} {people.length === 1 ? "participant" : "participants"}
+        </span>
+        <button
+          type="button"
+          onClick={() =>
+            downloadText(
+              "transcripts-all.txt",
+              people.map(transcriptText).join("\n\n" + "=".repeat(60) + "\n\n")
+            )
+          }
+          className="text-sm font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800"
+        >
+          Download all
+        </button>
+      </div>
+      <ul className="divide-y divide-[#ecece8]">
+        {people.map((p) => (
+          <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
+            <span className="font-mono text-[13px] text-stone-900">{p.id}</span>
+            <span className="text-[13px] text-[#6b6b63]">
+              {p.tasks.reduce((n, t) => n + t.items.length, 0)} conversations
+            </span>
+            <button
+              type="button"
+              onClick={() => downloadText(`transcript-${p.id}.txt`, transcriptText(p))}
+              className="inline-flex items-center gap-1.5 font-medium text-lime-700 hover:text-lime-800"
+            >
+              <DownloadIcon className="h-3.5 w-3.5" /> Download
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -3443,173 +3448,9 @@ const FEEDBACK_LABELS: Record<string, string> = {
 };
 
 
-/** What one "conversation" is in each task, so the breakdown is clear. */
-const TASK_UNITS: Record<string, string> = {
-  Question: "One conversation per blank of the question: each pick, the explanation, and the AI's feedback.",
-  "Create Rubric": "One conversation per rubric submission: what was included or left out, and the AI's feedback.",
-  "Apply Rubric":
-    "One conversation per criterion, on one student's answer, for one decision — which step it goes on, or whether it passes.",
-};
-
-type Status = { label: string; bg: string; ink: string };
-
-/** How a conversation went, from the participant's graded moves. */
-function statusOf(turns: ConvTurn[]): Status | null {
-  const moves = turns.filter((t) => t.speaker === "participant" && t.kind === "action" && t.correct != null);
-  if (!moves.length) return null;
-  const wrong = moves.filter((m) => m.correct === false).length;
-  const endedRight = moves[moves.length - 1].correct === true;
-  if (endedRight && wrong === 0) return { label: "Right first time", bg: "#eef5e2", ink: "#2c4d07" };
-  if (endedRight) return { label: `Right after ${wrong} wrong`, bg: "#fbf1c2", ink: "#5c4a00" };
-  return { label: "Never right", bg: "#f1e3e3", ink: "#8a2b2b" };
-}
-
-const AI_NAME: Record<string, string> = { professor: "Professor", student: "Student" };
-
-/** One turn, laid out like a chat: AI left, participant replies right, moves as ✓/✗ lines. */
-function Turn({ t }: { t: ConvTurn }) {
-  if (t.speaker === "system") {
-    return (
-      // A div, not a p: MathDisplay renders a <div>, which a <p> can't contain.
-      <div className="py-0.5 text-center text-[12px] italic text-[#6b6b63]">
-        <MathDisplay className="inline" text={t.text} />
-      </div>
-    );
-  }
-  if (t.speaker === "participant" && t.kind === "action") {
-    const mark = t.correct === true ? "✓" : t.correct === false ? "✗" : "•";
-    const color = t.correct === true ? "#2c4d07" : t.correct === false ? "#8a2b2b" : "#6b6b63";
-    return (
-      <div className="flex items-start justify-end gap-2 py-0.5 text-[13px]">
-        <span className="max-w-[80%] text-right text-stone-700">
-          <MathDisplay className="inline" text={t.text} />
-        </span>
-        <span aria-hidden className="w-4 shrink-0 text-center font-bold" style={{ color }}>
-          {mark}
-        </span>
-      </div>
-    );
-  }
-  if (t.speaker === "participant") {
-    return (
-      <div className="flex justify-end">
-        <div className="max-w-[80%] rounded-[14px] rounded-br-[4px] bg-[#eef5e2] px-3.5 py-2 text-[13px] text-stone-900">
-          <MathDisplay className="inline whitespace-pre-wrap" text={t.text} />
-        </div>
-      </div>
-    );
-  }
-  const name = AI_NAME[t.speaker] ?? t.speaker;
-  return (
-    <div className="flex items-start gap-2">
-      <span
-        aria-hidden
-        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-700 text-[11px] font-bold text-white"
-      >
-        {name[0]}
-      </span>
-      <div className="max-w-[80%]">
-        <p className="text-[11px] text-[#6b6b63]">
-          {name}
-          {t.kind === "scripted" ? " · template" : t.kind === "llm" ? " · AI-written" : ""}
-        </p>
-        <div className="mt-0.5 rounded-[14px] rounded-tl-[4px] border border-[#ecece8] bg-white px-3.5 py-2 text-[13px] text-stone-800">
-          <MathDisplay className="inline whitespace-pre-wrap" text={t.text} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Transcripts({ people }: { people: TranscriptPerson[] }) {
-  const [who, setWho] = useState(people[0]?.id ?? "");
-  const person = people.find((p) => p.id === who) ?? people[0];
-  if (!person) return <p className="mt-3 text-sm text-[#5e5e57]">No agent-arm completers yet.</p>;
-  const total = person.tasks.reduce((n, t) => n + t.items.length, 0);
-  return (
-    <div className="mt-3">
-      <label className="flex flex-wrap items-center gap-2 text-sm text-[#5e5e57]">
-        Participant
-        <select
-          value={person.id}
-          onChange={(e) => setWho(e.target.value)}
-          className="h-9 rounded-lg border border-[#e1e1dc] bg-white px-2 font-mono text-[13px] text-stone-900"
-        >
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.id}
-            </option>
-          ))}
-        </select>
-        <span>
-          {total} conversations across {person.tasks.length} tasks
-        </span>
-      </label>
-
-      {person.tasks.map((task, ti) => {
-        const statuses = task.items.map((it) => statusOf(it.turns));
-        const firstTime = statuses.filter((st) => st?.label === "Right first time").length;
-        const scored = statuses.filter(Boolean).length;
-        return (
-          <div key={task.task} className="mt-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-[15px] font-semibold text-stone-900">
-                <span className="mr-2 text-[#6b6b63]">{ti + 1}.</span>
-                {task.task}
-                <span className="ml-2 text-[13px] font-normal text-[#5e5e57]">
-                  · {task.items.length} {task.items.length === 1 ? "conversation" : "conversations"}
-                </span>
-              </h4>
-              {scored > 0 && (
-                <span className="text-[13px] text-[#5e5e57]">
-                  {firstTime} of {scored} right first time
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 text-[13px] text-[#5e5e57]">{TASK_UNITS[task.task] ?? task.summary}</p>
-            <div className="mt-2 space-y-2">
-              {task.items.map((it, i) => {
-                const st = statuses[i];
-                return (
-                  <details key={i} className={CARD}>
-                    <summary className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3">
-                      <span className="min-w-0 text-[14px] text-stone-900">
-                        <MathDisplay className="inline" text={it.title} />
-                        {it.outcome && (
-                          <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{it.outcome}</span>
-                        )}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-2">
-                        {st && (
-                          <span
-                            className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
-                            style={{ background: st.bg, color: st.ink }}
-                          >
-                            {st.label}
-                          </span>
-                        )}
-                        <span className="whitespace-nowrap text-[12px] text-[#6b6b63]">{it.turns.length} turns</span>
-                      </span>
-                    </summary>
-                    <div className="space-y-2.5 border-t border-[#ecece8] bg-[#fafaf8] px-5 py-4">
-                      {it.turns.map((t, j) => (
-                        <Turn key={j} t={t} />
-                      ))}
-                    </div>
-                  </details>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /**
  * Agent-arm chats in Apply Rubric: how participants engage, why explanations
- * were judged insufficient, and full transcripts.
+ * were judged insufficient, and transcripts to download.
  */
 export function ChatLogsSection({
   chat,
@@ -3680,10 +3521,10 @@ export function ChatLogsSection({
         Transcripts
       </h3>
       <p className="mt-0.5 text-sm text-[#5e5e57]">
-        Grouped by task, in the order the participant did them. Open a conversation to read it:
-        the AI on the left, the participant on the right, with each move marked ✓ or ✗.
+        Download a participant&rsquo;s full conversation as a text file: every task in order, each
+        move marked ✓ or ✗.
       </p>
-      <Transcripts people={transcripts} />
+      <TranscriptDownloads people={transcripts} />
     </>
   );
 }
