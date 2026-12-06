@@ -55,7 +55,7 @@ export const STOP_LABELS: Record<StopKind, string> = {
   "ai-use": "Possible AI use",
   "low-effort": "Minimal effort",
   "too-advanced": "Already knew the material",
-  "left-and-returned": "Left and came back",
+  "left-and-returned": "Left the study",
 };
 
 /** One answer box the pre-test gate flagged for AI use. */
@@ -81,8 +81,12 @@ export type Stop = {
   writtenAvgChars: number | null;
   scorePoints: number | null;
   scoreMax: number | null;
-  /** Sitting breaks: how it was noticed, and the step they had reached. */
+  /** Sitting breaks: how it was noticed (new tab / another browser). */
   detected: string | null;
+  /**
+   * Gate stops: the furthest step reached. Sitting breaks: the part of the
+   * study they left during ("the pre-test", "instruction", …).
+   */
   stage: string;
 };
 
@@ -186,6 +190,17 @@ function stopOf(sorted: LogDoc[]): Stop | null {
   const stage = FURTHEST.find(([, reached]) => reached(before))![0];
 
   if (event.event === "sitting_broken") {
+    const has = (e: string, scenario?: string) =>
+      before.some((d) => d.event === e && (scenario === undefined || d.scenario_id === scenario));
+    const leftDuring = has("test_completed", "posttest")
+      ? "the post-survey"
+      : has("test_started", "posttest")
+        ? "the post-test"
+        : has("condition_assigned")
+          ? "instruction"
+          : has("test_completed", "pretest")
+            ? "the step after the pre-test"
+            : "the pre-test";
     return {
       at: event.timestamp ?? "",
       kinds: ["left-and-returned"],
@@ -196,7 +211,7 @@ function stopOf(sorted: LogDoc[]): Stop | null {
       scorePoints: null,
       scoreMax: null,
       detected: str(data.detected) || null,
-      stage,
+      stage: leftDuring,
     };
   }
 

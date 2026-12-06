@@ -77,7 +77,7 @@ test("stops after the screener are counted by kind, with their details", () => {
   });
   assert.equal(by("ai").stop?.stage, "Pre-test done");
   assert.deepEqual([by("pro").stop?.scorePoints, by("pro").stop?.scoreMax], [20, 21]);
-  assert.equal(by("left").stop?.stage, "Instruction started");
+  assert.equal(by("left").stop?.stage, "instruction");
   assert.equal(by("left").stop?.detected, "new tab");
   assert.equal(by("ok").stop, null);
 });

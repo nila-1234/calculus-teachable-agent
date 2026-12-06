@@ -20,9 +20,9 @@ export default function FullPilotResultsPage() {
   return (
     <StudyResults
       cohort="study"
-      title="Study analysis"
+      title="Full study data dashboard"
       since={formatSince(studyStart())}
-      intro="Everyone screened since {since}. Runs are AI-graded once the post-survey is done."
+      intro="A live dashboard: as participants go through the study, their data appears here automatically. It covers everyone screened since {since}; each run is AI-graded once its post-survey is done."
     />
   );
 }

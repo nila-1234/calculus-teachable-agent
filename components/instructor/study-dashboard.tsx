@@ -1519,17 +1519,70 @@ function stopDetails(stop: Stop): string[] {
     );
   }
   if (stop.kinds.includes("left-and-returned")) {
-    lines.push(`Left after "${stop.stage}"; came back in ${stop.detected ?? "a new tab or browser"}`);
+    lines.push(`Left during ${stop.stage}`);
   }
   return lines.length ? lines : stop.reasons;
 }
 
+/** The pre-test gate's reasons (leaving the study is its own section). */
 const STOP_CARDS: { kind: StopKind; subtitle: string }[] = [
   { kind: "ai-use", subtitle: "Pasted from outside the page, or untyped text" },
   { kind: "low-effort", subtitle: "Under 5 min and short explanations" },
   { kind: "too-advanced", subtitle: "90%+ on the pre-test" },
-  { kind: "left-and-returned", subtitle: "Closed the study and came back" },
 ];
+
+/** People stopped after the screener, with the exact details of each stop. */
+function StopTable({ people, showReason }: { people: ScreeningPerson[]; showReason: boolean }) {
+  return (
+    <div className="-mx-5 overflow-x-auto">
+      <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+        <thead>
+          <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+            <th className="px-5 py-2.5 font-semibold">Participant</th>
+            <th className="px-3 py-2.5 font-semibold">Arm</th>
+            {showReason && <th className="px-3 py-2.5 font-semibold">Reason</th>}
+            <th className="px-5 py-2.5 font-semibold">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {people.map((p) => (
+            <tr key={p.subjectId} className="border-t border-[#ecece8] align-top">
+              <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{p.subjectId}</td>
+              <td className="px-3 py-3 text-stone-700">{armLabel(p.arm)}</td>
+              {showReason && (
+                <td className="px-3 py-3">
+                  <div className="flex flex-wrap gap-1">
+                    {p.stop!.kinds.map((k) => (
+                      <Pill key={k} tone={k === "ai-use" ? "red" : k === "too-advanced" ? "amber" : "grey"}>
+                        {STOP_LABELS[k]}
+                      </Pill>
+                    ))}
+                  </div>
+                </td>
+              )}
+              <td className="px-5 py-3 text-stone-800">
+                {stopDetails(p.stop!).map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CountedHeading({ title, n, children }: { title: string; n: number; children: ReactNode }) {
+  return (
+    <>
+      <h3 className="text-lg font-semibold text-stone-900">
+        {title} <span className="font-normal text-[#5e5e57]">· {n}</span>
+      </h3>
+      <p className="mt-0.5 text-sm text-[#5e5e57]">{children}</p>
+    </>
+  );
+}
 
 function Pill({ tone, children }: { tone: "red" | "grey" | "amber"; children: ReactNode }) {
   const cls =
@@ -1695,6 +1748,7 @@ export function DataQuality({
 }) {
   const [whoOpen, setWhoOpen] = useState(false);
   const [stopsOpen, setStopsOpen] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(false);
   const people = outcomes.people;
   const eligible = people.filter((p) => p.outcome === "eligible");
   const eligibleSplit: Record<Arm, number> = {
@@ -1787,7 +1841,7 @@ export function DataQuality({
           )}
           {leftAndReturned.length > 0 && (
             <DropNote>
-              {leftAndReturned.length} left the study and came back (study ended)
+              {leftAndReturned.length} left the study
             </DropNote>
           )}
           <div className="mt-4">
@@ -1838,18 +1892,12 @@ export function DataQuality({
 
       </div>
 
-      {/* ---------------------------------------------------- Screened out */}
+      {/* ------------------------------------ Screened out at the screener */}
       <div id="screened-out" className="mt-10 scroll-mt-6">
-        <h3 className="text-lg font-semibold text-stone-900">Screened out</h3>
-        <p className="mt-0.5 text-sm text-[#5e5e57]">
-          Who was turned away at each stage, and the exact reason, as logged at the time.
-        </p>
-
-        {/* Stage 1: the screener */}
-        <h4 className="mt-5 text-[15px] font-semibold text-stone-900">
-          At the screener <span className="font-normal text-[#5e5e57]">· {notContinued.length}</span>
-        </h4>
-        <div className="mt-3 grid gap-4 md:grid-cols-3">
+        <CountedHeading title="Screened out at the screener" n={notContinued.length}>
+          Turned away by the screening questions, or left before finishing them. Reasons as logged at the time.
+        </CountedHeading>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
           {REASON_CARDS.map((card) => (
             <div key={card.group} className={`${CARD} p-5`}>
               <div className="flex items-start justify-between gap-2">
@@ -1882,7 +1930,7 @@ export function DataQuality({
         <div className="mt-4">
           <Collapsible
             id="who-didnt-continue"
-            title="People screened out at the screener"
+            title="People"
             meta={`${notContinued.length} ${notContinued.length === 1 ? "person" : "people"}`}
             open={whoOpen}
             onToggle={() => setWhoOpen((o) => !o)}
@@ -1920,14 +1968,14 @@ export function DataQuality({
           </Collapsible>
         </div>
 
-        {/* Stage 2: the pre-test, and leaving the one sitting after it */}
-        <h4 className="mt-8 text-[15px] font-semibold text-stone-900">
-          At the pre-test and after <span className="font-normal text-[#5e5e57]">· {stopped.length}</span>
-        </h4>
-        <p className="mt-0.5 text-[13px] text-[#5e5e57]">
-          Passed the screener, then stopped at the pre-test checks, or for leaving the study and coming back.
-        </p>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      </div>
+
+      {/* -------------------------------------- Screened out at the pre-test */}
+      <div id="stopped-at-pretest" className="mt-10 scroll-mt-6">
+        <CountedHeading title="Screened out at the pre-test" n={gateStopped.length}>
+          Passed the screener, then stopped by the pre-test checks when they finished the pre-test.
+        </CountedHeading>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
           {STOP_CARDS.map((card) => (
             <div key={card.kind} className={`${CARD} p-5`}>
               <div className="flex items-start justify-between gap-2">
@@ -1936,7 +1984,7 @@ export function DataQuality({
                   <p className="mt-0.5 text-[13px] text-[#5e5e57]">{card.subtitle}</p>
                 </div>
                 <span className="text-[28px] font-bold leading-none text-stone-900">
-                  {stopped.filter((p) => p.stop!.kinds.includes(card.kind)).length}
+                  {gateStopped.filter((p) => p.stop!.kinds.includes(card.kind)).length}
                 </span>
               </div>
             </div>
@@ -1947,49 +1995,39 @@ export function DataQuality({
         </p>
         <div className="mt-4">
           <Collapsible
-            id="stopped-after-screener"
-            title="People stopped at the pre-test and after"
-            meta={`${stopped.length} ${stopped.length === 1 ? "person" : "people"}`}
+            id="stopped-at-pretest-people"
+            title="People"
+            meta={`${gateStopped.length} ${gateStopped.length === 1 ? "person" : "people"}`}
             open={stopsOpen}
             onToggle={() => setStopsOpen((o) => !o)}
           >
-            {stopped.length === 0 ? (
-              <p className="pt-4 text-sm text-[#5e5e57]">No one has been stopped after the screener.</p>
+            {gateStopped.length === 0 ? (
+              <p className="pt-4 text-sm text-[#5e5e57]">No one has been stopped at the pre-test.</p>
             ) : (
-              <div className="-mx-5 overflow-x-auto">
-                <table className="w-full min-w-[620px] border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                      <th className="px-5 py-2.5 font-semibold">Participant</th>
-                      <th className="px-3 py-2.5 font-semibold">Arm</th>
-                      <th className="px-3 py-2.5 font-semibold">Reason</th>
-                      <th className="px-5 py-2.5 font-semibold">Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stopped.map((p) => (
-                      <tr key={p.subjectId} className="border-t border-[#ecece8] align-top">
-                        <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{p.subjectId}</td>
-                        <td className="px-3 py-3 text-stone-700">{armLabel(p.arm)}</td>
-                        <td className="px-3 py-3">
-                          <div className="flex flex-wrap gap-1">
-                            {p.stop!.kinds.map((k) => (
-                              <Pill key={k} tone={k === "ai-use" ? "red" : k === "too-advanced" ? "amber" : "grey"}>
-                                {STOP_LABELS[k]}
-                              </Pill>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-5 py-3 text-stone-800">
-                          {stopDetails(p.stop!).map((line) => (
-                            <div key={line}>{line}</div>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <StopTable people={gateStopped} showReason />
+            )}
+          </Collapsible>
+        </div>
+      </div>
+
+      {/* --------------------------------------------------- Left the study */}
+      <div id="left-the-study" className="mt-10 scroll-mt-6">
+        <CountedHeading title="Left the study" n={leftAndReturned.length}>
+          Started the pre-test, then closed the study before finishing it. It has to be done in one
+          sitting, so their study ended there.
+        </CountedHeading>
+        <div className="mt-4">
+          <Collapsible
+            id="left-the-study-people"
+            title="People"
+            meta={`${leftAndReturned.length} ${leftAndReturned.length === 1 ? "person" : "people"}`}
+            open={leftOpen}
+            onToggle={() => setLeftOpen((o) => !o)}
+          >
+            {leftAndReturned.length === 0 ? (
+              <p className="pt-4 text-sm text-[#5e5e57]">No one has left the study.</p>
+            ) : (
+              <StopTable people={leftAndReturned} showReason={false} />
             )}
           </Collapsible>
         </div>

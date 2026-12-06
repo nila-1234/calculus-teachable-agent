@@ -17,7 +17,7 @@ const instructorTools = [
   },
   {
     href: "/instructor/full-pilot",
-    title: "Full pilot results",
+    title: "Full study data dashboard",
     description:
       "The new study's live dashboard: participants screened since the study start, graded by AI when they finish, updated automatically. Earlier runs left out.",
     icon: BarChartIcon,
