@@ -33,6 +33,8 @@ import {
   type ArmData,
 } from "@/components/instructor/study-dashboard";
 import type { FlowSummary } from "@/lib/tests/flow";
+import type { Step1Analysis } from "@/lib/tests/question-analysis";
+import { Step1Section } from "@/components/instructor/step1-section";
 
 /**
  * Instructor results view, shared by /instructor/analysis (everyone) and
@@ -91,6 +93,8 @@ type Summary = {
   exclusions?: ExcludedRow[];
   aiPerformance?: AiPerfRow[];
   chat?: ChatData;
+  /** Agent arm, Step 1 choices and explanations (with stored AI codes). */
+  step1?: Step1Analysis;
 };
 
 type ArmView = { insights: Insights; flow: FlowSummary };
@@ -659,6 +663,19 @@ export default function StudyResults({
                     onTogglePost={() => toggleOpen("post-survey")}
                   />
                 </section>
+
+                {/* ============================== Step 1: question choices */}
+                {summary.step1 && (
+                  <section id="step1" className="mt-14 scroll-mt-6">
+                    <SectionHeading id="step1" title="Step 1: choices and explanations" />
+                    <Step1Section
+                      step1={summary.step1}
+                      codeUrl={`/api/step1-codes?token=${encodeURIComponent(token)}${cohortParam}`}
+                      csvHref={hrefFor("explanations")}
+                      onCoded={() => void load(token, true)}
+                    />
+                  </section>
+                )}
 
                 {/* ============================== Chat logs */}
                 {summary.chat && (

@@ -13,6 +13,8 @@ import { buildEventSheet, fullFlowSubjects } from "@/lib/tests/export";
 import { dropExcluded, exclusionFor, EXCLUSIONS, EXCLUSION_LABELS } from "@/lib/tests/exclusions";
 import { buildAiPerformance } from "@/lib/tests/ai-performance";
 import { buildChatAnalysis } from "@/lib/tests/chat-analysis";
+import { applyCodes, buildStep1Analysis, CATEGORY_LABELS } from "@/lib/tests/question-analysis";
+import { readCodes } from "@/lib/tests/question-codes";
 import { buildAiCheck } from "@/lib/tests/ai-check";
 import { buildScreeningOutcomes } from "@/lib/tests/screening-outcomes";
 import {
@@ -189,7 +191,7 @@ export async function GET(req: NextRequest) {
           flow,
           armViews,
           screeningQ1a: screeningQ1aWithArm,
-          ...(isStudy ? studyExtras(allDocs, allGraded, docs, showExcluded) : {}),
+          ...(isStudy ? studyExtras(allDocs, allGraded, docs, showExcluded, await readCodes()) : {}),
         },
         { headers: { "Cache-Control": "no-store" } }
       );
@@ -199,6 +201,7 @@ export async function GET(req: NextRequest) {
     // the raw event log. Each is built only when asked for.
     // Exports always cover everyone (excluded people are marked, not dropped).
     const allFlow = () => (allDocs === docs ? flow : buildFlowSummary(allDocs));
+    const codes = format === "explanations" ? await readCodes() : {};
     const sheet = (() => {
       switch (format) {
         case "participants": {
@@ -238,6 +241,8 @@ export async function GET(req: NextRequest) {
           return { report: buildScreeningSheet(buildScreeningOutcomes(allDocs), allFullGrades), name: `screening-${stamp}.csv` };
         case "events":
           return { report: buildEventSheet(allDocs), name: `events-${stamp}.csv` };
+        case "explanations":
+          return { report: explanationsSheet(applyCodes(buildStep1Analysis(allDocs), codes)), name: `explanations-${stamp}.csv` };
         default:
           return null;
       }
@@ -293,7 +298,8 @@ function studyExtras(
   allDocs: LogDoc[],
   allGraded: ReturnType<typeof splitScreeningQ1a>["comparable"],
   analysisDocs: LogDoc[],
-  showExcluded: boolean
+  showExcluded: boolean,
+  codes: Awaited<ReturnType<typeof readCodes>>
 ) {
   const arms = new Map<string, string>();
   for (const d of allDocs) {
@@ -318,5 +324,39 @@ function studyExtras(
     })),
     aiPerformance: buildAiPerformance(allDocs, allGraded),
     chat: buildChatAnalysis(analysisDocs),
+    step1: applyCodes(buildStep1Analysis(analysisDocs), codes),
+  };
+}
+
+/** explanations.csv: one row per Step 1 try in the agent arm, with its AI code. */
+function explanationsSheet(analysis: ReturnType<typeof buildStep1Analysis>) {
+  const parts = new Map(analysis.parts.map((p) => [p.partId, p.label]));
+  return {
+    columns: [
+      "participant_id",
+      "part",
+      "question_part",
+      "attempt",
+      "chosen_option",
+      "correct",
+      "explanation",
+      "explanation_chars",
+      "category",
+      "ai_feedback",
+      "submitted_at",
+    ],
+    rows: analysis.attempts.map((a) => ({
+      participant_id: a.subjectId,
+      part: a.partId,
+      question_part: parts.get(a.partId) ?? "",
+      attempt: a.attempt,
+      chosen_option: a.choiceText,
+      correct: a.correct ? "yes" : "no",
+      explanation: a.explanation,
+      explanation_chars: a.explanation.length,
+      category: a.category ? CATEGORY_LABELS[a.category] : "not coded yet",
+      ai_feedback: a.feedback,
+      submitted_at: a.at,
+    })),
   };
 }

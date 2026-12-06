@@ -128,12 +128,18 @@ export const MENU: MenuItem[] = [
   { id: "time", label: "Time" },
   { id: "data-quality", label: "Data quality" },
   { id: "screening", label: "Screening", sub: true },
+  { id: "screened-out", label: "Out at the screener", sub: true },
+  { id: "stopped-at-pretest", label: "Out at the pre-test", sub: true },
+  { id: "left-the-study", label: "Left the study", sub: true },
   { id: "excluded", label: "Excluded", sub: true },
   { id: "ai-flags", label: "AI-use flags", sub: true },
   { id: "ai-performance", label: "AI use vs performance" },
   { id: "surveys", label: "Surveys" },
   { id: "pre-survey", label: "Pre-survey", sub: true },
   { id: "post-survey", label: "Post-survey", sub: true },
+  { id: "step1", label: "Step 1: choices" },
+  { id: "step1-parts", label: "By part", sub: true },
+  { id: "step1-explanations", label: "What they wrote", sub: true },
   { id: "chat-logs", label: "Chat logs" },
   { id: "chat-engagement", label: "How they engage", sub: true },
   { id: "chat-explanations", label: "Explanations", sub: true },
@@ -219,6 +225,7 @@ const SECTION_EMOJI: Record<string, string> = {
   "data-quality": "🔍",
   surveys: "📋",
   "ai-performance": "🤖",
+  step1: "✏️",
   "chat-logs": "💬",
   participants: "🧭",
   downloads: "📥",
@@ -2879,6 +2886,9 @@ export function DownloadsPanel({
         </a>
         <a href={hrefFor("events")} download className="ml-4 font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800">
           Raw event log (CSV)
+        </a>
+        <a href={hrefFor("explanations")} download className="ml-4 font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800">
+          Step 1 explanations (CSV)
         </a>
       </p>
       <p className="mt-3 text-xs text-[#6b6b63]">Generated {new Date(generatedAt).toLocaleString()}</p>
