@@ -676,34 +676,6 @@ export default function StudyResults({
                   </section>
                 )}
 
-                {/* ============================== Surveys */}
-                <section id="surveys" className="mt-14 scroll-mt-6">
-                  <SectionHeading
-                    id="surveys"
-                    title="Surveys"
-                    filter={filters.surveys}
-                    onFilter={(a) => setFilters((f) => ({ ...f, surveys: a }))}
-                  />
-                  <SurveysOverview
-                    filter={filters.surveys}
-                    data={
-                      Object.fromEntries(
-                        ARMS.map(({ key }) => {
-                          const f = summary.armViews[key].flow;
-                          return [
-                            key,
-                            f.completers > 0 ? { pre: f.preSurvey, post: f.postSurvey } : null,
-                          ];
-                        })
-                      ) as Record<Arm, ArmSurveys>
-                    }
-                    preOpen={openSections.has("pre-survey")}
-                    postOpen={openSections.has("post-survey")}
-                    onTogglePre={() => toggleOpen("pre-survey")}
-                    onTogglePost={() => toggleOpen("post-survey")}
-                  />
-                </section>
-
                 {/* ============================== Instruction */}
                 {summary.instruction && (
                   <section id="instruction" className="mt-14 scroll-mt-6">
@@ -733,6 +705,34 @@ export default function StudyResults({
                     />
                   </section>
                 )}
+
+                {/* ============================== Surveys */}
+                <section id="surveys" className="mt-14 scroll-mt-6">
+                  <SectionHeading
+                    id="surveys"
+                    title="Surveys"
+                    filter={filters.surveys}
+                    onFilter={(a) => setFilters((f) => ({ ...f, surveys: a }))}
+                  />
+                  <SurveysOverview
+                    filter={filters.surveys}
+                    data={
+                      Object.fromEntries(
+                        ARMS.map(({ key }) => {
+                          const f = summary.armViews[key].flow;
+                          return [
+                            key,
+                            f.completers > 0 ? { pre: f.preSurvey, post: f.postSurvey } : null,
+                          ];
+                        })
+                      ) as Record<Arm, ArmSurveys>
+                    }
+                    preOpen={openSections.has("pre-survey")}
+                    postOpen={openSections.has("post-survey")}
+                    onTogglePre={() => toggleOpen("pre-survey")}
+                    onTogglePost={() => toggleOpen("post-survey")}
+                  />
+                </section>
 
                 {/* ============================== Participants */}
                 <section id="participants" className="mt-14 scroll-mt-6">

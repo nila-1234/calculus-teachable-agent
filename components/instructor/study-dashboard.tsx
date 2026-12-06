@@ -120,7 +120,8 @@ export function SmallSampleNote({ counts }: { counts: Record<Arm, number> }) {
 
 /* ------------------------------------------------------------- side menu -- */
 
-export type MenuItem = { id: string; label: string; sub?: boolean };
+/** `sub`: one level in; `depth: 2`: two levels in (e.g. Step 1 under Agent arm). */
+export type MenuItem = { id: string; label: string; sub?: boolean; depth?: 2 };
 
 export const MENU: MenuItem[] = [
   { id: "student-performance", label: "Student performance" },
@@ -134,16 +135,18 @@ export const MENU: MenuItem[] = [
   { id: "excluded", label: "Excluded", sub: true },
   { id: "ai-flags", label: "AI-use flags", sub: true },
   { id: "ai-performance", label: "AI use vs performance" },
-  { id: "surveys", label: "Surveys" },
-  { id: "pre-survey", label: "Pre-survey", sub: true },
-  { id: "post-survey", label: "Post-survey", sub: true },
   { id: "instruction", label: "Instruction" },
   { id: "instr-glance", label: "At a glance", sub: true },
   { id: "instr-agent", label: "Agent arm", sub: true },
-  { id: "instr-step1", label: "Step 1 · question", sub: true },
-  { id: "instr-step2", label: "Step 2 · rubric", sub: true },
-  { id: "instr-step3", label: "Step 3 · grading chat", sub: true },
+  { id: "instr-step1", label: "Step 1 · question", sub: true, depth: 2 },
+  { id: "instr-step2", label: "Step 2 · rubric", sub: true, depth: 2 },
+  { id: "instr-step3", label: "Step 3 · grading", sub: true, depth: 2 },
   { id: "instr-control", label: "Control arm", sub: true },
+  { id: "instr-lesson-1", label: "Lesson 1", sub: true, depth: 2 },
+  { id: "instr-lesson-2", label: "Lesson 2", sub: true, depth: 2 },
+  { id: "surveys", label: "Surveys" },
+  { id: "pre-survey", label: "Pre-survey", sub: true },
+  { id: "post-survey", label: "Post-survey", sub: true },
   { id: "participants", label: "Full flow per participant" },
   { id: "downloads", label: "Downloads" },
 ];
@@ -200,7 +203,7 @@ export function SideMenu({ onSelect }: { onSelect?: (id: string) => void }) {
               onClick={() => go(m.id)}
               aria-current={active === m.id ? "location" : undefined}
               className={`w-full rounded-lg py-1.5 text-left transition-colors ${
-                m.sub ? "pl-6 pr-3 text-[13px]" : "px-3 text-sm"
+                m.depth === 2 ? "pl-10 pr-3 text-[12.5px]" : m.sub ? "pl-6 pr-3 text-[13px]" : "px-3 text-sm"
               } ${
                 active === m.id
                   ? "bg-lime-100 font-semibold text-lime-900"

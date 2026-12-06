@@ -121,15 +121,18 @@ function TimeBar({
   );
 }
 
-function ArmHeading({ id, arm, title, n, children }: { id: string; arm: "agent" | "lesson"; title: string; n: number; children?: ReactNode }) {
+/** One arm: its heading, then everything in it indented behind a bar in the arm's colour. */
+function ArmBlock({ id, arm, title, n, children }: { id: string; arm: "agent" | "lesson"; title: string; n: number; children?: ReactNode }) {
   const meta = ARMS.find((a) => a.key === arm)!;
   return (
-    <div id={id} className="mt-12 scroll-mt-6">
-      <h3 className="flex items-center gap-2 text-xl font-semibold text-stone-900">
+    <div className="mt-12">
+      <h3 id={id} className="flex scroll-mt-6 items-center gap-2 text-xl font-semibold text-stone-900">
         <span className="h-3 w-3 rounded-[3px]" style={{ background: meta.color }} />
         {title} <span className="text-base font-normal text-[#5e5e57]">· {n} {n === 1 ? "completer" : "completers"}</span>
       </h3>
-      {children}
+      <div className="mt-1 border-l-[3px] pl-5 sm:pl-7" style={{ borderColor: meta.tint }}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -581,7 +584,6 @@ export function InstructionSection({
     .filter((q) => q.rightFirst != null)
     .sort((a, b) => (a.rightFirst ?? 1) - (b.rightFirst ?? 1))
     .slice(0, 5);
-  const lessons = [...new Set(control.questions.map((q) => q.lesson))];
 
   return (
     <>
@@ -611,61 +613,62 @@ export function InstructionSection({
       </div>
 
       {/* -------------------------------------------------------- agent arm */}
-      <ArmHeading id="instr-agent" arm="agent" title="Agent arm" n={agent.participants}>
+      <ArmBlock id="instr-agent" arm="agent" title="Agent arm" n={agent.participants}>
         <TimeBar
           arm="agent"
           total={agent.minutes}
           parts={agent.steps.map((s) => ({ label: s.step, minutes: s.minutes }))}
           otherLabel="Other (intro screens, moving between steps)"
         />
-      </ArmHeading>
 
-      <StepHeading id="instr-step1" title="Step 1 · Write the question">
-        Pick an option for each part, explain why, get AI feedback, try again until right.
-      </StepHeading>
-      <Step1Table step1={agent.step1} />
-      <QualityLegend />
+        <StepHeading id="instr-step1" title="Step 1 · Write the question">
+          Pick an option for each part, explain why, get AI feedback, try again until right.
+        </StepHeading>
+        <Step1Table step1={agent.step1} />
+        <QualityLegend />
 
-      <StepHeading id="instr-step2" title="Step 2 · Build the rubric">
-        Include or exclude each criterion. {pct(agent.rubric.perfectFirst)} got every criterion right on the first submit;{" "}
-        {agent.rubric.submitsPerPerson == null ? "—" : agent.rubric.submitsPerPerson.toFixed(1)} submits per person.
-      </StepHeading>
-      <RubricTable rubric={agent.rubric} />
+        <StepHeading id="instr-step2" title="Step 2 · Build the rubric">
+          Include or exclude each criterion. {pct(agent.rubric.perfectFirst)} got every criterion right on the first
+          submit; {agent.rubric.submitsPerPerson == null ? "—" : agent.rubric.submitsPerPerson.toFixed(1)} submits per
+          person.
+        </StepHeading>
+        <RubricTable rubric={agent.rubric} />
 
-      <StepHeading id="instr-step3" title="Step 3 · Grade the AI students">
-        For each AI student&rsquo;s answer, participants decide, criterion by criterion, which step it applies to and
-        whether it passes. How often they got those decisions right on the first try, and which ones were hardest.
-      </StepHeading>
-      <AiStudentCards students={agent.aiStudents} />
-      <div className="mt-4 flex flex-wrap items-center gap-4">
-        <span className="text-[13px] font-semibold text-stone-900">Their explanations in the chat</span>
-        <QualityBar categories={agent.chatExplanations.map((e) => e.category)} />
-      </div>
-      <div className="mt-3 space-y-3">
-        <Collapsible
-          id="instr-step3-explanations"
-          title="Every explanation, by person"
-          meta={`${new Set(agent.chatExplanations.map((e) => e.subjectId)).size} people · ${agent.chatExplanations.length} explanations`}
-          open={chatOpen}
-          onToggle={() => setChatOpen((o) => !o)}
-        >
-          <ChatExplanationList list={agent.chatExplanations} />
-        </Collapsible>
-        {chat && (
+        <StepHeading id="instr-step3" title="Step 3 · Grade the AI students">
+          For each AI student&rsquo;s answer, participants decide, criterion by criterion, which step it applies to and
+          whether it passes. How often they got those decisions right on the first try, and which ones were hardest.
+        </StepHeading>
+        <AiStudentCards students={agent.aiStudents} />
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <span className="text-[13px] font-semibold text-stone-900">Their explanations in the chat</span>
+          <QualityBar categories={agent.chatExplanations.map((e) => e.category)} />
+        </div>
+        <div className="mt-3 space-y-3">
           <Collapsible
-            id="chat-logs"
-            title="Engagement, judged explanations and transcripts"
-            meta="per participant"
-            open={chatDetailOpen}
-            onToggle={() => setChatDetailOpen((o) => !o)}
+            id="instr-step3-explanations"
+            title="Every explanation, by person"
+            meta={`${new Set(agent.chatExplanations.map((e) => e.subjectId)).size} people · ${agent.chatExplanations.length} explanations`}
+            open={chatOpen}
+            onToggle={() => setChatOpen((o) => !o)}
           >
-            <ChatLogsSection chat={chat} transcripts={transcripts} />
+            <ChatExplanationList list={agent.chatExplanations} />
           </Collapsible>
-        )}
-      </div>
+          {chat && (
+            <Collapsible
+              id="chat-logs"
+              title="Engagement, judged explanations and transcripts"
+              meta="per participant"
+              open={chatDetailOpen}
+              onToggle={() => setChatDetailOpen((o) => !o)}
+            >
+              <ChatLogsSection chat={chat} transcripts={transcripts} />
+            </Collapsible>
+          )}
+        </div>
+      </ArmBlock>
 
       {/* ------------------------------------------------------ control arm */}
-      <ArmHeading id="instr-control" arm="lesson" title="Control arm (lessons)" n={control.participants}>
+      <ArmBlock id="instr-control" arm="lesson" title="Control arm (lessons)" n={control.participants}>
         <TimeBar
           arm="lesson"
           total={control.minutes}
@@ -677,46 +680,62 @@ export function InstructionSection({
           <Tile label="Hint opened" value={pct(control.hintShare)} note="of questions that have hints" />
           <Tile label="Right after a hint" value={pct(control.rightAfterHint)} note="next try after opening one" />
         </div>
-      </ArmHeading>
 
-      <StepHeading id="instr-hardest" title="Hardest 5">
-        Lowest share right on the first try.
-      </StepHeading>
-      {hardest.length === 0 ? (
-        <p className="mt-3 text-sm text-[#5e5e57]">No lesson answers yet.</p>
-      ) : (
-        <ol className={`${CARD} mt-3 divide-y divide-[#ecece8]`}>
-          {hardest.map((q) => (
-            <li key={`${q.lesson}-${q.itemId}`} className="flex items-baseline gap-3 px-5 py-2.5 text-sm">
-              <span className="w-12 shrink-0 font-semibold text-stone-900">{pct(q.rightFirst)}</span>
-              <span className="flex-1 text-stone-800">
-                <span className="text-[#6b6b63]">
-                  {q.lesson} Q{q.number} ·{" "}
+        <StepHeading id="instr-hardest" title="Hardest 5, across both lessons">
+          Lowest share right on the first try.
+        </StepHeading>
+        {hardest.length === 0 ? (
+          <p className="mt-3 text-sm text-[#5e5e57]">No lesson answers yet.</p>
+        ) : (
+          <ol className={`${CARD} mt-3 divide-y divide-[#ecece8]`}>
+            {hardest.map((q) => (
+              <li key={`${q.lesson}-${q.itemId}`} className="flex items-baseline gap-3 px-5 py-2.5 text-sm">
+                <span className="w-12 shrink-0 font-semibold text-stone-900">{pct(q.rightFirst)}</span>
+                <span className="flex-1 text-stone-800">
+                  <span className="text-[#6b6b63]">
+                    {q.lesson} Q{q.number} ·{" "}
+                  </span>
+                  {short(q.prompt, 120)}
                 </span>
-                {short(q.prompt, 120)}
-              </span>
-              <span className="shrink-0 text-[12px] text-[#6b6b63]">{q.topWrong ? `wrong: ${short(q.topWrong.response, 30)}` : ""}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+                <span className="shrink-0 text-[12px] text-[#6b6b63]">{q.topWrong ? `wrong: ${short(q.topWrong.response, 30)}` : ""}</span>
+              </li>
+            ))}
+          </ol>
+        )}
 
-      {lessons.map((lesson) => {
-        const rows = control.questions.filter((q) => q.lesson === lesson);
-        return (
-          <div key={lesson} className="mt-4">
-            <Collapsible
-              id={`instr-${lesson.toLowerCase().replace(/\s+/g, "-")}`}
-              title={lesson}
-              meta={`${rows.length} questions`}
-              open={!!lessonOpen[lesson]}
-              onToggle={() => setLessonOpen((o) => ({ ...o, [lesson]: !o[lesson] }))}
-            >
-              <LessonTable rows={rows} />
-            </Collapsible>
-          </div>
-        );
-      })}
+        {["Lesson 1", "Lesson 2"].map((lesson) => {
+          const rows = control.questions.filter((q) => q.lesson === lesson);
+          const answered = rows.reduce((t, q) => t + q.n, 0);
+          const rightFirst = answered ? rows.reduce((t, q) => t + (q.rightFirst ?? 0) * q.n, 0) / answered : null;
+          const withHints = rows.filter((q) => q.hintShare != null);
+          const hintN = withHints.reduce((t, q) => t + q.n, 0);
+          const hintShare = hintN ? withHints.reduce((t, q) => t + (q.hintShare ?? 0) * q.n, 0) / hintN : null;
+          const minutes = control.lessons.find((l) => l.lesson === lesson)?.minutes ?? null;
+          return (
+            <div key={lesson}>
+              <StepHeading id={`instr-${lesson.toLowerCase().replace(/\s+/g, "-")}`} title={lesson}>
+                {mins(minutes)} (median) · {pct(rightFirst)} right on the first try · hint opened on {pct(hintShare)} of
+                questions that have hints
+              </StepHeading>
+              <div className="mt-3">
+                <Collapsible
+                  id={`instr-${lesson.toLowerCase().replace(/\s+/g, "-")}-questions`}
+                  title="Every question"
+                  meta={`${rows.length} questions`}
+                  open={!!lessonOpen[lesson]}
+                  onToggle={() => setLessonOpen((o) => ({ ...o, [lesson]: !o[lesson] }))}
+                >
+                  {rows.length ? (
+                    <LessonTable rows={rows} />
+                  ) : (
+                    <p className="pt-4 text-sm text-[#5e5e57]">No answers yet.</p>
+                  )}
+                </Collapsible>
+              </div>
+            </div>
+          );
+        })}
+      </ArmBlock>
     </>
   );
 }
