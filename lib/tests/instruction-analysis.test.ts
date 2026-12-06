@@ -99,6 +99,5 @@ test("at a glance: both arms side by side", () => {
   const { glance } = build();
   assert.equal(glance.agent.rightFirst, 0);
   assert.equal(glance.agent.helpUsed, 1);
-  assert.equal(glance.agent.reasoning, 0);
   assert.equal(glance.control.rightFirst, 0.5);
 });

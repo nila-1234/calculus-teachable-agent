@@ -15,7 +15,6 @@ import {
   plainMath,
   type ExplanationCategory,
   type Step1Attempt,
-  type Step1Part,
 } from "@/lib/tests/question-analysis";
 import type {
   ChatExplanation,
@@ -57,6 +56,67 @@ function Tile({ label, value, note }: { label: string; value: ReactNode; note?: 
       <p className="text-[12px] text-[#5e5e57]">{label}</p>
       <p className="mt-1 text-[22px] font-bold leading-none text-stone-900">{value}</p>
       {note && <p className="mt-1 text-[12px] text-[#6b6b63]">{note}</p>}
+    </div>
+  );
+}
+
+/**
+ * Median time in instruction as one bar, split into its parts (each drawn at
+ * that part's own median). Medians don't add up, so the bar spans the larger
+ * of the total and the parts' sum; any rest of the total is grey "other".
+ */
+function TimeBar({
+  arm,
+  total,
+  parts,
+  otherLabel,
+}: {
+  arm: "agent" | "lesson";
+  total: number | null;
+  parts: { label: string; minutes: number | null }[];
+  otherLabel: string;
+}) {
+  const meta = ARMS.find((a) => a.key === arm)!;
+  const known = parts.filter((p): p is { label: string; minutes: number } => p.minutes != null && p.minutes > 0);
+  const sum = known.reduce((s, p) => s + p.minutes, 0);
+  const span = Math.max(total ?? 0, sum);
+  if (!span) return <p className="mt-4 text-sm text-[#5e5e57]">No timing yet.</p>;
+  const other = total != null && total > sum ? total - sum : 0;
+  // Shades of the arm's colour, darkest first.
+  const shade = (i: number) => `color-mix(in srgb, ${meta.color} ${100 - i * 28}%, white)`;
+  const segments = [
+    ...known.map((p, i) => ({ label: p.label, minutes: p.minutes, color: shade(i) })),
+    ...(other > 0.05 ? [{ label: otherLabel, minutes: other, color: "#d9d9d3" }] : []),
+  ];
+  return (
+    <div className={`${CARD} mt-4 p-5`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[13px] text-[#5e5e57]">Time in instruction (median)</p>
+        <p className="text-[22px] font-bold leading-none text-stone-900">{mins(total)}</p>
+      </div>
+      <div className="mt-3 flex h-8 overflow-hidden rounded-md">
+        {segments.map((seg) => (
+          <div
+            key={seg.label}
+            title={`${seg.label}: ${mins(seg.minutes)}`}
+            className="flex items-center justify-center overflow-hidden whitespace-nowrap text-[12px] font-semibold text-stone-900"
+            style={{ width: `${(seg.minutes / span) * 100}%`, background: seg.color }}
+          >
+            {seg.minutes / span > 0.12 ? mins(seg.minutes) : ""}
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[#5e5e57]">
+        {segments.map((seg) => (
+          <span key={seg.label} className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: seg.color }} />
+            {seg.label} <span className="font-semibold text-stone-900">{mins(seg.minutes)}</span>
+          </span>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] text-[#6b6b63]">
+        Each part is its own median, so the parts don&rsquo;t add up exactly to the total.
+      </p>
     </div>
   );
 }
@@ -148,7 +208,6 @@ function Glance({ g }: { g: InstructionAnalysis["glance"] }) {
       agent: `${pct(g.agent.helpUsed)} of grading decisions questioned or answer shown`,
       control: `${pct(g.control.helpUsed)} of questions with a hint opened`,
     },
-    { label: "Written explanations showing real reasoning", agent: pct(g.agent.reasoning), control: "— (no written explanations)" },
   ];
   return (
     <div className={`${CARD} mt-4 overflow-x-auto`}>
@@ -182,39 +241,45 @@ function Glance({ g }: { g: InstructionAnalysis["glance"] }) {
 
 /* ------------------------------------------------------------ agent arm -- */
 
-/** Every Step 1 explanation for one part, grouped by the option chosen. */
-function Step1Explanations({ part, attempts }: { part: Step1Part; attempts: Step1Attempt[] }) {
-  const groups = part.choices
-    .map((choice) => ({ choice, list: attempts.filter((a) => a.choiceId === choice.choiceId) }))
-    .filter((g) => g.list.length > 0);
-  if (!groups.length) return <p className="py-3 text-sm text-[#5e5e57]">No tries yet.</p>;
+/** Every Step 1 try for one part, grouped by participant, tries in order. */
+function Step1Explanations({ attempts }: { attempts: Step1Attempt[] }) {
+  const people = [...new Set(attempts.map((a) => a.subjectId))];
+  if (!people.length) return <p className="py-3 text-sm text-[#5e5e57]">No tries yet.</p>;
   return (
-    <div className="space-y-4 py-3">
-      {groups.map(({ choice, list }) => (
-        <div key={choice.choiceId}>
-          <p className="text-[13px] font-semibold text-stone-900">
-            <span className={choice.correct ? "text-lime-700" : "text-[#8a2b2b]"}>{choice.correct ? "✓" : "✗"}</span>{" "}
-            <span className="font-mono">{choice.choiceText}</span> <span className="font-normal text-[#5e5e57]">· {list.length}</span>
-          </p>
-          <ul className="mt-1.5 divide-y divide-[#ecece8] rounded-lg border border-[#ecece8] bg-white">
-            {list.map((a) => (
-              <li key={`${a.subjectId}-${a.attempt}`} className="px-4 py-2.5 text-[13px]">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-stone-900">{a.subjectId}</span>
-                  <span className="text-[#6b6b63]">try {a.attempt}</span>
-                  <CategoryPill category={a.category} />
-                </div>
-                <p className="mt-1 whitespace-pre-wrap text-stone-800">
-                  {a.explanation || <span className="italic text-[#6b6b63]">(no explanation)</span>}
-                </p>
-                {a.feedback && (
-                  <p className="mt-1 border-l-2 border-[#e1e1dc] pl-3 text-[12px] text-[#5e5e57]">AI feedback: {a.feedback}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+    <div className="space-y-3 py-3">
+      {people.map((id) => {
+        const tries = attempts.filter((a) => a.subjectId === id).sort((a, b) => a.attempt - b.attempt);
+        return (
+          <div key={id} className="rounded-lg border border-[#ecece8] bg-white">
+            <p className="border-b border-[#ecece8] px-4 py-2 text-[13px]">
+              <span className="font-mono font-semibold text-stone-900">{id}</span>{" "}
+              <span className="text-[#6b6b63]">
+                · {tries.length} {tries.length === 1 ? "try" : "tries"}
+              </span>
+            </p>
+            <ol className="divide-y divide-[#ecece8]">
+              {tries.map((a) => (
+                <li key={a.attempt} className="grid grid-cols-[52px_minmax(0,1fr)] gap-3 px-4 py-2.5 text-[13px]">
+                  <span className="pt-0.5 text-[#6b6b63]">Try {a.attempt}</span>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={a.correct ? "text-lime-700" : "text-[#8a2b2b]"}>{a.correct ? "✓" : "✗"}</span>
+                      <span className="font-mono text-stone-900">{a.choiceText}</span>
+                      <CategoryPill category={a.category} />
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap text-stone-800">
+                      {a.explanation || <span className="italic text-[#6b6b63]">(no explanation)</span>}
+                    </p>
+                    {a.feedback && (
+                      <p className="mt-1 border-l-2 border-[#e1e1dc] pl-3 text-[12px] text-[#5e5e57]">AI feedback: {a.feedback}</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -256,14 +321,14 @@ function Step1Table({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] })
                       onClick={() => setOpen(isOpen ? null : part.partId)}
                       className="whitespace-nowrap text-[13px] font-medium text-lime-700 hover:text-lime-800"
                     >
-                      {isOpen ? "Hide" : `Explanations (${attempts.length})`}
+                      {isOpen ? "Hide" : `Explanations by person (${new Set(attempts.map((a) => a.subjectId)).size})`}
                     </button>
                   </td>
                 </tr>
                 {isOpen && (
                   <tr className="bg-[#fafaf8]">
                     <td colSpan={6} className="px-5">
-                      <Step1Explanations part={part} attempts={attempts} />
+                      <Step1Explanations attempts={attempts} />
                     </td>
                   </tr>
                 )}
@@ -527,12 +592,12 @@ export function InstructionSection({
 
       {/* -------------------------------------------------------- agent arm */}
       <ArmHeading id="instr-agent" arm="agent" title="Agent arm" n={agent.participants}>
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tile label="Time in instruction" value={mins(agent.minutes)} note="median" />
-          {agent.steps.map((s) => (
-            <Tile key={s.step} label={s.step} value={mins(s.minutes)} note="median" />
-          ))}
-        </div>
+        <TimeBar
+          arm="agent"
+          total={agent.minutes}
+          parts={agent.steps.map((s) => ({ label: s.step, minutes: s.minutes }))}
+          otherLabel="Other (worked example, moving between steps)"
+        />
       </ArmHeading>
 
       <StepHeading id="instr-step1" title="Step 1 · Write the question">
@@ -581,12 +646,13 @@ export function InstructionSection({
 
       {/* ------------------------------------------------------ control arm */}
       <ArmHeading id="instr-control" arm="lesson" title="Control arm (lessons)" n={control.participants}>
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tile
-            label="Time in instruction"
-            value={mins(control.minutes)}
-            note={control.lessons.map((l) => `${l.lesson} ${mins(l.minutes)}`).join(" · ")}
-          />
+        <TimeBar
+          arm="lesson"
+          total={control.minutes}
+          parts={control.lessons.map((l) => ({ label: l.lesson, minutes: l.minutes }))}
+          otherLabel="Other (moving between lessons)"
+        />
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Tile label="Right on the first try" value={pct(control.rightFirst)} note="all questions" />
           <Tile label="Hint opened" value={pct(control.hintShare)} note="of questions that have hints" />
           <Tile label="Right after a hint" value={pct(control.rightAfterHint)} note="next try after opening one" />

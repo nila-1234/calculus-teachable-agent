@@ -122,7 +122,7 @@ export type ControlInstruction = {
 
 export type InstructionAnalysis = {
   glance: {
-    agent: { minutes: number | null; rightFirst: number | null; helpUsed: number | null; reasoning: number | null };
+    agent: { minutes: number | null; rightFirst: number | null; helpUsed: number | null };
     control: { minutes: number | null; rightFirst: number | null; helpUsed: number | null };
   };
   agent: AgentInstruction;
@@ -347,9 +347,6 @@ export function buildInstructionAnalysis({
   const threadsN = hardSpots.reduce((s, h) => s + h.n, 0);
   const threadsWrongFirst = hardSpots.reduce((s, h) => s + (h.wrongFirst ?? 0) * h.n, 0);
   const helped = hardSpots.reduce((s, h) => s + (h.helped ?? 0) * h.n, 0);
-  const written = [...step1.attempts.map((a) => a.category), ...chatExplanations.map((e) => e.category)].filter(
-    (c): c is ExplanationCategory => c != null && c !== "blank"
-  );
 
   return {
     glance: {
@@ -360,7 +357,6 @@ export function buildInstructionAnalysis({
           step1Firsts.length + threadsN
         ),
         helpUsed: share(Math.round(helped), threadsN),
-        reasoning: share(written.filter((c) => c === "reasoning").length, written.length),
       },
       control: { minutes: control.minutes, rightFirst: control.rightFirst, helpUsed: control.hintShare },
     },
