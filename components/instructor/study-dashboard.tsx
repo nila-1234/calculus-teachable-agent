@@ -3131,15 +3131,6 @@ export type ChatData = {
 
 type Explanation = NonNullable<ChatData["explanations"]>[number];
 
-/** Reply types, in display order, with how the keyword rules sort them. */
-const REPLY_TYPES: { key: Explanation["replyType"]; label: string; rule: string }[] = [
-  { key: "didnt-know", label: "Said they didn't know or guessed", rule: "“not sure”, “no idea”, “guess”, “don’t know”…" },
-  { key: "assumed-correct", label: "Assumed the AI student was right", rule: "“I assume…”, “answered correctly”, “the correct answer”…" },
-  { key: "reasoning", label: "Gave a reason", rule: "anything else: an attempt to explain" },
-  { key: "owned-mistake", label: "Owned the mistake", rule: "“I made a mistake”, “wrong section”…" },
-];
-const REPLY_LABEL = Object.fromEntries(REPLY_TYPES.map((r) => [r.key, r.label])) as Record<Explanation["replyType"], string>;
-
 /** The rows of "What they wrote": insufficient explanations only, with clearer names. */
 const INSUFFICIENT_TYPES: { key: Explanation["replyType"]; label: string; rule: string; onlyIfAny?: boolean }[] = [
   { key: "didnt-know", label: "Said they didn't know or guessed", rule: "“not sure”, “no idea”, “guess”, “don’t know”…" },
@@ -3147,22 +3138,6 @@ const INSUFFICIENT_TYPES: { key: Explanation["replyType"]; label: string; rule: 
   { key: "reasoning", label: "Attempted to explain, but insufficiently", rule: "gave a reason the AI judged incomplete or off-target" },
   { key: "owned-mistake", label: "Owned the mistake", rule: "“I made a mistake”, “wrong section”…", onlyIfAny: true },
 ];
-
-const DECISION_LABEL: Record<Explanation["decision"], string> = {
-  placement: "Which step",
-  status: "Pass / fail",
-};
-
-function JudgedChip({ ok }: { ok: boolean }) {
-  return (
-    <span
-      className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
-      style={ok ? { background: "#eef5e2", color: "#2c4d07" } : { background: "#f1e3e3", color: "#8a2b2b" }}
-    >
-      {ok ? "Sufficient" : "Insufficient"}
-    </span>
-  );
-}
 
 /** Rows grouped by participant, with an "All participants" group first once there are several. */
 function groupsOf(rows: Explanation[]): { key: string; label: string; pooled: boolean; rows: Explanation[] }[] {
@@ -3190,77 +3165,6 @@ function GroupRow({ label, pooled, rows, span }: { label: string; pooled: boolea
   );
 }
 
-/** One participant's judged explanations, closed until clicked. */
-function ExplanationDropdown({ group }: { group: { key: string; rows: Explanation[] } }) {
-  const [open, setOpen] = useState(false);
-  const bad = group.rows.filter((r) => !r.sufficient).length;
-  return (
-    <Collapsible
-      id={`explanations-${group.key}`}
-      title={group.key}
-      meta={`${group.rows.length} ${group.rows.length === 1 ? "explanation" : "explanations"} · ${bad} judged insufficient`}
-      open={open}
-      onToggle={() => setOpen((o) => !o)}
-    >
-      <div className="-mx-5 overflow-x-auto">
-        <table className="w-full min-w-[980px] border-collapse text-sm">
-          <thead>
-            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-              <th className="px-5 py-2.5 text-left font-semibold">Answer · criterion</th>
-              <th className="px-3 py-2.5 text-left font-semibold">Decision</th>
-              <th className="px-3 py-2.5 text-left font-semibold">Move</th>
-              <th className="px-3 py-2.5 text-left font-semibold">What they wrote</th>
-              <th className="px-3 py-2.5 text-left font-semibold">Judged</th>
-              <th className="px-5 py-2.5 text-left font-semibold">AI’s next line</th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.rows.map((r, i) => (
-              <tr key={i} className="border-t border-[#ecece8] align-top">
-                <td className="px-5 py-3 text-[13px] text-stone-900">
-                  <span className="font-semibold">{r.answer}</span> ·{" "}
-                  <MathDisplay className="inline" text={r.criterion} />
-                </td>
-                <td className="whitespace-nowrap px-3 py-3 text-[13px] text-stone-700">{DECISION_LABEL[r.decision]}</td>
-                <td className="px-3 py-3 text-[13px]">
-                  {r.moveRight == null ? (
-                    <span className="text-[#b9b9b2]">–</span>
-                  ) : r.moveRight ? (
-                    <span className="font-bold text-[#2c4d07]">✓ right</span>
-                  ) : (
-                    <span className="font-bold text-[#8a2b2b]">✗ wrong</span>
-                  )}
-                </td>
-                <td className="px-3 py-3 text-[13px] text-stone-900">
-                  “{r.reply}”
-                  <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{REPLY_LABEL[r.replyType]}</span>
-                </td>
-                <td className="px-3 py-3">
-                  <JudgedChip ok={r.sufficient} />
-                </td>
-                <td className="px-5 py-3 text-[13px] text-stone-700">
-                  {r.aiNext ? (
-                    <>
-                      <MathDisplay className="inline" text={r.aiNext.length > 180 ? `${r.aiNext.slice(0, 180)}…` : r.aiNext} />
-                      {r.aiNextType && (
-                        <span className="mt-0.5 block text-[12px] text-[#6b6b63]">
-                          {FEEDBACK_LABELS[r.aiNextType] ?? r.aiNextType}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-[#b9b9b2]">–</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Collapsible>
-  );
-}
-
 /**
  * Why explanations were judged insufficient: by reply type, by criterion and
  * decision, and every judged explanation in order — each grouped by
@@ -3271,7 +3175,6 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
   const insufficient = rows.filter((r) => !r.sufficient).length;
   const groups = groupsOf(rows);
   const people = groups.filter((g) => !g.pooled).length;
-  const evidence = groups.filter((g) => !g.pooled);
 
   return (
     <>
@@ -3332,22 +3235,11 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
         <p className="mt-2 text-[12px] text-[#5e5e57]">
           {rows.filter((r) => r.sufficient).length} explanation
           {rows.filter((r) => r.sufficient).length === 1 ? " was" : "s were"} judged sufficient and
-          {rows.filter((r) => r.sufficient).length === 1 ? " is" : " are"} not counted here; see Every judged
-          explanation below.
+          {rows.filter((r) => r.sufficient).length === 1 ? " is" : " are"} not counted here; see Every
+          explanation, by person, above.
         </p>
       )}
 
-      {/* 3. Evidence: every judged explanation, per participant */}
-      <h4 className="mt-6 text-[15px] font-semibold text-stone-900">Every judged explanation</h4>
-      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
-        One dropdown per participant: open it to read their explanations in order. Alex’s answer
-        is correct; Bea’s and Charlie’s contain mistakes.
-      </p>
-      <div className="mt-2 space-y-2">
-        {evidence.map((g) => (
-          <ExplanationDropdown key={g.key} group={g} />
-        ))}
-      </div>
     </>
   );
 }
@@ -3438,15 +3330,6 @@ export type TranscriptPerson = {
     items: { title: string; outcome: string; turns: ConvTurn[] }[];
   }[];
 };
-
-const FEEDBACK_LABELS: Record<string, string> = {
-  probe: "Probe (asks the TA to explain)",
-  sufficient: "After a sufficient explanation",
-  insufficient: "After an insufficient explanation",
-  insufficient_2nd: "After a second insufficient explanation (reveals the answer)",
-  "mode 2": "Older “Are you sure?” flow",
-};
-
 
 /**
  * Agent-arm chats in Apply Rubric: how participants engage, why explanations
