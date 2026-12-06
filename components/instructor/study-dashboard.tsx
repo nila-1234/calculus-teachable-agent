@@ -2046,11 +2046,10 @@ export function DataQuality({
       <div id="ai-flags" className="mt-10 scroll-mt-6">
         <h3 className="text-lg font-semibold text-stone-900">AI-use flags</h3>
         <p className="mt-0.5 text-sm text-[#5e5e57]">
-          Participants who went on into the study only (anyone screened out or
-          stopped is under Screened out). From 4 Dec 2026, an answer is flagged if
-          more than 3 characters were pasted from outside the page, or more than 3
-          characters weren&rsquo;t typed, pasted or keypad-entered. Earlier answers: more
-          than one paste, or at least two more characters than keys pressed.
+          Participants who finished the study that showed AI usage in the instruction
+          section. An answer is flagged for AI use if there is a paste that comes from
+          outside of the page (so people can copy and paste things from the problem
+          statement and their own work).
         </p>
         <div className="mt-1">
           <CsvLink href={flaggedHref}>Download flagged answers (CSV)</CsvLink>
