@@ -22,7 +22,7 @@ export default function FullPilotResultsPage() {
       cohort="study"
       title="Full study data dashboard"
       since={formatSince(studyStart())}
-      intro="A live dashboard: as participants go through the study, their data appears here automatically. It covers everyone screened since {since}; each run is AI-graded once its post-survey is done."
+      intro="A live dashboard of everyone screened since {since}: their data appears here automatically as they go through the study, and their test scores appear once they finish it."
     />
   );
 }
