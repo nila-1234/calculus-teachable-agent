@@ -74,9 +74,13 @@ test("agent: rubric criteria decided right on the first submit", () => {
 test("agent: hard spots per AI student × criterion, and coded chat explanations", () => {
   const a = build().agent;
   assert.deepEqual(
-    a.hardSpots.map((h) => [h.answer, h.criterionId, h.n, h.wrongFirst, h.questioned, h.insufficient, h.revealed, h.helped]),
-    [["Alex", "derivative", 1, 1, 1, 1, 1, 1]]
+    a.hardSpots.map((h) => [h.answer, h.criterionId, h.decision, h.n, h.wrongFirst, h.questioned, h.insufficient, h.revealed, h.helped]),
+    [["Alex", "derivative", "placement", 1, 1, 1, 1, 1, 1]]
   );
+  const alex = a.aiStudents.find((x) => x.answer === "Alex")!;
+  assert.deepEqual([alex.failsCriteria, alex.decisions, alex.rightFirst, alex.questioned], [0, 1, 0, 1]);
+  assert.equal(alex.hardest[0].criterionId, "derivative");
+  assert.equal(a.aiStudents.find((x) => x.answer === "Charlie")!.decisions, 0);
   assert.equal(a.chatExplanations.length, 1);
   assert.equal(a.chatExplanations[0].reply, "it looked right");
   assert.equal(a.chatExplanations[0].category, "off-topic");

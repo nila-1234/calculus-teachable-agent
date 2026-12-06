@@ -370,51 +370,44 @@ function RubricTable({ rubric }: { rubric: InstructionAnalysis["agent"]["rubric"
   );
 }
 
-/** AI student × criterion: % wrong on the first move, shaded; the rest on hover. */
-function HardSpotGrid({ spots }: { spots: InstructionAnalysis["agent"]["hardSpots"] }) {
-  const answers = [...new Set(spots.map((s) => s.answer))];
-  const criteria = [...new Set(spots.map((s) => s.criterion))];
-  if (!spots.length) return <p className="mt-3 text-sm text-[#5e5e57]">No grading yet.</p>;
+/** Step 3, one card per AI student: grading it right first, and its two hardest decisions. */
+function AiStudentCards({ students }: { students: InstructionAnalysis["agent"]["aiStudents"] }) {
+  if (!students.some((s) => s.decisions)) return <p className="mt-3 text-sm text-[#5e5e57]">No grading yet.</p>;
   return (
-    <div className={`${CARD} mt-3 overflow-x-auto`}>
-      <table className="w-full min-w-[560px] border-collapse text-left text-sm">
-        <thead>
-          <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-            <th className="px-5 py-2.5 font-semibold">Criterion</th>
-            {answers.map((a) => (
-              <th key={a} className={`${TH} text-center`}>
-                {a}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {criteria.map((c) => (
-            <tr key={c} className="border-t border-[#ecece8]">
-              <td className="px-5 py-2.5 text-stone-900">{c}</td>
-              {answers.map((a) => {
-                const s = spots.find((x) => x.answer === a && x.criterion === c);
-                const v = s?.wrongFirst ?? null;
-                return (
-                  <td key={a} className="px-2 py-1.5 text-center">
-                    {s ? (
-                      <span
-                        title={`${a} · ${c}\nWrong on the first move: ${pct(s.wrongFirst)}\nQuestioned by the tutor: ${pct(s.questioned)}\nExplanation judged insufficient: ${pct(s.insufficient)}\nAnswer shown: ${pct(s.revealed)}\nDecisions: ${s.n}`}
-                        className="inline-block min-w-[56px] rounded-md px-2 py-1 text-[13px] font-semibold text-stone-900"
-                        style={{ background: `rgba(182, 92, 92, ${0.08 + 0.6 * (v ?? 0)})` }}
-                      >
-                        {pct(v)}
-                      </span>
-                    ) : (
-                      <span className="text-[#b9b9b2]">–</span>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="mt-3 grid gap-4 md:grid-cols-3">
+      {students.map((s) => (
+        <div key={s.answer} className={`${CARD} p-5`}>
+          <p className="text-[15px] font-semibold text-stone-900">{s.answer}</p>
+          <p className="text-[12px] text-[#6b6b63]">
+            {s.failsCriteria === 0
+              ? "Fully correct answer"
+              : `Answer with mistakes: fails ${s.failsCriteria} of ${s.totalCriteria} criteria`}
+          </p>
+          <p className="mt-3 text-[26px] font-bold leading-none text-stone-900">{pct(s.rightFirst)}</p>
+          <p className="mt-1 text-[12px] text-[#5e5e57]">of grading decisions right on the 1st try</p>
+          <p className="mt-2 text-[12px] text-[#6b6b63]">
+            Tutor asked them to explain {pct(s.questioned)} · answer shown {pct(s.revealed)}
+          </p>
+          <div className="mt-3 border-t border-[#ecece8] pt-3">
+            <p className="text-[12px] font-semibold text-stone-900">Hardest decisions</p>
+            {s.hardest.length === 0 ? (
+              <p className="mt-1 text-[13px] text-[#5e5e57]">None got wrong yet.</p>
+            ) : (
+              <ul className="mt-1 space-y-1.5 text-[13px]">
+                {s.hardest.map((h) => (
+                  <li key={`${h.criterionId}-${h.decision}`}>
+                    <span className="text-stone-900">{h.criterion}</span>
+                    <span className="text-[#5e5e57]"> · {h.decision === "status" ? "pass or fail" : "which step"}</span>
+                    <span className="block text-[12px] text-[#8a2b2b]">
+                      {Math.round((h.wrongFirst ?? 0) * h.n)} of {h.n} wrong on the 1st try
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -633,10 +626,10 @@ export function InstructionSection({
       <RubricTable rubric={agent.rubric} />
 
       <StepHeading id="instr-step3" title="Step 3 · Grade the AI students">
-        Wrong on the first move, per AI student and criterion (darker = harder). Hover a cell for how often the tutor
-        questioned them, judged their explanation insufficient, or showed the answer.
+        For each AI student&rsquo;s answer, participants decide, criterion by criterion, which step it applies to and
+        whether it passes. How often they got those decisions right on the first try, and which ones were hardest.
       </StepHeading>
-      <HardSpotGrid spots={agent.hardSpots} />
+      <AiStudentCards students={agent.aiStudents} />
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <span className="text-[13px] font-semibold text-stone-900">Their explanations in the chat</span>
         <QualityBar categories={agent.chatExplanations.map((e) => e.category)} />

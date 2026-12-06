@@ -55,7 +55,9 @@ export type HardSpot = {
   answer: string;
   criterionId: string;
   criterion: string;
-  /** Decisions about this criterion on this answer (placement + pass/fail), all participants. */
+  /** Which decision: which step the criterion applies to, or pass/fail. */
+  decision: "placement" | "status";
+  /** Participants who made this decision. */
   n: number;
   wrongFirst: number | null;
   questioned: number | null;
@@ -86,7 +88,22 @@ export type AgentInstruction = {
   step1: Step1Analysis;
   rubric: { submitsPerPerson: number | null; perfectFirst: number | null; rows: RubricRow[] };
   hardSpots: HardSpot[];
+  /** Step 3 per AI student: how often grading it went right first, and its hardest decisions. */
+  aiStudents: AiStudentSummary[];
   chatExplanations: ChatExplanation[];
+};
+
+export type AiStudentSummary = {
+  answer: string;
+  /** How many rubric criteria this answer fails (0 = a fully correct answer). */
+  failsCriteria: number;
+  totalCriteria: number;
+  decisions: number;
+  rightFirst: number | null;
+  questioned: number | null;
+  revealed: number | null;
+  /** The two decisions most often wrong on the first try (only those ever wrong). */
+  hardest: HardSpot[];
 };
 
 /* ----------------------------------------------------------- control arm -- */
@@ -167,7 +184,7 @@ function rubricOf(docs: LogDoc[], completers: Set<string>): AgentInstruction["ru
 
 /** Step 3: one "thread" per participant × answer × criterion × decision. */
 function hardSpotsOf(docs: LogDoc[], completers: Set<string>): HardSpot[] {
-  type Thread = { answer: string; criterionId: string; firstRight: boolean | null; questioned: boolean; insufficient: boolean; revealed: boolean };
+  type Thread = { answer: string; criterionId: string; decision: "placement" | "status"; firstRight: boolean | null; questioned: boolean; insufficient: boolean; revealed: boolean };
   const threads = new Map<string, Thread>();
   const answerTitles = new Map<string, string>();
   const labels = new Map<string, string>();
@@ -188,7 +205,7 @@ function hardSpotsOf(docs: LogDoc[], completers: Set<string>): HardSpot[] {
     const key = `${d.subject_id}::${answerId}::${criterionId}::${kind}`;
     const t =
       threads.get(key) ??
-      { answer: answerId, criterionId, firstRight: null, questioned: false, insufficient: false, revealed: false };
+      { answer: answerId, criterionId, decision: kind, firstRight: null, questioned: false, insufficient: false, revealed: false };
     if (
       d.event === "grade_lines_placement_feedback_transition" ||
       d.event === "grade_lines_status_feedback_transition"
@@ -207,15 +224,16 @@ function hardSpotsOf(docs: LogDoc[], completers: Set<string>): HardSpot[] {
   const cells = new Map<string, Thread[]>();
   for (const t of threads.values()) {
     if (t.firstRight == null) continue;
-    const k = `${t.answer}::${t.criterionId}`;
+    const k = `${t.answer}::${t.criterionId}::${t.decision}`;
     cells.set(k, [...(cells.get(k) ?? []), t]);
   }
   return [...cells.entries()]
     .map(([k, list]) => {
-      const [answer, criterionId] = k.split("::");
+      const [answer, criterionId, decision] = k.split("::");
       return {
         answer: answerTitles.get(answer) ?? answer,
         criterionId,
+        decision: decision as HardSpot["decision"],
         criterion: plainMath(labels.get(criterionId) ?? criterionId),
         n: list.length,
         wrongFirst: share(list.filter((t) => t.firstRight === false).length, list.length),
@@ -226,6 +244,30 @@ function hardSpotsOf(docs: LogDoc[], completers: Set<string>): HardSpot[] {
       };
     })
     .sort((a, b) => a.answer.localeCompare(b.answer) || a.criterion.localeCompare(b.criterion));
+}
+
+const AI_ANSWERS = (scenario.finalAiAnswers as { id: string; label: string; rubricFit: Record<string, { pass: boolean }> }[]);
+
+function aiStudentsOf(spots: HardSpot[]): AiStudentSummary[] {
+  return AI_ANSWERS.map((a) => {
+    const mine = spots.filter((s) => s.answer === a.label || s.answer === a.id);
+    const n = mine.reduce((t, s) => t + s.n, 0);
+    const weighted = (f: (s: HardSpot) => number | null) => share(Math.round(mine.reduce((t, s) => t + (f(s) ?? 0) * s.n, 0)), n);
+    const fits = Object.values(a.rubricFit);
+    return {
+      answer: a.label,
+      failsCriteria: fits.filter((f) => !f.pass).length,
+      totalCriteria: fits.length,
+      decisions: n,
+      rightFirst: n ? 1 - (weighted((s) => s.wrongFirst) ?? 0) : null,
+      questioned: weighted((s) => s.questioned),
+      revealed: weighted((s) => s.revealed),
+      hardest: [...mine]
+        .filter((s) => (s.wrongFirst ?? 0) > 0)
+        .sort((x, y) => (y.wrongFirst ?? 0) - (x.wrongFirst ?? 0) || y.n - x.n)
+        .slice(0, 2),
+    };
+  });
 }
 
 /* ------------------------------------------------------------------ build -- */
@@ -276,6 +318,7 @@ export function buildInstructionAnalysis({
     step1,
     rubric: rubricOf(docs, completers),
     hardSpots,
+    aiStudents: aiStudentsOf(hardSpots),
     chatExplanations,
   };
 
