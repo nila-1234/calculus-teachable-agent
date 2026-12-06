@@ -6,7 +6,7 @@ import { goalForItem, labelForItem, type Goal } from "./insights";
 import { itemKey } from "./answer-key";
 import { fullFlowSubjects, minutesPerPhase } from "./export";
 import { keystrokeAnswers, type KeystrokeAnswer } from "./ai-check";
-import { SCREEN_REASONS, type ScreeningOutcomes } from "./screening-outcomes";
+import { STOP_LABELS, SCREEN_REASONS, type ScreeningOutcomes } from "./screening-outcomes";
 import type { FlowSummary } from "./flow";
 import type { GradedSubmission, LogDoc, Submission } from "./report";
 import type { FormId, TestId } from "./types";
@@ -464,6 +464,16 @@ export function buildScreeningSheet(
       power_rule_check: p.powerRuleCorrect == null ? "" : p.powerRuleCorrect ? "correct" : "incorrect",
       paste_check: !finished ? "" : p.failedItems.includes("q1a") ? "fail" : "pass",
       chars_pasted: finished ? p.q5PastedChars : "",
+      q5_ai_flags: p.q5AiFlags.join("; "),
+      // Stopped after the screener: at the pre-test gate, or for leaving and coming back.
+      stopped_after_screener: p.stop ? "yes" : p.outcome === "eligible" ? "no" : "",
+      stop_reason: p.stop ? p.stop.kinds.map((k) => STOP_LABELS[k]).join("; ") : "",
+      stop_stage: p.stop?.stage ?? "",
+      stop_details: p.stop?.reasons.join("; ") ?? "",
+      pretest_minutes: p.stop?.minutes == null ? "" : Math.round(p.stop.minutes * 10) / 10,
+      pretest_written_avg_chars: p.stop?.writtenAvgChars == null ? "" : Math.round(p.stop.writtenAvgChars),
+      pretest_score:
+        p.stop?.scorePoints == null || !p.stop.scoreMax ? "" : `${p.stop.scorePoints}/${p.stop.scoreMax}`,
       screened_out_reasons: p.failedItems.map((i) => SCREEN_REASONS[i]?.label ?? i).join("; "),
       ceiling_hits: p.ceilingHits.join("; "),
       ceiling_check: !p.ceilingCheck ? (p.ceilingHits.length ? "not_needed" : "") : p.ceilingCheck.status,
@@ -493,7 +503,15 @@ export function buildScreeningSheet(
       "power_rule_check",
       "paste_check",
       "chars_pasted",
+      "q5_ai_flags",
       "screened_out_reasons",
+      "stopped_after_screener",
+      "stop_reason",
+      "stop_stage",
+      "stop_details",
+      "pretest_minutes",
+      "pretest_written_avg_chars",
+      "pretest_score",
       "ceiling_hits",
       "ceiling_check",
       "ceiling_q5_points",

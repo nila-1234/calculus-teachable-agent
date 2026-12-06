@@ -25,7 +25,13 @@ import {
   type ItemStat,
 } from "@/lib/tests/insights";
 import { TYPING_TOLERANCE, type AiCheck } from "@/lib/tests/ai-check";
-import type { ScreeningOutcomes, ScreeningPerson } from "@/lib/tests/screening-outcomes";
+import {
+  STOP_LABELS,
+  type ScreeningOutcomes,
+  type ScreeningPerson,
+  type Stop,
+  type StopKind,
+} from "@/lib/tests/screening-outcomes";
 import type { ConvTurn, SurveyItemSummary } from "@/lib/tests/flow";
 
 /* ------------------------------------------------------------------ arms -- */
@@ -1467,14 +1473,72 @@ function whyText(p: ScreeningPerson): string {
       case "power_rule_check":
         return "Not ready: power-rule check wrong";
       case "q1a":
-        return `Possible AI use: ${p.q5PastedChars} characters pasted into one answer, ${p.q5Keystrokes} ${
-          p.q5Keystrokes === 1 ? "key" : "keys"
-        } pressed`;
+        // The exact flags as logged; older records only have the paste count.
+        return p.q5AiFlags.length
+          ? `Possible AI use in Q5: ${p.q5AiFlags.join("; ")}`
+          : `Possible AI use: ${p.q5PastedChars} characters pasted into one answer, ${p.q5Keystrokes} ${
+              p.q5Keystrokes === 1 ? "key" : "keys"
+            } pressed`;
       default:
         return item;
     }
   });
   return parts.length ? parts.join(" · ") : p.reasons.join(" · ") || "Screened out";
+}
+
+/** "pretest:2.1:explanation" → "Q2.1 explanation"; "pretest:1b" → "Q1b". */
+function boxLabel(qid: string): string {
+  const [, item = qid, part] = qid.split(":");
+  return `Q${item}${part ? ` ${part}` : ""}`;
+}
+
+/** The exact reasons behind a stop after the screener, one line each. */
+function stopDetails(stop: Stop): string[] {
+  const lines: string[] = [];
+  if (stop.kinds.includes("ai-use")) {
+    for (const f of stop.aiFields) {
+      lines.push(
+        f.outsidePastedChars > 0
+          ? `${boxLabel(f.qid)}: ${f.outsidePastedChars} characters pasted from outside the page`
+          : f.untypedChars > 0
+            ? `${boxLabel(f.qid)}: ${f.untypedChars} characters not typed, pasted or keypad-entered`
+            : `${boxLabel(f.qid)}: ${f.insertedChars} characters pasted or dropped in`
+      );
+    }
+  }
+  if (stop.kinds.includes("low-effort") && stop.minutes != null) {
+    lines.push(
+      `${stop.minutes.toFixed(1)} min on the pre-test, written explanations averaging ${Math.round(
+        stop.writtenAvgChars ?? 0
+      )} characters`
+    );
+  }
+  if (stop.kinds.includes("too-advanced") && stop.scorePoints != null && stop.scoreMax) {
+    lines.push(
+      `${stop.scorePoints}/${stop.scoreMax} (${Math.round((stop.scorePoints / stop.scoreMax) * 100)}%) on the pre-test`
+    );
+  }
+  if (stop.kinds.includes("left-and-returned")) {
+    lines.push(`Left after "${stop.stage}"; came back in ${stop.detected ?? "a new tab or browser"}`);
+  }
+  return lines.length ? lines : stop.reasons;
+}
+
+const STOP_CARDS: { kind: StopKind; subtitle: string }[] = [
+  { kind: "ai-use", subtitle: "Pasted from outside the page, or untyped text" },
+  { kind: "low-effort", subtitle: "Under 5 min and short explanations" },
+  { kind: "too-advanced", subtitle: "90%+ on the pre-test" },
+  { kind: "left-and-returned", subtitle: "Closed the study and came back" },
+];
+
+function Pill({ tone, children }: { tone: "red" | "grey" | "amber"; children: ReactNode }) {
+  const cls =
+    tone === "red"
+      ? "bg-[#f1e3e3] text-[#8a2b2b]"
+      : tone === "amber"
+        ? "bg-[#f6ecd9] text-[#7a5410]"
+        : "bg-[#ecebe6] text-stone-700";
+  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium ${cls}`}>{children}</span>;
 }
 
 const REASON_CARDS: { group: "high" | "low" | "ai"; title: string; subtitle: string; checks: { item: string; label: string }[] }[] = [
@@ -1630,6 +1694,7 @@ export function DataQuality({
   filter: Arm | null;
 }) {
   const [whoOpen, setWhoOpen] = useState(false);
+  const [stopsOpen, setStopsOpen] = useState(false);
   const people = outcomes.people;
   const eligible = people.filter((p) => p.outcome === "eligible");
   const eligibleSplit: Record<Arm, number> = {
@@ -1639,10 +1704,24 @@ export function DataQuality({
   const out = people.filter((p) => p.outcome === "screened-out");
   const notContinued = people.filter((p) => p.outcome !== "eligible");
   const notFinishedN = outcomes.started - outcomes.finished;
+  // Stopped after the screener: at the pre-test gate, or for leaving and coming back.
+  const stopped = people.filter((p) => p.stop);
+  const gateStopped = stopped.filter((p) => p.stop!.kinds.some((k) => k !== "left-and-returned"));
+  const leftAndReturned = stopped.filter((p) => p.stop!.kinds.includes("left-and-returned"));
+  const passedGate = eligible.filter((p) => !gateStopped.includes(p));
+  const passedSplit: Record<Arm, number> = {
+    agent: passedGate.filter((p) => p.arm === "agent").length,
+    lesson: passedGate.filter((p) => p.arm === "lesson").length,
+  };
+  const countBy = (list: ScreeningPerson[]) =>
+    STOP_CARDS.map(({ kind }) => ({ kind, n: list.filter((p) => p.stop!.kinds.includes(kind)).length }))
+      .filter(({ n }) => n > 0)
+      .map(({ kind, n }) => `${n} ${STOP_LABELS[kind].toLowerCase()}`)
+      .join(" · ");
 
-  // AI-use flags: eligible participants only (anyone screened out — including
-  // for pasting — is excluded), and only those actually flagged.
-  const eligibleIds = new Set(eligible.map((p) => p.subjectId));
+  // AI-use flags: participants who went on into the study only. Anyone screened
+  // out or stopped later (their AI evidence is under "Screened out") is left out.
+  const eligibleIds = new Set(eligible.filter((p) => !p.stop).map((p) => p.subjectId));
   const armOf = new Map(people.map((p) => [p.subjectId, p.arm]));
   const checked = aiCheck.people.filter((p) => eligibleIds.has(p.subjectId));
   const flaggedAnswers = aiCheck.flagged.filter((a) => eligibleIds.has(a.subjectId));
@@ -1690,6 +1769,27 @@ export function DataQuality({
             />
             <SplitLegend split={eligibleSplit} total={eligible.length} />
           </div>
+          {gateStopped.length > 0 && (
+            <>
+              <DropNote>
+                {gateStopped.length} stopped at the pre-test: {countBy(gateStopped)}
+              </DropNote>
+              <div className="mt-4">
+                <FunnelRow
+                  label="Passed the pre-test checks"
+                  total={passedGate.length}
+                  base={outcomes.started}
+                  split={passedSplit}
+                />
+                <SplitLegend split={passedSplit} total={passedGate.length} />
+              </div>
+            </>
+          )}
+          {leftAndReturned.length > 0 && (
+            <DropNote>
+              {leftAndReturned.length} left the study and came back (study ended)
+            </DropNote>
+          )}
           <div className="mt-4">
             <FunnelRow
               label="Completed the study"
@@ -1736,7 +1836,20 @@ export function DataQuality({
           })()}
         </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
+      </div>
+
+      {/* ---------------------------------------------------- Screened out */}
+      <div id="screened-out" className="mt-10 scroll-mt-6">
+        <h3 className="text-lg font-semibold text-stone-900">Screened out</h3>
+        <p className="mt-0.5 text-sm text-[#5e5e57]">
+          Who was turned away at each stage, and the exact reason, as logged at the time.
+        </p>
+
+        {/* Stage 1: the screener */}
+        <h4 className="mt-5 text-[15px] font-semibold text-stone-900">
+          At the screener <span className="font-normal text-[#5e5e57]">· {notContinued.length}</span>
+        </h4>
+        <div className="mt-3 grid gap-4 md:grid-cols-3">
           {REASON_CARDS.map((card) => (
             <div key={card.group} className={`${CARD} p-5`}>
               <div className="flex items-start justify-between gap-2">
@@ -1769,7 +1882,7 @@ export function DataQuality({
         <div className="mt-4">
           <Collapsible
             id="who-didnt-continue"
-            title="Who didn't continue"
+            title="People screened out at the screener"
             meta={`${notContinued.length} ${notContinued.length === 1 ? "person" : "people"}`}
             open={whoOpen}
             onToggle={() => setWhoOpen((o) => !o)}
@@ -1782,7 +1895,6 @@ export function DataQuality({
                   <thead>
                     <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
                       <th className="px-5 py-2.5 font-semibold">Participant</th>
-                      <th className="px-3 py-2.5 font-semibold">Arm</th>
                       <th className="px-3 py-2.5 font-semibold">Outcome</th>
                       <th className="px-5 py-2.5 font-semibold">Why</th>
                     </tr>
@@ -1791,19 +1903,88 @@ export function DataQuality({
                     {notContinued.map((p) => (
                       <tr key={p.subjectId} className="border-t border-[#ecece8] align-top">
                         <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{p.subjectId}</td>
-                        <td className="px-3 py-3 text-stone-700">{armLabel(p.arm)}</td>
                         <td className="px-3 py-3">
                           {p.outcome === "screened-out" ? (
-                            <span className="whitespace-nowrap rounded-full bg-[#f1e3e3] px-2.5 py-0.5 text-[13px] font-medium text-[#8a2b2b]">
-                              Screened out
-                            </span>
+                            <Pill tone="red">Screened out</Pill>
                           ) : (
-                            <span className="whitespace-nowrap rounded-full bg-[#ecebe6] px-2.5 py-0.5 text-[13px] font-medium text-stone-700">
-                              Did not finish
-                            </span>
+                            <Pill tone="grey">Did not finish</Pill>
                           )}
                         </td>
                         <td className="px-5 py-3 text-stone-800">{whyText(p)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Collapsible>
+        </div>
+
+        {/* Stage 2: the pre-test, and leaving the one sitting after it */}
+        <h4 className="mt-8 text-[15px] font-semibold text-stone-900">
+          At the pre-test and after <span className="font-normal text-[#5e5e57]">· {stopped.length}</span>
+        </h4>
+        <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+          Passed the screener, then stopped at the pre-test checks, or for leaving the study and coming back.
+        </p>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {STOP_CARDS.map((card) => (
+            <div key={card.kind} className={`${CARD} p-5`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[15px] font-semibold text-stone-900">{STOP_LABELS[card.kind]}</p>
+                  <p className="mt-0.5 text-[13px] text-[#5e5e57]">{card.subtitle}</p>
+                </div>
+                <span className="text-[28px] font-bold leading-none text-stone-900">
+                  {stopped.filter((p) => p.stop!.kinds.includes(card.kind)).length}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[12px] text-[#5e5e57]">
+          One person can be stopped for two reasons at once (e.g. AI use and minimal effort).
+        </p>
+        <div className="mt-4">
+          <Collapsible
+            id="stopped-after-screener"
+            title="People stopped at the pre-test and after"
+            meta={`${stopped.length} ${stopped.length === 1 ? "person" : "people"}`}
+            open={stopsOpen}
+            onToggle={() => setStopsOpen((o) => !o)}
+          >
+            {stopped.length === 0 ? (
+              <p className="pt-4 text-sm text-[#5e5e57]">No one has been stopped after the screener.</p>
+            ) : (
+              <div className="-mx-5 overflow-x-auto">
+                <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+                      <th className="px-5 py-2.5 font-semibold">Participant</th>
+                      <th className="px-3 py-2.5 font-semibold">Arm</th>
+                      <th className="px-3 py-2.5 font-semibold">Reason</th>
+                      <th className="px-5 py-2.5 font-semibold">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stopped.map((p) => (
+                      <tr key={p.subjectId} className="border-t border-[#ecece8] align-top">
+                        <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{p.subjectId}</td>
+                        <td className="px-3 py-3 text-stone-700">{armLabel(p.arm)}</td>
+                        <td className="px-3 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {p.stop!.kinds.map((k) => (
+                              <Pill key={k} tone={k === "ai-use" ? "red" : k === "too-advanced" ? "amber" : "grey"}>
+                                {STOP_LABELS[k]}
+                              </Pill>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 text-stone-800">
+                          {stopDetails(p.stop!).map((line) => (
+                            <div key={line}>{line}</div>
+                          ))}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -1820,9 +2001,11 @@ export function DataQuality({
       <div id="ai-flags" className="mt-10 scroll-mt-6">
         <h3 className="text-lg font-semibold text-stone-900">AI-use flags</h3>
         <p className="mt-0.5 text-sm text-[#5e5e57]">
-          Eligible participants only. An answer is flagged if it has more than one
-          paste, or at least two more characters than keys pressed (a one-character
-          difference is a known tracker glitch and is ignored).
+          Participants who went on into the study only (anyone screened out or
+          stopped is under Screened out). From 4 Dec 2026, an answer is flagged if
+          more than 3 characters were pasted from outside the page, or more than 3
+          characters weren&rsquo;t typed, pasted or keypad-entered. Earlier answers: more
+          than one paste, or at least two more characters than keys pressed.
         </p>
         <div className="mt-1">
           <CsvLink href={flaggedHref}>Download flagged answers (CSV)</CsvLink>

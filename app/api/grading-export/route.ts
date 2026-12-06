@@ -225,7 +225,7 @@ export async function GET(req: NextRequest) {
           // rule as the dashboard's AI-use flags list.
           if (req.nextUrl.searchParams.get("flagged") === "1") {
             const eligible = new Set(
-              everyone.screeningOutcomes.people.filter((p) => p.outcome === "eligible").map((p) => p.subjectId)
+              everyone.screeningOutcomes.people.filter((p) => p.outcome === "eligible" && !p.stop).map((p) => p.subjectId)
             );
             report.rows = report.rows.filter(
               (r) => r.flagged === "yes" && eligible.has(String(r.participant_id))

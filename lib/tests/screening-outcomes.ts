@@ -13,6 +13,11 @@ import { parseTyping, TYPING_SUFFIX } from "@/lib/surveys/types";
  * Reasons come from the screening_completed event (failed_items / reasons, as
  * evaluateEligibility decided them at the time), so a later change to the rules
  * never rewrites why someone was turned away.
+ *
+ * Also who was stopped after the screener (`stop`): at the pre-test gate (AI
+ * use, minimal effort, already knowing the material — the `pretest_gate`
+ * event) or for leaving the study and coming back (`sitting_broken`). Again
+ * from what was logged at the time.
  */
 
 export type ScreenGroup = "high" | "low" | "ai";
@@ -43,6 +48,44 @@ export const SCREEN_GROUP_LABELS: Record<ScreenGroup, string> = {
   ai: "Possible AI use",
 };
 
+/** Why someone was stopped after the screener. */
+export type StopKind = "ai-use" | "low-effort" | "too-advanced" | "left-and-returned";
+
+export const STOP_LABELS: Record<StopKind, string> = {
+  "ai-use": "Possible AI use",
+  "low-effort": "Minimal effort",
+  "too-advanced": "Already knew the material",
+  "left-and-returned": "Left and came back",
+};
+
+/** One answer box the pre-test gate flagged for AI use. */
+export type StopField = {
+  qid: string;
+  /** Characters pasted from outside the page (0 for older records). */
+  outsidePastedChars: number;
+  /** Everything pasted or dropped in. */
+  insertedChars: number;
+  untypedChars: number;
+};
+
+export type Stop = {
+  /** When it happened. */
+  at: string;
+  /** One or more (e.g. AI use and minimal effort together). */
+  kinds: StopKind[];
+  /** The logged reason text. */
+  reasons: string[];
+  /** Pre-test gate details (null for a sitting break). */
+  aiFields: StopField[];
+  minutes: number | null;
+  writtenAvgChars: number | null;
+  scorePoints: number | null;
+  scoreMax: number | null;
+  /** Sitting breaks: how it was noticed, and the step they had reached. */
+  detected: string | null;
+  stage: string;
+};
+
 export type ScreeningPerson = {
   subjectId: string;
   /** When screening was submitted (latest attempt), or first seen if never. */
@@ -63,6 +106,13 @@ export type ScreeningPerson = {
   q5PastedChars: number;
   /** Keys pressed while answering Q5. */
   q5Keystrokes: number;
+  /**
+   * The exact Q5 AI-use flags, as logged at the time (e.g. "134 characters
+   * pasted from outside the page", "AI-style formatting (LaTeX)").
+   */
+  q5AiFlags: string[];
+  /** Stopped after the screener (pre-test gate or leaving the sitting), or null. */
+  stop: Stop | null;
   q5Text: string;
   /**
    * The instruction arm, once assigned. Arms are assigned when instruction
@@ -81,7 +131,11 @@ export type ScreeningPerson = {
 export type ScreeningOutcomes = {
   started: number;
   finished: number;
+  /** Passed the screener (including anyone stopped later; see `stopped`). */
   eligible: number;
+  /** Eligible, then stopped at the pre-test or for leaving and coming back. */
+  stopped: number;
+  byStop: { kind: StopKind; label: string; n: number }[];
   screenedOut: number;
   notFinished: number;
   /** Screened-out people per reason (one person can have several). */
@@ -103,6 +157,75 @@ const FURTHEST: [string, (l: LogDoc[]) => boolean][] = [
 ];
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** "q1a: 134 characters pasted from outside the page; LaTeX (possible AI use)" → its flags. */
+function q5Flags(reasons: string[]): string[] {
+  const line = reasons.find((r) => r.startsWith(`${AI_CHECK_ITEM}:`) && r.includes("possible AI use"));
+  if (!line) return [];
+  return line
+    .slice(AI_CHECK_ITEM.length + 1)
+    .replace(/\s*\(possible AI use\)\s*$/, "")
+    .split(";")
+    .map((f) => f.trim())
+    .filter(Boolean);
+}
+
+/** The latest stop after the screener, from the logged events. */
+function stopOf(sorted: LogDoc[]): Stop | null {
+  const event = [...sorted]
+    .reverse()
+    .find(
+      (d) =>
+        (d.event === "pretest_gate" && d.data?.passed === false) || d.event === "sitting_broken"
+    );
+  if (!event) return null;
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const reasons = Array.isArray(data.reasons) ? data.reasons.map(String) : [];
+  const before = sorted.filter((d) => (d.timestamp ?? "") < (event.timestamp ?? ""));
+  const stage = FURTHEST.find(([, reached]) => reached(before))![0];
+
+  if (event.event === "sitting_broken") {
+    return {
+      at: event.timestamp ?? "",
+      kinds: ["left-and-returned"],
+      reasons,
+      aiFields: [],
+      minutes: null,
+      writtenAvgChars: null,
+      scorePoints: null,
+      scoreMax: null,
+      detected: str(data.detected) || null,
+      stage,
+    };
+  }
+
+  const kinds: StopKind[] = [];
+  if (data.ai_use === true) kinds.push("ai-use");
+  if (data.low_effort === true) kinds.push("low-effort");
+  if (data.too_advanced === true) kinds.push("too-advanced");
+  const aiFields = (Array.isArray(data.ai_fields) ? data.ai_fields : []).map((f) => {
+    const x = (f ?? {}) as Record<string, unknown>;
+    return {
+      qid: str(x.qid),
+      outsidePastedChars: num(x.outsidePastedChars) ?? 0,
+      insertedChars: num(x.insertedChars) ?? 0,
+      untypedChars: num(x.untypedChars) ?? 0,
+    };
+  });
+  return {
+    at: event.timestamp ?? "",
+    kinds,
+    reasons,
+    aiFields,
+    minutes: num(data.minutes),
+    writtenAvgChars: num(data.written_avg_chars),
+    scorePoints: num(data.score_points),
+    scoreMax: num(data.score_max),
+    detected: null,
+    stage,
+  };
+}
 
 export function buildScreeningOutcomes(docs: LogDoc[]): ScreeningOutcomes {
   const bySubject = new Map<string, LogDoc[]>();
@@ -150,6 +273,9 @@ export function buildScreeningOutcomes(docs: LogDoc[]): ScreeningOutcomes {
       q5Chars: q5Text.length,
       q5PastedChars: typing.pastedChars + typing.droppedChars,
       q5Keystrokes: typing.keystrokes,
+      q5AiFlags: q5Flags(reasons),
+      // Only someone who passed the screener can be stopped later.
+      stop: data.eligible === true ? stopOf(sorted) : null,
       q5Text: q5Text.slice(0, 1500),
       pretestForm: typeof form === "string" ? form : null,
       ceilingHits: Array.isArray(data.ceiling_hits) ? data.ceiling_hits.map(String) : [],
@@ -169,10 +295,17 @@ export function buildScreeningOutcomes(docs: LogDoc[]): ScreeningOutcomes {
   people.sort((a, b) => a.at.localeCompare(b.at));
   const out = people.filter((p) => p.outcome === "screened-out");
 
+  const stopped = people.filter((p) => p.stop);
   return {
     started: people.length,
     finished: people.filter((p) => p.outcome !== "not-finished").length,
     eligible: people.filter((p) => p.outcome === "eligible").length,
+    stopped: stopped.length,
+    byStop: (Object.keys(STOP_LABELS) as StopKind[]).map((kind) => ({
+      kind,
+      label: STOP_LABELS[kind],
+      n: stopped.filter((p) => p.stop!.kinds.includes(kind)).length,
+    })),
     screenedOut: out.length,
     notFinished: people.filter((p) => p.outcome === "not-finished").length,
     byReason: Object.entries(SCREEN_REASONS).map(([item, { label, group }]) => ({
