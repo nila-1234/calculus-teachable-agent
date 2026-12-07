@@ -11,6 +11,8 @@ import { Fragment, useEffect, useState, type ComponentType, type ReactNode } fro
 import {
   BarChartIcon,
   CheckCircledIcon,
+  ExclamationTriangleIcon,
+  InfoCircledIcon,
   CheckIcon,
   ChevronDownIcon,
   ClipboardIcon,
@@ -1917,17 +1919,6 @@ function StopTable({ people, showReason }: { people: ScreeningPerson[]; showReas
   );
 }
 
-function CountedHeading({ title, n, children }: { title: string; n: number; children: ReactNode }) {
-  return (
-    <>
-      <h3 className="text-lg font-semibold text-stone-900">
-        {title} <span className="font-normal text-[#5e5e57]">· {n}</span>
-      </h3>
-      <p className="mt-0.5 text-sm text-[#5e5e57]">{children}</p>
-    </>
-  );
-}
-
 function Pill({ tone, children }: { tone: "red" | "grey" | "amber"; children: ReactNode }) {
   const cls =
     tone === "red"
@@ -2091,6 +2082,8 @@ export function DataQuality({
   const [whoOpen, setWhoOpen] = useState(false);
   const [stopsOpen, setStopsOpen] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
+  const [reasonOpen, setReasonOpen] = useState<string | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const people = outcomes.people;
   const eligible = people.filter((p) => p.outcome === "eligible");
   const eligibleSplit: Record<Arm, number> = {
@@ -2258,144 +2251,294 @@ export function DataQuality({
       </div>
 
       {/* ------------------------------------ Screened out at the screener */}
-      <div id="screened-out" className="mt-10 scroll-mt-6">
-        <CountedHeading title="Screened out at the screener" n={notContinued.length}>
-          Turned away by the screening questions, or left before finishing them. Reasons as logged at the time.
-        </CountedHeading>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          {REASON_CARDS.map((card) => (
-            <div key={card.group} className={`${CARD} p-5`}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[15px] font-semibold text-stone-900">{card.title}</p>
-                  <p className="mt-0.5 text-[13px] text-[#5e5e57]">{card.subtitle}</p>
-                </div>
-                <span className="text-[28px] font-bold leading-none text-stone-900">
-                  {out.filter((p) => p.groups.includes(card.group)).length}
-                </span>
-              </div>
-              <div className="mt-3 space-y-1 border-t border-[#ecece8] pt-3">
-                {card.checks
+      {/* ------------------------------------------- Participant screening */}
+      {/* One block for the three screen-out stages (2026-12-07 mockup). The
+          anchors screened-out / stopped-at-pretest / left-the-study stay on
+          their cards for the side menu. */}
+      <div className="mt-10">
+        <h3 className="text-[19px] font-semibold text-[#202124]">Participant screening</h3>
+        <p className="mt-0.5 text-sm text-[#5F6672]">Who was turned away or left, at each stage, and why.</p>
+
+        <div className={`${CARD} mt-4 grid divide-y divide-[#EDEEF0] sm:grid-cols-3 sm:divide-x sm:divide-y-0`}>
+          {[
+            {
+              label: "At the screener",
+              n: notContinued.length,
+              sub: `${out.length} screened out · ${notContinued.length - out.length} didn’t finish`,
+            },
+            { label: "At the pre-test", n: gateStopped.length, sub: "stopped by the pre-test checks" },
+            { label: "Left the study", n: leftAndReturned.length, sub: "after starting the pre-test" },
+          ].map((t) => (
+            <div key={t.label} className="px-5 py-4">
+              <p className="text-sm font-medium text-[#5F6672]">{t.label}</p>
+              <p className="mt-1 text-[30px] font-semibold leading-tight text-[#202124]">{t.n}</p>
+              <p className="text-[13px] text-[#5F6672]">{t.sub}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* ------------------------------------------- at the screener */}
+        <div id="screened-out" className={`${CARD} mt-4 scroll-mt-6 p-5 sm:p-6`}>
+          <div className="flex items-baseline justify-between gap-3">
+            <h4 className="text-[17px] font-semibold text-[#202124]">Screener outcomes</h4>
+            <span className="text-sm text-[#5F6672]">
+              {`${notContinued.length} ${notContinued.length === 1 ? "participant" : "participants"}`}
+            </span>
+          </div>
+          <p className="mt-0.5 text-sm text-[#5F6672]">
+            Turned away by the screening questions, or left before finishing them. Reasons as logged at the time.
+          </p>
+          <ul className="mt-4 space-y-1">
+            {[
+              ...REASON_CARDS.map((card) => ({
+                key: card.group as string,
+                title: card.title,
+                subtitle: card.subtitle,
+                n: out.filter((p) => p.groups.includes(card.group)).length,
+                checks: card.checks
                   .map((c) => ({ ...c, n: out.filter((p) => p.failedItems.includes(c.item)).length }))
-                  .filter((c) => !c.old || c.n > 0)
-                  .map((c) => (
-                    <div key={c.item} className="flex items-baseline justify-between gap-3 text-[13px]">
-                      <span className="text-stone-800">{c.label}</span>
-                      <span className="text-stone-900">{c.n}</span>
+                  .filter((c) => !c.old || c.n > 0),
+              })),
+              {
+                key: "not-finished",
+                title: "Didn’t finish screening",
+                subtitle: "Opened screening, then left",
+                n: notContinued.length - out.length,
+                checks: [],
+              },
+            ].map((r) => {
+              const share = notContinued.length ? r.n / notContinued.length : 0;
+              const isOpen = reasonOpen === r.key;
+              const canOpen = r.checks.length > 0;
+              return (
+                <li key={r.key}>
+                  <button
+                    type="button"
+                    aria-expanded={canOpen ? isOpen : undefined}
+                    disabled={!canOpen}
+                    onClick={() => setReasonOpen(isOpen ? null : r.key)}
+                    className="w-full rounded-lg py-2 text-left enabled:hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="text-[15px] font-medium text-[#202124]">
+                        {r.title}
+                        <span className="ml-2 text-[13px] font-normal text-[#5F6672]">{r.subtitle}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2 text-sm">
+                        <span className="font-semibold text-[#202124]">{r.n}</span>
+                        <span className="w-12 text-right text-[#5F6672]">{`${(share * 100).toFixed(1)}%`}</span>
+                        <ChevronDownIcon
+                          className={`h-4 w-4 text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : ""} ${
+                            canOpen ? "" : "invisible"
+                          }`}
+                        />
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block h-2 rounded-full bg-[#EDEEF0]" aria-hidden>
+                      <span className="block h-2 rounded-full bg-[#7C8594]" style={{ width: `${share * 100}%` }} />
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="mb-2 space-y-1 rounded-lg bg-[#FAFAF8] px-4 py-3">
+                      {r.checks.map((c) => (
+                        <div key={c.item} className="flex items-baseline justify-between gap-3 text-[13px]">
+                          <span className="text-[#202124]">{c.label}</span>
+                          <span className="font-semibold text-[#202124]">{c.n}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 flex items-center gap-1.5 text-[13px] text-[#5F6672]">
+            <InfoCircledIcon className="h-3.5 w-3.5 shrink-0" />
+            One person can fail several checks, so the reasons can add up to more than the total.
+          </p>
+
+          <div className="mt-4 border-t border-[#EDEEF0] pt-3">
+            <button
+              type="button"
+              aria-expanded={whoOpen}
+              onClick={() => setWhoOpen((o) => !o)}
+              className="flex w-full items-center justify-between gap-3 rounded-lg py-1.5 text-left text-sm font-medium text-[#202124] hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+            >
+              <span className="flex items-center gap-2">
+                <PersonIcon className="h-4 w-4 text-[#5F6672]" />
+                {whoOpen ? "Hide participant records" : "View participant records"}
+              </span>
+              <ChevronDownIcon className={`h-4 w-4 text-[#5F6672] transition-transform ${whoOpen ? "rotate-180" : "-rotate-90"}`} />
+            </button>
+            {whoOpen &&
+              (notContinued.length === 0 ? (
+                <p className="pt-3 text-sm text-[#5F6672]">Everyone who opened screening passed it.</p>
+              ) : (
+                <div id="who-didnt-continue" className="-mx-5 mt-2 overflow-x-auto sm:-mx-6">
+                  <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="bg-[#FAFAF8] text-[12px] text-[#5F6672]">
+                        <th className="px-5 py-2.5 font-semibold sm:px-6">Participant</th>
+                        <th className="px-3 py-2.5 font-semibold">Outcome</th>
+                        <th className="px-5 py-2.5 font-semibold sm:px-6">Why</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {notContinued.map((p) => (
+                        <tr key={p.subjectId} className="border-t border-[#EDEEF0] align-top">
+                          <td className="px-5 py-3 font-mono text-[13px] text-[#202124] sm:px-6">{p.subjectId}</td>
+                          <td className="px-3 py-3">
+                            {p.outcome === "screened-out" ? (
+                              <Pill tone="red">Screened out</Pill>
+                            ) : (
+                              <Pill tone="grey">Did not finish</Pill>
+                            )}
+                          </td>
+                          <td className="px-5 py-3 text-[#202124] sm:px-6">{whyText(p)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+          </div>
+        </div>
+
+        {/* ------------------------------ at the pre-test, and left the study */}
+        {[
+          {
+            id: "stopped-at-pretest",
+            title: "Pre-test screening",
+            people: gateStopped,
+            none: "No participants screened out.",
+            some: `Stopped by the pre-test checks: ${countBy(gateStopped)}`,
+            open: stopsOpen,
+            setOpen: setStopsOpen,
+            body: (
+              <>
+                <div className="space-y-1 py-3">
+                  {STOP_CARDS.map((card) => (
+                    <div key={card.kind} className="flex items-baseline justify-between gap-3 text-[13px]">
+                      <span className="text-[#202124]">
+                        {STOP_LABELS[card.kind]}
+                        <span className="ml-2 text-[#5F6672]">{card.subtitle}</span>
+                      </span>
+                      <span className="font-semibold text-[#202124]">
+                        {gateStopped.filter((p) => p.stop!.kinds.includes(card.kind)).length}
+                      </span>
                     </div>
                   ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-2 text-[12px] text-[#5e5e57]">
-          One person can fail several checks, so groups can add up to more than the
-          number screened out.
-        </p>
-
-        <div className="mt-4">
-          <Collapsible
-            id="who-didnt-continue"
-            title="People"
-            meta={`${notContinued.length} ${notContinued.length === 1 ? "person" : "people"}`}
-            open={whoOpen}
-            onToggle={() => setWhoOpen((o) => !o)}
-          >
-            {notContinued.length === 0 ? (
-              <p className="pt-4 text-sm text-[#5e5e57]">Everyone who opened screening passed it.</p>
-            ) : (
-              <div className="-mx-5 overflow-x-auto">
-                <table className="w-full min-w-[620px] border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                      <th className="px-5 py-2.5 font-semibold">Participant</th>
-                      <th className="px-3 py-2.5 font-semibold">Outcome</th>
-                      <th className="px-5 py-2.5 font-semibold">Why</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {notContinued.map((p) => (
-                      <tr key={p.subjectId} className="border-t border-[#ecece8] align-top">
-                        <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{p.subjectId}</td>
-                        <td className="px-3 py-3">
-                          {p.outcome === "screened-out" ? (
-                            <Pill tone="red">Screened out</Pill>
-                          ) : (
-                            <Pill tone="grey">Did not finish</Pill>
-                          )}
-                        </td>
-                        <td className="px-5 py-3 text-stone-800">{whyText(p)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Collapsible>
-        </div>
-
-      </div>
-
-      {/* -------------------------------------- Screened out at the pre-test */}
-      <div id="stopped-at-pretest" className="mt-10 scroll-mt-6">
-        <CountedHeading title="Screened out at the pre-test" n={gateStopped.length}>
-          Passed the screener, then stopped by the pre-test checks when they finished the pre-test.
-        </CountedHeading>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          {STOP_CARDS.map((card) => (
-            <div key={card.kind} className={`${CARD} p-5`}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[15px] font-semibold text-stone-900">{STOP_LABELS[card.kind]}</p>
-                  <p className="mt-0.5 text-[13px] text-[#5e5e57]">{card.subtitle}</p>
+                  <p className="pt-1 text-[12px] text-[#5F6672]">One person can be stopped for two reasons at once.</p>
                 </div>
-                <span className="text-[28px] font-bold leading-none text-stone-900">
-                  {gateStopped.filter((p) => p.stop!.kinds.includes(card.kind)).length}
+                <StopTable people={gateStopped} showReason />
+              </>
+            ),
+          },
+          {
+            id: "left-the-study",
+            title: "Left the study",
+            people: leftAndReturned,
+            none: "No one left after starting the pre-test.",
+            some: "Started the pre-test, then left and came back in a new tab or browser. The study is one sitting, so it ended there.",
+            open: leftOpen,
+            setOpen: setLeftOpen,
+            body: <StopTable people={leftAndReturned} showReason={false} />,
+          },
+        ].map((s) => {
+          const any = s.people.length > 0;
+          return (
+            <div key={s.id} id={s.id} className={`${CARD} mt-4 scroll-mt-6`}>
+              <button
+                type="button"
+                disabled={!any}
+                aria-expanded={any ? s.open : undefined}
+                onClick={() => s.setOpen((o: boolean) => !o)}
+                className="flex w-full items-center gap-3 rounded-xl px-5 py-4 text-left enabled:hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+              >
+                {any ? (
+                  <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-[#A16207]" />
+                ) : (
+                  <CheckCircledIcon className="h-4 w-4 shrink-0 text-[#5F6672]" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[16px] font-semibold text-[#202124]">{s.title}</span>
+                  <span className="block text-[13px] text-[#5F6672]">{any ? s.some : s.none}</span>
                 </span>
-              </div>
+                <span className="text-[22px] font-semibold text-[#202124]">{s.people.length}</span>
+                <ChevronDownIcon
+                  className={`h-4 w-4 text-[#5F6672] transition-transform ${s.open ? "rotate-180" : ""} ${any ? "" : "invisible"}`}
+                />
+              </button>
+              {any && s.open && <div className="border-t border-[#EDEEF0] px-5 pb-5">{s.body}</div>}
             </div>
-          ))}
-        </div>
-        <p className="mt-2 text-[12px] text-[#5e5e57]">
-          One person can be stopped for two reasons at once (e.g. AI use and minimal effort).
-        </p>
-        <div className="mt-4">
-          <Collapsible
-            id="stopped-at-pretest-people"
-            title="People"
-            meta={`${gateStopped.length} ${gateStopped.length === 1 ? "person" : "people"}`}
-            open={stopsOpen}
-            onToggle={() => setStopsOpen((o) => !o)}
-          >
-            {gateStopped.length === 0 ? (
-              <p className="pt-4 text-sm text-[#5e5e57]">No one has been stopped at the pre-test.</p>
-            ) : (
-              <StopTable people={gateStopped} showReason />
-            )}
-          </Collapsible>
-        </div>
-      </div>
+          );
+        })}
 
-      {/* --------------------------------------------------- Left the study */}
-      <div id="left-the-study" className="mt-10 scroll-mt-6">
-        <CountedHeading title="Left the study" n={leftAndReturned.length}>
-          Started the pre-test, then closed the study before finishing it. It has to be done in one
-          sitting, so their study ended there.
-        </CountedHeading>
-        <div className="mt-4">
-          <Collapsible
-            id="left-the-study-people"
-            title="People"
-            meta={`${leftAndReturned.length} ${leftAndReturned.length === 1 ? "person" : "people"}`}
-            open={leftOpen}
-            onToggle={() => setLeftOpen((o) => !o)}
+        {/* ------------------------------------------- rules */}
+        <div className="mt-4 border-t border-[#E2E4E7] pt-2">
+          <button
+            type="button"
+            aria-expanded={rulesOpen}
+            onClick={() => setRulesOpen((o) => !o)}
+            className="flex w-full items-center gap-3 rounded-lg py-2 text-left hover:bg-[#EAEAE6]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
           >
-            {leftAndReturned.length === 0 ? (
-              <p className="pt-4 text-sm text-[#5e5e57]">No one has left the study.</p>
-            ) : (
-              <StopTable people={leftAndReturned} showReason={false} />
-            )}
-          </Collapsible>
+            <ReaderIcon className="h-4 w-4 shrink-0 text-[#5F6672]" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium text-[#202124]">Screening rules and methodology</span>
+              <span className="block text-[13px] text-[#5F6672]">Current and earlier eligibility criteria</span>
+            </span>
+            <ChevronDownIcon className={`h-4 w-4 text-[#5F6672] transition-transform ${rulesOpen ? "rotate-180" : ""}`} />
+          </button>
+          {rulesOpen && (
+            <div className={`${CARD} mt-2 space-y-4 p-5 text-sm leading-6 text-[#202124]`}>
+              <div>
+                <p className="font-semibold">At the screener</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  <li>
+                    <b className="font-medium">Too advanced:</b>{" "}reports Calculus II or beyond, or 3+ calculus courses,{" "}
+                    <i>and</i>{" "}answers the worked problem (Q5) fully correctly. Earlier runs screened out on either
+                    self-report alone (the &ldquo;old rule&rdquo; rows).
+                  </li>
+                  <li>
+                    <b className="font-medium">Not ready:</b>{" "}the algebra check or the power-rule check is wrong.
+                  </li>
+                  <li>
+                    <b className="font-medium">Possible AI use:</b>{" "}in Q5, text pasted from outside the page, more than
+                    3 characters that weren&rsquo;t typed, or AI-style formatting.
+                  </li>
+                </ul>
+              </div>
+              <div>
+                <p className="font-semibold">At the pre-test (checked on &ldquo;Finish test&rdquo;)</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  <li>
+                    <b className="font-medium">AI use:</b>{" "}a paste or drop of more than 3 characters from outside the
+                    page (even if deleted), or more than 3 characters that weren&rsquo;t typed. Copying from the page is
+                    allowed.
+                  </li>
+                  <li>
+                    <b className="font-medium">Minimal effort:</b>{" "}under 5 minutes <i>and</i>{" "}the three written
+                    explanations averaging under 30 characters.
+                  </li>
+                  <li>
+                    <b className="font-medium">Already knew the material:</b>{" "}90% or more on the pre-test&rsquo;s own
+                    questions (19 of 21). If grading fails twice, the participant is let through.
+                  </li>
+                </ul>
+              </div>
+              <div>
+                <p className="font-semibold">One sitting</p>
+                <p className="mt-1">
+                  From &ldquo;Start the test&rdquo; to the post-survey, closing the study and coming back in a new tab
+                  or browser ends it. A reload is fine.
+                </p>
+              </div>
+              <p className="text-[13px] text-[#5F6672]">
+                Every stop sends the participant to the screen-out page, with the Prolific screen-out code for real
+                Prolific participants.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
