@@ -10,7 +10,7 @@ import {
   type ChatData,
   type TranscriptPerson,
 } from "@/components/instructor/study-dashboard";
-import { ChartCard, Swatch } from "@/components/instructor/dashboard-ui";
+import { ChartCard, MetricCard, SegmentedControl, Swatch } from "@/components/instructor/dashboard-ui";
 import {
   CATEGORY_LABELS,
   plainMath,
@@ -18,6 +18,7 @@ import {
   type Step1Attempt,
 } from "@/lib/tests/question-analysis";
 import type {
+  HardSpot,
   ChatExplanation,
   InstructionAnalysis,
   LessonQuestionRow,
@@ -381,76 +382,8 @@ function Step1Table({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] })
   );
 }
 
-function RubricTable({ rubric }: { rubric: InstructionAnalysis["agent"]["rubric"] }) {
-  return (
-    <div className={`${CARD} mt-3 overflow-x-auto`}>
-      <table className="w-full min-w-[560px] border-collapse text-left text-sm">
-        <thead>
-          <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-            <th className="px-5 py-2.5 font-semibold">Criterion</th>
-            <th className={TH}>Belongs in the rubric?</th>
-            <th className={TH}>Decided right on 1st submit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...rubric.rows]
-            .sort((a, b) => (a.rightFirst ?? 1) - (b.rightFirst ?? 1))
-            .map((r) => (
-              <tr key={r.criterionId} className="border-t border-[#ecece8]">
-                <td className="px-5 py-2.5 text-stone-900">{r.label}</td>
-                <td className={TD}>{r.essential ? "Yes (include)" : "No (exclude)"}</td>
-                <td className={`${TD} font-semibold text-stone-900`}>
-                  {pct(r.rightFirst)} <span className="font-normal text-[#6b6b63]">of {r.n}</span>
-                </td>
-              </tr>
-            ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 /** Step 3, one card per AI student: grading it right first, and its two hardest decisions. */
-function AiStudentCards({ students }: { students: InstructionAnalysis["agent"]["aiStudents"] }) {
-  if (!students.some((s) => s.decisions)) return <p className="mt-3 text-sm text-[#5e5e57]">No grading yet.</p>;
-  return (
-    <div className="mt-3 grid gap-4 md:grid-cols-3">
-      {students.map((s) => (
-        <div key={s.answer} className={`${CARD} p-5`}>
-          <p className="text-[15px] font-semibold text-stone-900">{s.answer}</p>
-          <p className="text-[12px] text-[#6b6b63]">
-            {s.failsCriteria === 0
-              ? "Fully correct answer"
-              : `Answer with mistakes: fails ${s.failsCriteria} of ${s.totalCriteria} criteria`}
-          </p>
-          <p className="mt-3 text-[26px] font-bold leading-none text-stone-900">{pct(s.rightFirst)}</p>
-          <p className="mt-1 text-[12px] text-[#5e5e57]">of grading decisions right on the 1st try</p>
-          <p className="mt-2 text-[12px] text-[#6b6b63]">
-            Tutor asked them to explain {pct(s.questioned)} · answer shown {pct(s.revealed)}
-          </p>
-          <div className="mt-3 border-t border-[#ecece8] pt-3">
-            <p className="text-[12px] font-semibold text-stone-900">Hardest decisions</p>
-            {s.hardest.length === 0 ? (
-              <p className="mt-1 text-[13px] text-[#5e5e57]">None got wrong yet.</p>
-            ) : (
-              <ul className="mt-1 space-y-1.5 text-[13px]">
-                {s.hardest.map((h) => (
-                  <li key={`${h.criterionId}-${h.decision}`}>
-                    <span className="text-stone-900">{h.criterion}</span>
-                    <span className="text-[#5e5e57]"> · {h.decision === "status" ? "pass or fail" : "which step"}</span>
-                    <span className="block text-[12px] text-[#8a2b2b]">
-                      {Math.round((h.wrongFirst ?? 0) * h.n)} of {h.n} wrong on the 1st try
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** Step 3 explanations, one dropdown per participant, in the order they wrote them. */
 function ChatExplanationList({ list }: { list: ChatExplanation[] }) {
@@ -565,6 +498,255 @@ function LessonTable({ rows }: { rows: LessonQuestionRow[] }) {
 
 /* ----------------------------------------------------------------- page -- */
 
+/** Short criterion names for charts (full wording on hover). */
+const SHORT_CRITERION: Record<string, string> = {
+  derivative: "Compute derivative",
+  "critical-value": "Find critical value",
+  "dimensions-area": "Compute y and area",
+  "maximum-justification": "Justify maximum",
+  "requirement-check": "Evaluate requirement",
+  "second-derivative": "Second derivative",
+  "graph-check": "Graph verification",
+};
+const shortCriterion = (id: string, label: string) => SHORT_CRITERION[id] ?? plainMath(label);
+
+const AGENT_COLOR = ARMS.find((a) => a.key === "agent")!.color;
+
+/** A labelled bar for a share (0–1), with the % on the right. */
+function ShareBar({ label, title, value, color = AGENT_COLOR }: { label: string; title?: string; value: number | null; color?: string }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,180px)_minmax(0,1fr)_44px] items-center gap-3 py-1" title={title}>
+      <span className="truncate text-[13px] text-[#202124]">{label}</span>
+      <div className="h-2 rounded-full bg-[#EDEEF0]" aria-hidden>
+        {value != null && <div className="h-2 rounded-full" style={{ width: `${value * 100}%`, background: color }} />}
+      </div>
+      <span className="text-right text-[13px] font-semibold text-[#202124]">{pct(value)}</span>
+    </div>
+  );
+}
+
+/** n-weighted share of rows right on the first submit. */
+const weightedRight = (rows: { n: number; rightFirst: number | null }[]) => {
+  const ok = rows.filter((r) => r.rightFirst != null && r.n > 0);
+  const n = ok.reduce((s, r) => s + r.n, 0);
+  return n ? ok.reduce((s, r) => s + r.rightFirst! * r.n, 0) / n : null;
+};
+
+/** Step 2: four headline numbers, then each criterion's first-submit accuracy. */
+function RubricSummary({ rubric }: { rubric: InstructionAnalysis["agent"]["rubric"] }) {
+  const include = rubric.rows.filter((r) => r.essential);
+  const exclude = rubric.rows.filter((r) => !r.essential);
+  return (
+    <div className="mt-3 space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Perfect first submit" value={pct(rubric.perfectFirst)} sub="every criterion right" />
+        <MetricCard
+          label="Mean submissions"
+          value={rubric.submitsPerPerson == null ? "—" : rubric.submitsPerPerson.toFixed(1)}
+          sub="per participant"
+        />
+        <MetricCard label="Correct inclusions" value={pct(weightedRight(include))} sub="on the first submit" />
+        <MetricCard label="Correct exclusions" value={pct(weightedRight(exclude))} sub="on the first submit" />
+      </div>
+      <ChartCard title="Criterion-level accuracy" subtitle="Share deciding each criterion right on the first submit.">
+        {[
+          { title: "Criteria to include", rows: include },
+          { title: "Criteria to exclude", rows: exclude },
+        ].map((g, i) => (
+          <div key={g.title} className={i ? "mt-4 border-t border-[#EDEEF0] pt-4" : ""}>
+            <p className="mb-1 text-[13px] font-medium text-[#5F6672]">{g.title}</p>
+            {g.rows.map((r) => (
+              <ShareBar
+                key={r.criterionId}
+                label={shortCriterion(r.criterionId, r.label)}
+                title={`${plainMath(r.label)} · ${r.n} ${r.n === 1 ? "person" : "people"}`}
+                value={r.rightFirst}
+              />
+            ))}
+          </div>
+        ))}
+      </ChartCard>
+    </div>
+  );
+}
+
+/** Step 3: one card per AI student, with how often grading it went right first. */
+function AiStudentTiles({ students }: { students: InstructionAnalysis["agent"]["aiStudents"] }) {
+  return (
+    <div className="mt-3 grid gap-3 md:grid-cols-3">
+      {students.map((s) => (
+        <div key={s.answer} className={`${CARD} p-5`}>
+          <p className="text-[15px] font-semibold text-[#202124]">{s.answer}</p>
+          <p className="text-[13px] text-[#5F6672]">
+            {s.failsCriteria === 0
+              ? "Correct response"
+              : `${s.failsCriteria} failed ${s.failsCriteria === 1 ? "criterion" : "criteria"} of ${s.totalCriteria}`}
+          </p>
+          <p className="mt-3 text-[28px] font-semibold leading-none text-[#202124]">{pct(s.rightFirst)}</p>
+          <div className="mt-2 h-2 rounded-full bg-[#EDEEF0]" aria-hidden>
+            {s.rightFirst != null && (
+              <div className="h-2 rounded-full" style={{ width: `${s.rightFirst * 100}%`, background: AGENT_COLOR }} />
+            )}
+          </div>
+          <p className="mt-1.5 text-[13px] text-[#5F6672]">
+            Grading accuracy · {s.decisions} {s.decisions === 1 ? "decision" : "decisions"}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type MatrixView = "all" | "placement" | "status";
+
+/** Sequential cell colour for a share right first: light (hard) → dark (easy). */
+function cellStyle(v: number | null) {
+  if (v == null) return { background: "#F5F5F3", color: "#5F6672" };
+  const light = [232, 240, 236];
+  const dark = [47, 98, 77];
+  const mix = light.map((c, i) => Math.round(c + (dark[i] - c) * v));
+  return { background: `rgb(${mix.join(",")})`, color: v > 0.55 ? "#FFFFFF" : "#202124" };
+}
+
+/** Criterion × AI student: share of grading decisions right on the first try. */
+function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: string[] }) {
+  const [view, setView] = useState<MatrixView>("all");
+  // In the rubric's order (as in Step 2); any criterion not listed goes last.
+  const order = Object.keys(SHORT_CRITERION);
+  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+  const criteria = [...new Map(spots.map((s) => [s.criterionId, s.criterion])).entries()].sort(
+    ([a], [b]) => rank(a) - rank(b)
+  );
+  const cell = (answer: string, criterionId: string) => {
+    const list = spots.filter(
+      (s) => s.answer === answer && s.criterionId === criterionId && (view === "all" || s.decision === view) && s.n > 0
+    );
+    const n = list.reduce((a, s) => a + s.n, 0);
+    if (!n || list.some((s) => s.wrongFirst == null)) return { v: null, n };
+    return { v: list.reduce((a, s) => a + (1 - s.wrongFirst!) * s.n, 0) / n, n };
+  };
+  const grid = { gridTemplateColumns: `minmax(120px,1.2fr) repeat(${students.length}, minmax(64px,1fr))` };
+  return (
+    <ChartCard
+      title="Grading difficulty matrix"
+      subtitle="Share of grading decisions right on the first try. Darker = easier."
+      actions={
+        <SegmentedControl
+          label="Decision type"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "all", label: "All decisions" },
+            { value: "placement", label: "Step identification" },
+            { value: "status", label: "Pass/fail" },
+          ]}
+        />
+      }
+    >
+      <div className="overflow-x-auto">
+        <div className="min-w-[440px]">
+          <div className="grid gap-1.5 pb-1.5 text-[12px] font-semibold text-[#5F6672]" style={grid}>
+            <span>Criterion</span>
+            {students.map((s) => (
+              <span key={s} className="text-center">
+                {s}
+              </span>
+            ))}
+          </div>
+          {criteria.map(([id, label]) => (
+            <div key={id} className="grid items-center gap-1.5 py-0.5" style={grid}>
+              <span className="truncate text-[13px] text-[#202124]" title={plainMath(label)}>
+                {shortCriterion(id, label)}
+              </span>
+              {students.map((s) => {
+                const { v, n } = cell(s, id);
+                return (
+                  <span
+                    key={s}
+                    title={`${s} · ${plainMath(label)}: ${v == null ? "no decisions" : `${pct(v)} right first`} (${n} ${n === 1 ? "decision" : "decisions"})`}
+                    className="rounded-md py-2 text-center text-[13px] font-semibold"
+                    style={cellStyle(v)}
+                  >
+                    {v == null ? "—" : pct(v)}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="mt-3 text-[12px] text-[#5F6672]">
+        Step identification: which step of the answer the criterion applies to. Pass/fail: whether the answer meets it.
+      </p>
+    </ChartCard>
+  );
+}
+
+/** How often the tutor asked for an explanation, or showed the answer, per AI student. */
+function TutorAssistance({ students }: { students: InstructionAnalysis["agent"]["aiStudents"] }) {
+  const ASK = "#F0B474";
+  const SHOWN = "#A35A12";
+  return (
+    <ChartCard
+      title="Tutor assistance"
+      subtitle="Share of grading decisions where the tutor asked them to explain, or showed the answer."
+    >
+      <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-[#5F6672]">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-[3px]" style={{ background: ASK }} /> Asked to explain
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-[3px]" style={{ background: SHOWN }} /> Answer shown
+        </span>
+      </div>
+      <div className="space-y-3">
+        {students.map((s) => (
+          <div key={s.answer}>
+            <p className="text-[14px] font-medium text-[#202124]">{s.answer}</p>
+            <ShareBar label="Asked to explain" value={s.questioned} color={ASK} />
+            <ShareBar label="Answer shown" value={s.revealed} color={SHOWN} />
+          </div>
+        ))}
+      </div>
+    </ChartCard>
+  );
+}
+
+/** Chat explanations: how many, from how many people, and the share that is real reasoning. */
+function ExplanationQuality({ list }: { list: ChatExplanation[] }) {
+  const coded = list.filter((e) => e.category);
+  const count = (c: ExplanationCategory) => coded.filter((e) => e.category === c).length;
+  const real = coded.length ? count("reasoning") / coded.length : null;
+  return (
+    <ChartCard
+      title="Explanation quality"
+      subtitle="What participants wrote when the tutor asked them to explain a grading decision."
+    >
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          ["Explanations", String(list.length)],
+          ["Participants", String(new Set(list.map((e) => e.subjectId)).size)],
+          ["Real reasoning", pct(real)],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <p className="text-[13px] text-[#5F6672]">{label}</p>
+            <p className="mt-0.5 text-[28px] font-semibold leading-tight text-[#202124]">{value}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-[#EDEEF0]" aria-hidden>
+        {real != null && <div style={{ width: `${real * 100}%`, background: CATEGORY_FILL.reasoning }} />}
+      </div>
+      <p className="mt-2 text-[13px] text-[#5F6672]">
+        {coded.length
+          ? CATEGORIES.map((c) => `${count(c)} ${CATEGORY_LABELS[c].toLowerCase()}`).join(" · ")
+          : "Not coded yet: use “Code explanations” above."}
+        {coded.length > 0 && coded.length < list.length && ` · ${list.length - coded.length} not coded yet`}
+      </p>
+    </ChartCard>
+  );
+}
+
 export function InstructionSection({
   instruction,
   chat,
@@ -658,43 +840,44 @@ export function InstructionSection({
         <QualityLegend />
 
         <StepHeading id="instr-step2" title="Step 2 · Build the rubric">
-          Include or exclude each criterion. {pct(agent.rubric.perfectFirst)} got every criterion right on the first
-          submit; {agent.rubric.submitsPerPerson == null ? "—" : agent.rubric.submitsPerPerson.toFixed(1)} submits per
-          person.
+          Include or exclude each criterion, then submit; resubmit until every decision is right.
         </StepHeading>
-        <RubricTable rubric={agent.rubric} />
+        <RubricSummary rubric={agent.rubric} />
 
         <StepHeading id="instr-step3" title="Step 3 · Grade the AI students">
           For each AI student&rsquo;s answer, participants decide, criterion by criterion, which step it applies to and
-          whether it passes. How often they got those decisions right on the first try, and which ones were hardest.
+          whether it passes.
         </StepHeading>
-        <AiStudentCards students={agent.aiStudents} />
-        <div className="mt-4 flex flex-wrap items-center gap-4">
-          <span className="text-[13px] font-semibold text-stone-900">Their explanations in the chat</span>
-          <QualityBar categories={agent.chatExplanations.map((e) => e.category)} />
-        </div>
-        <div className="mt-3 space-y-3">
-          <Collapsible
-            id="instr-step3-explanations"
-            title="Every explanation, by person"
-            meta={`${new Set(agent.chatExplanations.map((e) => e.subjectId)).size} people · ${agent.chatExplanations.length} explanations`}
-            open={chatOpen}
-            onToggle={() => setChatOpen((o) => !o)}
-          >
-            <ChatExplanationList list={agent.chatExplanations} />
-          </Collapsible>
-          {chat && (
+        {agent.aiStudents.some((x) => x.decisions) ? (
+          <div className="space-y-4">
+            <AiStudentTiles students={agent.aiStudents} />
+            <GradingMatrix spots={agent.hardSpots} students={agent.aiStudents.map((x) => x.answer)} />
+            <TutorAssistance students={agent.aiStudents} />
+            <ExplanationQuality list={agent.chatExplanations} />
             <Collapsible
-              id="chat-logs"
-              title="Engagement, judged explanations and transcripts"
-              meta="per participant"
-              open={chatDetailOpen}
-              onToggle={() => setChatDetailOpen((o) => !o)}
+              id="instr-explorer"
+              title="Participant explorer"
+              meta="every explanation, engagement and transcripts, per person"
+              open={chatOpen}
+              onToggle={() => setChatOpen((o) => !o)}
             >
-              <ChatLogsSection chat={chat} transcripts={transcripts} />
+              <div className="space-y-3 pt-4">
+                <Collapsible
+                  id="instr-step3-explanations"
+                  title="Every explanation, by person"
+                  meta={`${new Set(agent.chatExplanations.map((e) => e.subjectId)).size} people · ${agent.chatExplanations.length} explanations`}
+                  open={chatDetailOpen}
+                  onToggle={() => setChatDetailOpen((o) => !o)}
+                >
+                  <ChatExplanationList list={agent.chatExplanations} />
+                </Collapsible>
+                {chat && <ChatLogsSection chat={chat} transcripts={transcripts} />}
+              </div>
             </Collapsible>
-          )}
-        </div>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-[#5F6672]">No grading yet.</p>
+        )}
       </ArmBlock>
 
       {/* ------------------------------------------------------ control arm */}
