@@ -10,7 +10,10 @@ import {
   type ChatData,
   type TranscriptPerson,
 } from "@/components/instructor/study-dashboard";
+import { ChevronDownIcon } from "@radix-ui/react-icons";
+import MathDisplay from "@/components/math-display";
 import { ChartCard, MetricCard, SegmentedControl, Swatch } from "@/components/instructor/dashboard-ui";
+import { LESSON_SHORT_NAMES } from "@/lib/lessons/short-names";
 import {
   CATEGORY_LABELS,
   plainMath,
@@ -434,67 +437,6 @@ const short = (text: string, n = 90) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
-function LessonTable({ rows }: { rows: LessonQuestionRow[] }) {
-  const [open, setOpen] = useState<string | null>(null);
-  return (
-    <div className="-mx-5 overflow-x-auto">
-      <table className="w-full min-w-[820px] border-collapse text-left text-sm">
-        <thead>
-          <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-            <th className="px-5 py-2.5 font-semibold">#</th>
-            <th className={TH}>Question</th>
-            <th className={TH}>Type</th>
-            <th className={TH}>Time</th>
-            <th className={TH}>Right on 1st try</th>
-            <th className={TH}>Tries</th>
-            <th className={TH}>Hint opened</th>
-            <th className={TH}>Most common wrong answer</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((q) => {
-            const key = `${q.lesson}-${q.itemId}`;
-            const isOpen = open === key;
-            return (
-              <Fragment key={key}>
-                <tr
-                  className="cursor-pointer border-t border-[#ecece8] align-top hover:bg-[#fafaf8]"
-                  onClick={() => setOpen(isOpen ? null : key)}
-                  title="Click for every answer given"
-                >
-                  <td className="px-5 py-2.5 text-[#6b6b63]">{q.number}</td>
-                  <td className={`${TD} text-stone-900`}>{short(q.prompt)}</td>
-                  <td className={TD}>{q.kind === "short" ? "Short answer" : q.kind === "choice" ? "Choice" : q.kind || "—"}</td>
-                  <td className={TD}>{fmtDuration(q.medianSeconds)}</td>
-                  <td className={`${TD} font-semibold text-stone-900`}>{pct(q.rightFirst)}</td>
-                  <td className={TD}>{q.meanTries == null ? "—" : q.meanTries.toFixed(1)}</td>
-                  <td className={TD}>{q.hintShare == null ? <span className="text-[#b9b9b2]">no hint</span> : pct(q.hintShare)}</td>
-                  <td className={`${TD} text-[13px]`}>{q.topWrong ? `${short(q.topWrong.response, 40)} (${q.topWrong.n}×)` : "—"}</td>
-                </tr>
-                {isOpen && (
-                  <tr className="bg-[#fafaf8]">
-                    <td colSpan={8} className="px-5 py-3">
-                      <p className="text-[13px] text-stone-800">{plainMath(q.prompt)}</p>
-                      <ul className="mt-2 space-y-0.5 text-[13px]">
-                        {q.answers.map((a) => (
-                          <li key={a.response} className="flex gap-3">
-                            <span className={a.correct ? "text-lime-700" : "text-[#8a2b2b]"}>{a.correct ? "✓" : "✗"}</span>
-                            <span className="flex-1 text-stone-800">{a.response || "(blank)"}</span>
-                            <span className="text-[#5e5e57]">{a.n}×</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 /* ----------------------------------------------------------------- page -- */
 
@@ -747,6 +689,243 @@ function ExplanationQuality({ list }: { list: ChatExplanation[] }) {
   );
 }
 
+/* ----------------------------------------------------------- control arm -- */
+
+const CONTROL_COLOR = ARMS.find((a) => a.key === "lesson")!.color;
+
+/** "Circular playground optimization", or the prompt shortened if the id has no name. */
+const questionName = (q: LessonQuestionRow) => LESSON_SHORT_NAMES[q.itemId] ?? short(q.prompt, 60);
+/** "L1 · Q5" */
+const questionRef = (q: LessonQuestionRow) => `L${q.lesson.replace(/\D/g, "")} · Q${q.number}`;
+/** Under half right on the first try reads as a miss. */
+const accuracyColor = (v: number | null) => (v != null && v < 0.5 ? "#B91C1C" : "#202124");
+
+/** A small native select, styled to match the segmented controls. */
+function Select<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+}) {
+  return (
+    <label className="relative inline-flex items-center">
+      <span className="sr-only">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="appearance-none rounded-lg border border-[#E2E4E7] bg-white py-1.5 pl-3 pr-8 text-[13px] font-medium text-[#202124] hover:border-[#C9CCD1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDownIcon className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#5F6672]" />
+    </label>
+  );
+}
+
+/** What a lesson question row opens to: the prompt, the numbers, and every answer given. */
+function QuestionDetail({ q }: { q: LessonQuestionRow }) {
+  return (
+    <div className="mb-3 space-y-3 rounded-lg bg-[#FAFAF8] p-4 text-[13px] text-[#202124]">
+      <MathDisplay text={q.prompt.replace(/\\underline\{\\phantom\{X+\}\}/g, "____")} />
+      <p className="text-[#5F6672]">
+        {[
+          `${q.n} ${q.n === 1 ? "participant" : "participants"}`,
+          q.kind === "short" ? "short answer" : q.kind === "choice" ? "multiple choice" : q.kind,
+          `median time ${fmtDuration(q.medianSeconds)}`,
+          `${q.meanTries == null ? "—" : q.meanTries.toFixed(1)} tries on average`,
+          q.hintShare == null ? "no hint available" : `hint opened ${pct(q.hintShare)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {q.answers.length > 0 && (
+        <div>
+          <p className="text-[12px] font-semibold text-[#5F6672]">Every answer given</p>
+          <ul className="mt-1 space-y-1">
+            {q.answers.map((a) => (
+              <li key={a.response} className="flex items-baseline gap-3">
+                <span className={a.correct ? "text-[#15803D]" : "text-[#B91C1C]"} aria-label={a.correct ? "correct" : "wrong"}>
+                  {a.correct ? "✓" : "✗"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  {a.response ? <MathDisplay text={a.response} /> : <span className="text-[#5F6672]">(blank)</span>}
+                </span>
+                <span className="text-[#5F6672]">{a.n}×</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type LessonFilter = "both" | "Lesson 1" | "Lesson 2";
+
+/** The control arm's most challenging questions, ranked by first-try accuracy. */
+function ChallengingQuestions({ questions }: { questions: LessonQuestionRow[] }) {
+  const [lesson, setLesson] = useState<LessonFilter>("both");
+  const [open, setOpen] = useState<string | null>(null);
+  const top = questions
+    .filter((q) => q.rightFirst != null && (lesson === "both" || q.lesson === lesson))
+    .sort((a, b) => a.rightFirst! - b.rightFirst! || a.lesson.localeCompare(b.lesson) || a.number - b.number)
+    .slice(0, 5);
+  return (
+    <ChartCard
+      title="Most challenging questions"
+      subtitle="Ranked by first-try accuracy, lowest first. Open a question for every answer given."
+      actions={
+        <Select
+          label="Lessons"
+          value={lesson}
+          onChange={setLesson}
+          options={[
+            { value: "both", label: "Both lessons" },
+            { value: "Lesson 1", label: "Lesson 1" },
+            { value: "Lesson 2", label: "Lesson 2" },
+          ]}
+        />
+      }
+    >
+      {top.length === 0 ? (
+        <p className="text-sm text-[#5F6672]">No lesson answers yet.</p>
+      ) : (
+        <ol className="-mt-2">
+          {top.map((q) => {
+            const key = `${q.lesson}-${q.itemId}`;
+            const isOpen = open === key;
+            return (
+              <li key={key} className="border-b border-[#EDEEF0] last:border-b-0">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpen(isOpen ? null : key)}
+                  className="flex w-full items-center gap-4 py-3 text-left hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-medium text-[#202124]">{questionName(q)}</span>
+                    <span className="block text-[13px] text-[#5F6672]">{questionRef(q)}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block text-[17px] font-semibold" style={{ color: accuracyColor(q.rightFirst) }}>
+                      {pct(q.rightFirst)}
+                    </span>
+                    <span className="block text-[12px] text-[#5F6672]">first try · n = {q.n}</span>
+                  </span>
+                  <ChevronDownIcon
+                    className={`h-4 w-4 shrink-0 text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : "-rotate-90"}`}
+                  />
+                </button>
+                {isOpen && <QuestionDetail q={q} />}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </ChartCard>
+  );
+}
+
+type QuestionSort = "order" | "accuracy" | "time";
+
+/** One lesson's questions: time, first-try accuracy, tries and hints; each row opens for detail. */
+function QuestionPerformance({ rows }: { rows: LessonQuestionRow[] }) {
+  const [sort, setSort] = useState<QuestionSort>("order");
+  const [open, setOpen] = useState<string | null>(null);
+  const sorted = [...rows].sort((a, b) =>
+    sort === "accuracy"
+      ? (a.rightFirst ?? 2) - (b.rightFirst ?? 2) || a.number - b.number
+      : sort === "time"
+        ? (b.medianSeconds ?? -1) - (a.medianSeconds ?? -1) || a.number - b.number
+        : a.number - b.number
+  );
+  const grid = "grid grid-cols-[minmax(0,2.2fr)_56px_minmax(96px,1.3fr)_48px_52px_24px] items-center gap-3";
+  return (
+    <ChartCard
+      title="Question performance"
+      subtitle={`${rows.length} questions`}
+      actions={
+        <Select
+          label="Sort questions"
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: "order", label: "Question order" },
+            { value: "accuracy", label: "Lowest accuracy" },
+            { value: "time", label: "Longest time" },
+          ]}
+        />
+      }
+    >
+      <div className="overflow-x-auto">
+        <div className="min-w-[560px]">
+          <div className={`${grid} border-b border-[#E2E4E7] pb-2 text-[12px] font-semibold text-[#5F6672]`}>
+            <span>Question</span>
+            <span className="text-right">Time</span>
+            <span>Accuracy</span>
+            <span className="text-right">Tries</span>
+            <span className="text-right">Hints</span>
+            <span />
+          </div>
+          {sorted.map((q) => {
+            const key = `${q.lesson}-${q.itemId}`;
+            const isOpen = open === key;
+            return (
+              <div key={key} className="border-b border-[#EDEEF0] last:border-b-0">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpen(isOpen ? null : key)}
+                  className={`${grid} w-full py-2.5 text-left text-[13px] hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]`}
+                >
+                  <span className="min-w-0 truncate text-[#202124]" title={plainMath(q.prompt)}>
+                    <span className="font-semibold">Q{q.number}</span> · {questionName(q)}
+                  </span>
+                  <span className="text-right text-[#202124]">{fmtDuration(q.medianSeconds)}</span>
+                  <span>
+                    <span className="block font-semibold" style={{ color: accuracyColor(q.rightFirst) }}>
+                      {pct(q.rightFirst)}
+                    </span>
+                    <span className="mt-1 block h-1.5 rounded-full bg-[#EDEEF0]" aria-hidden>
+                      {q.rightFirst != null && (
+                        <span
+                          className="block h-1.5 rounded-full"
+                          style={{ width: `${q.rightFirst * 100}%`, background: CONTROL_COLOR }}
+                        />
+                      )}
+                    </span>
+                  </span>
+                  <span className="text-right text-[#202124]">{q.meanTries == null ? "—" : q.meanTries.toFixed(1)}</span>
+                  <span className="text-right text-[#202124]">
+                    {q.hintShare == null ? <span className="text-[#5F6672]">—</span> : pct(q.hintShare)}
+                  </span>
+                  <ChevronDownIcon
+                    className={`h-4 w-4 justify-self-end text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+                {isOpen && <QuestionDetail q={q} />}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <p className="mt-3 text-[12px] text-[#5F6672]">
+        Time: median. Accuracy: share right on the first try. Tries: average attempts. Hints: share who opened one; — means
+        the question has no hint.
+      </p>
+    </ChartCard>
+  );
+}
+
 export function InstructionSection({
   instruction,
   chat,
@@ -768,7 +947,6 @@ export function InstructionSection({
   const [message, setMessage] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatDetailOpen, setChatDetailOpen] = useState(false);
-  const [lessonOpen, setLessonOpen] = useState<Record<string, boolean>>({});
   const uncoded =
     agent.step1.attempts.filter((a) => !a.category).length + agent.chatExplanations.filter((e) => !e.category).length;
 
@@ -792,10 +970,6 @@ export function InstructionSection({
     }
   };
 
-  const hardest = [...control.questions]
-    .filter((q) => q.rightFirst != null)
-    .sort((a, b) => (a.rightFirst ?? 1) - (b.rightFirst ?? 1))
-    .slice(0, 5);
 
   return (
     <>
@@ -894,27 +1068,9 @@ export function InstructionSection({
           <Tile label="Right after a hint" value={pct(control.rightAfterHint)} note="next try after opening one" />
         </div>
 
-        <StepHeading id="instr-hardest" title="Hardest 5, across both lessons">
-          Lowest share right on the first try.
-        </StepHeading>
-        {hardest.length === 0 ? (
-          <p className="mt-3 text-sm text-[#5e5e57]">No lesson answers yet.</p>
-        ) : (
-          <ol className={`${CARD} mt-3 divide-y divide-[#ecece8]`}>
-            {hardest.map((q) => (
-              <li key={`${q.lesson}-${q.itemId}`} className="flex items-baseline gap-3 px-5 py-2.5 text-sm">
-                <span className="w-12 shrink-0 font-semibold text-stone-900">{pct(q.rightFirst)}</span>
-                <span className="flex-1 text-stone-800">
-                  <span className="text-[#6b6b63]">
-                    {q.lesson} Q{q.number} ·{" "}
-                  </span>
-                  {short(q.prompt, 120)}
-                </span>
-                <span className="shrink-0 text-[12px] text-[#6b6b63]">{q.topWrong ? `wrong: ${short(q.topWrong.response, 30)}` : ""}</span>
-              </li>
-            ))}
-          </ol>
-        )}
+        <div className="mt-6">
+          <ChallengingQuestions questions={control.questions} />
+        </div>
 
         {["Lesson 1", "Lesson 2"].map((lesson) => {
           const rows = control.questions.filter((q) => q.lesson === lesson);
@@ -931,19 +1087,11 @@ export function InstructionSection({
                 questions that have hints
               </StepHeading>
               <div className="mt-3">
-                <Collapsible
-                  id={`instr-${lesson.toLowerCase().replace(/\s+/g, "-")}-questions`}
-                  title="Every question"
-                  meta={`${rows.length} questions`}
-                  open={!!lessonOpen[lesson]}
-                  onToggle={() => setLessonOpen((o) => ({ ...o, [lesson]: !o[lesson] }))}
-                >
-                  {rows.length ? (
-                    <LessonTable rows={rows} />
-                  ) : (
-                    <p className="pt-4 text-sm text-[#5e5e57]">No answers yet.</p>
-                  )}
-                </Collapsible>
+                {rows.length ? (
+                  <QuestionPerformance rows={rows} />
+                ) : (
+                  <p className="text-sm text-[#5F6672]">No answers yet.</p>
+                )}
               </div>
             </div>
           );
