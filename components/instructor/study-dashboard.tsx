@@ -1870,8 +1870,7 @@ export function DataQuality({
           )}
           {unfinished.length > 0 && (
             <DropNote>
-              {unfinished.length} haven&rsquo;t finished yet (still going, or left without coming
-              back): {unfinishedAt}
+              {`${unfinished.length} haven’t finished yet (still going, or left without coming back): ${unfinishedAt}`}
             </DropNote>
           )}
           <div className="mt-4">
@@ -2984,9 +2983,9 @@ function AiTimeChart({ rows, baseline }: AiPerfData) {
     <div className={`${CARD} mt-4 px-5 py-4`}>
       <h4 className="text-[15px] font-semibold text-stone-900">Time</h4>
       <p className="mt-0.5 text-[13px] text-[#5e5e57]">
-        Each dot is one person above. The tick is the median of the same arm&rsquo;s completers who
-        didn&rsquo;t use AI
-        {arms.map((a) => ` (${a.label}: n = ${baseline[a.key]?.n ?? 0})`).join("")}.
+        {`Each dot is one person above. Ticks show the median of the same arm’s completers who didn’t use AI: ${arms
+          .map((a) => `${a.label} ${baseline[a.key]?.n ? `n = ${baseline[a.key].n}` : "none yet"}`)
+          .join(" · ")}.`}
       </p>
       <div className="mt-4 space-y-3">
         {TIME_ROWS.map((t) => (
@@ -3039,10 +3038,18 @@ function AiTimeChart({ rows, baseline }: AiPerfData) {
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[#5e5e57]">
         {arms.map((a) => (
           <span key={a.key} className="flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: a.color }} />
-            {a.label}, used AI
-            <span className="ml-2 inline-block h-3 w-[3px] rounded-sm" style={{ background: a.color, opacity: 0.55 }} />
-            {a.label} median, no AI
+            {rows.some((r) => r.arm === a.key) && (
+              <>
+                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: a.color }} />
+                {`${a.label}, used AI`}
+              </>
+            )}
+            {baseline[a.key]?.n ? (
+              <>
+                <span className="ml-2 inline-block h-3 w-[3px] rounded-sm" style={{ background: a.color, opacity: 0.55 }} />
+                {`${a.label} median, no AI`}
+              </>
+            ) : null}
           </span>
         ))}
       </div>
