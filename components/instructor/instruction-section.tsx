@@ -1183,6 +1183,98 @@ const AGENT_STEP_LABEL: Record<string, string> = {
   "Apply Rubric": "Step 3 · Grade the AI students",
 };
 
+type QualityAxis = "sufficient" | "reasoning";
+
+/**
+ * Step 3: does taking longer to reply go with better explanations? One dot per
+ * participant: median reply time against the share of their explanations
+ * judged sufficient by the tutor, or coded as real reasoning.
+ */
+function ReplyTimeQuality({ chat, coded }: { chat: ChatData; coded: ChatExplanation[] }) {
+  const [axis, setAxis] = useState<QualityAxis>("sufficient");
+  const points = chat.engagement
+    .map((e) => {
+      const mine = coded.filter((c) => c.subjectId === e.subjectId && c.category);
+      const y =
+        axis === "sufficient"
+          ? e.judged
+            ? (e.judged - e.insufficient) / e.judged
+            : null
+          : mine.length
+            ? mine.filter((c) => c.category === "reasoning").length / mine.length
+            : null;
+      return { id: e.subjectId, x: e.medianReplySeconds, y, n: axis === "sufficient" ? e.judged : mine.length };
+    })
+    .filter((p): p is { id: string; x: number; y: number; n: number } => p.x != null && p.y != null);
+  const most = Math.max(15, ...points.map((p) => p.x));
+  const xMax = Math.ceil(most / 15) * 15;
+  const xTicks = Array.from({ length: xMax / 15 + 1 }, (_, i) => i * 15);
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  const label = axis === "sufficient" ? "judged sufficient by the AI tutor" : "coded as real reasoning";
+  return (
+    <ChartCard
+      title="Reply time and explanation quality"
+      subtitle={`Each dot is one participant: their median time to reply in the Step 3 chat, against the share of their explanations ${label}.`}
+      actions={
+        <SegmentedControl
+          label="Explanation quality measure"
+          value={axis}
+          onChange={setAxis}
+          options={[
+            { value: "sufficient", label: "Judged sufficient" },
+            { value: "reasoning", label: "Real reasoning" },
+          ]}
+        />
+      }
+    >
+      {points.length === 0 ? (
+        <p className="text-sm text-[#5F6672]">
+          {axis === "reasoning" ? "Not coded yet: use “Code explanations” above." : "No explanations yet."}
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-[44px_minmax(0,1fr)] gap-2">
+            <div className="relative h-60 text-right text-[12px] text-[#5F6672]">
+              {yTicks.map((t) => (
+                <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: `${(1 - t) * 100}%` }}>
+                  {`${t * 100}%`}
+                </span>
+              ))}
+            </div>
+            <div className="relative mr-3 h-60 border-b border-l border-[#C9CCD1]">
+              {yTicks.slice(1).map((t) => (
+                <span key={t} aria-hidden className="absolute inset-x-0 h-px bg-[#EDEEF0]" style={{ top: `${(1 - t) * 100}%` }} />
+              ))}
+              {points.map((p) => (
+                <span
+                  key={p.id}
+                  title={`${p.id}: median reply ${fmtDuration(p.x)}, ${pct(p.y)} ${label} (${p.n} ${p.n === 1 ? "explanation" : "explanations"})`}
+                  className="absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
+                  style={{ left: `${(p.x / xMax) * 100}%`, top: `${(1 - p.y) * 100}%`, background: AGENT_COLOR, opacity: 0.9 }}
+                />
+              ))}
+            </div>
+            <span />
+            <div className="relative mr-3 h-4 text-[12px] text-[#5F6672]">
+              {xTicks.map((t) => (
+                <span key={t} className="absolute -translate-x-1/2" style={{ left: `${(t / xMax) * 100}%` }}>
+                  {`${t}s`}
+                </span>
+              ))}
+            </div>
+          </div>
+          <p className="mt-3 text-center text-[13px] text-[#5F6672]">Median reply time (seconds)</p>
+          <p className="mt-2 text-[12px] text-[#5F6672]">
+            {`Vertical axis: share of each participant's explanations ${label}. Hover a dot for the participant.`}
+            {points.length < 5 &&
+              ` Only ${points.length} ${points.length === 1 ? "participant" : "participants"} so far, too few to read a pattern.`}
+          </p>
+        </>
+      )}
+    </ChartCard>
+  );
+}
+
 /** Agent arm, Step 3: one row per participant, opening to their overview, explanations and conversations. */
 function ParticipantExplorer({
   chat,
@@ -1379,6 +1471,7 @@ export function InstructionSection({
             <GradingMatrix spots={agent.hardSpots} students={agent.aiStudents.map((x) => x.answer)} />
             <TutorAssistance students={agent.aiStudents} />
             <ExplanationQuality list={agent.chatExplanations} />
+            {chat && <ReplyTimeQuality chat={chat} coded={agent.chatExplanations} />}
             <div id="instr-explorer" className="scroll-mt-6">
               {chat ? (
                 <ParticipantExplorer chat={chat} coded={agent.chatExplanations} transcripts={transcripts} />
