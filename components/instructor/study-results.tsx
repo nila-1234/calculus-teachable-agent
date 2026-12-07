@@ -10,7 +10,6 @@ import type { Insights } from "@/lib/tests/insights";
 import type { ScreeningQ1aGrade } from "@/lib/tests/screening-q1a";
 import {
   ARMS,
-  Collapsible,
   SectionHeading,
   SideMenu,
   SmallSampleNote,
@@ -54,7 +53,7 @@ const figtree = Figtree({ subsets: ["latin"] });
 const TOKEN_KEY = "gradingExportToken";
 
 /** Sections that open and close; a menu click opens them. */
-const COLLAPSIBLE = new Set(["question-details", "pre-survey", "post-survey"]);
+const COLLAPSIBLE = new Set(["pre-survey", "post-survey"]);
 
 type SectionFilters = Record<"time" | "quality" | "surveys" | "participants", Arm | null>;
 
@@ -572,24 +571,7 @@ export default function StudyResults({
                     data={perArm}
                     max={summary.insights.totalMax}
                     bands={summary.insights.scorePre.map((b) => b.label)}
-                    onAllQuestions={() => {
-                      toggleOpen("question-details", true);
-                      requestAnimationFrame(() =>
-                        document
-                          .getElementById("question-details")
-                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                      );
-                    }}
-                  />
-
-                  <div className="mt-8">
-                    <Collapsible
-                      id="question-details"
-                      title="Question analysis"
-                      meta={`${allView.insights.items.length} questions`}
-                      open={openSections.has("question-details")}
-                      onToggle={() => toggleOpen("question-details")}
-                    >
+                    questionDetail={
                       <QuestionList
                         items={allView.insights.items}
                         byArm={{
@@ -598,8 +580,9 @@ export default function StudyResults({
                         }}
                         criterionLabel={critLabel}
                       />
-                    </Collapsible>
-                  </div>
+                    }
+                  />
+
                 </section>
 
                 {/* ============================== Time */}

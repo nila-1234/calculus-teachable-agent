@@ -1152,7 +1152,7 @@ const Q_RANKS: { value: QRank; label: string; note: string }[] = [
   { value: "gap", label: "Biggest gap between arms (post-test)", note: "% of points on the post-test" },
 ];
 
-function QuestionAnalysis({ data, onAllQuestions }: { data: Record<Arm, ArmData>; onAllQuestions: () => void }) {
+function QuestionAnalysis({ data, detail }: { data: Record<Arm, ArmData>; detail?: ReactNode }) {
   const [view, setView] = useState<QView>("overview");
   const [rank, setRank] = useState<QRank>("post");
   const items = (data.agent.insights.items.length ? data.agent : data.lesson).insights.items;
@@ -1188,10 +1188,6 @@ function QuestionAnalysis({ data, onAllQuestions }: { data: Record<Arm, ArmData>
     v == null ? "—" : rank === "drop" || rank === "gain" ? `${signed(v)} pp` : pctText(v);
   const color = (v: number | null) =>
     v == null ? "#5F6672" : rank === "drop" || rank === "gain" ? changeColor(v) : "#202124";
-  const prePost = (s?: ItemStat) =>
-    s?.preAccuracy == null && s?.postAccuracy == null
-      ? "—"
-      : `${s?.preAccuracy == null ? "—" : pctText(s.preAccuracy)} → ${s?.postAccuracy == null ? "—" : pctText(s.postAccuracy)}`;
   const nameCell = (it: ItemStat) => {
     const { id, name: n } = name(it);
     return (
@@ -1207,7 +1203,7 @@ function QuestionAnalysis({ data, onAllQuestions }: { data: Record<Arm, ArmData>
   return (
     <ChartCard
       title="Question-level analysis"
-      subtitle="Share of points per question. The pre- and post-test are parallel versions (A and B), so a question's pre and post are matching items, not the same one."
+      subtitle="Share of points per question; open All questions for each question's criteria and answers. The pre- and post-test are parallel versions (A and B), so a question's pre and post are matching items, not the same one."
       actions={
         <SegmentedControl
           label="Question view"
@@ -1273,32 +1269,8 @@ function QuestionAnalysis({ data, onAllQuestions }: { data: Record<Arm, ArmData>
           )}
         </>
       ) : view === "all" ? (
-        <div className="overflow-x-auto">
-          <div className="min-w-[480px]">
-            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-[#E2E4E7] pb-2 text-[12px] font-semibold text-[#5F6672]">
-              <span>Question</span>
-              {ARMS.map((a) => (
-                <span key={a.key} className="inline-flex items-center justify-end gap-1.5">
-                  <Swatch arm={a.key} />
-                  {`${a.label}, pre → post`}
-                </span>
-              ))}
-            </div>
-            {items.map((it) => (
-              <div
-                key={it.itemId}
-                className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 border-b border-[#EDEEF0] py-2.5 text-[13px] last:border-b-0"
-              >
-                {nameCell(it)}
-                {ARMS.map((a) => (
-                  <span key={a.key} className="text-right text-[#202124]">
-                    {prePost(stat(a.key, it.itemId))}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
+        // The full per-question detail (criteria, answers), one row per question.
+        <div>{detail}</div>
       ) : (
         <div className="overflow-x-auto">
           <div className="min-w-[520px]">
@@ -1332,16 +1304,6 @@ function QuestionAnalysis({ data, onAllQuestions }: { data: Record<Arm, ArmData>
           </div>
         </div>
       )}
-      <div className="mt-4 border-t border-[#EDEEF0] pt-3">
-        <button
-          type="button"
-          onClick={onAllQuestions}
-          className="flex w-full items-center justify-between rounded text-sm font-semibold text-[#3F6F06] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
-        >
-          {`Explore all ${items.length} questions in Question analysis`}
-          <span aria-hidden>→</span>
-        </button>
-      </div>
     </ChartCard>
   );
 }
@@ -1350,14 +1312,15 @@ export function StudentPerformance({
   data,
   max,
   bands,
-  onAllQuestions,
+  questionDetail,
 }: {
   data: Record<Arm, ArmData>;
   /** Points each test is out of. */
   max: number;
   /** The score band labels, in order. */
   bands: string[];
-  onAllQuestions: () => void;
+  /** Full per-question detail, shown under Question-level analysis › All questions. */
+  questionDetail?: ReactNode;
 }) {
   return (
     <>
@@ -1379,8 +1342,8 @@ export function StudentPerformance({
         <SkillsCard data={data} />
       </div>
 
-      <div className="mt-6">
-        <QuestionAnalysis data={data} onAllQuestions={onAllQuestions} />
+      <div id="question-details" className="mt-6 scroll-mt-6">
+        <QuestionAnalysis data={data} detail={questionDetail} />
       </div>
     </>
   );

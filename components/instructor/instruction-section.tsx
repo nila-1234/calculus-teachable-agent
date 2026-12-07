@@ -11,7 +11,7 @@ import {
   type ChatData,
   type TranscriptPerson,
 } from "@/components/instructor/study-dashboard";
-import { ChevronDownIcon, Cross2Icon, DownloadIcon, MagnifyingGlassIcon } from "@radix-ui/react-icons";
+import { CheckCircledIcon, ChevronDownIcon, Cross2Icon, DownloadIcon, MagnifyingGlassIcon, PersonIcon } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
 import { ChartCard, MetricCard, SegmentedControl, Swatch, accuracyCell } from "@/components/instructor/dashboard-ui";
 import { LESSON_SHORT_NAMES } from "@/lib/lessons/short-names";
@@ -20,6 +20,7 @@ import {
   plainMath,
   type ExplanationCategory,
   type Step1Attempt,
+  type Step1Part,
 } from "@/lib/tests/question-analysis";
 import type {
   HardSpot,
@@ -51,8 +52,6 @@ const CATEGORY_TONE: Record<ExplanationCategory, string> = {
 
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const mins = (v: number | null | undefined) => (v == null ? "—" : `${v.toFixed(1)} min`);
-const TH = "px-3 py-2.5 font-semibold";
-const TD = "px-3 py-2.5";
 
 /* ------------------------------------------------------------------ bits -- */
 
@@ -62,67 +61,6 @@ function Tile({ label, value, note }: { label: string; value: ReactNode; note?: 
       <p className="text-[12px] text-[#5e5e57]">{label}</p>
       <p className="mt-1 text-[22px] font-bold leading-none text-stone-900">{value}</p>
       {note && <p className="mt-1 text-[12px] text-[#6b6b63]">{note}</p>}
-    </div>
-  );
-}
-
-/**
- * Median time in instruction as one bar, split into its parts (each drawn at
- * that part's own median). Medians don't add up, so the bar spans the larger
- * of the total and the parts' sum; any rest of the total is grey "other".
- */
-function TimeBar({
-  arm,
-  total,
-  parts,
-  otherLabel,
-}: {
-  arm: "agent" | "lesson";
-  total: number | null;
-  parts: { label: string; minutes: number | null }[];
-  otherLabel: string;
-}) {
-  const meta = ARMS.find((a) => a.key === arm)!;
-  const known = parts.filter((p): p is { label: string; minutes: number } => p.minutes != null && p.minutes > 0);
-  const sum = known.reduce((s, p) => s + p.minutes, 0);
-  const span = Math.max(total ?? 0, sum);
-  if (!span) return <p className="mt-4 text-sm text-[#5e5e57]">No timing yet.</p>;
-  const other = total != null && total > sum ? total - sum : 0;
-  // Shades of the arm's colour, darkest first.
-  const shade = (i: number) => `color-mix(in srgb, ${meta.color} ${100 - i * 28}%, white)`;
-  const segments = [
-    ...known.map((p, i) => ({ label: p.label, minutes: p.minutes, color: shade(i) })),
-    ...(other > 0.05 ? [{ label: otherLabel, minutes: other, color: "#d9d9d3" }] : []),
-  ];
-  return (
-    <div className={`${CARD} mt-4 p-5`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[13px] text-[#5e5e57]">Time in instruction (median)</p>
-        <p className="text-[22px] font-bold leading-none text-stone-900">{mins(total)}</p>
-      </div>
-      <div className="mt-3 flex h-8 overflow-hidden rounded-md">
-        {segments.map((seg) => (
-          <div
-            key={seg.label}
-            title={`${seg.label}: ${mins(seg.minutes)}`}
-            className="flex items-center justify-center overflow-hidden whitespace-nowrap text-[12px] font-semibold text-stone-900"
-            style={{ width: `${(seg.minutes / span) * 100}%`, background: seg.color }}
-          >
-            {seg.minutes / span > 0.12 ? mins(seg.minutes) : ""}
-          </div>
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[#5e5e57]">
-        {segments.map((seg) => (
-          <span key={seg.label} className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: seg.color }} />
-            {seg.label} <span className="font-semibold text-stone-900">{mins(seg.minutes)}</span>
-          </span>
-        ))}
-      </div>
-      <p className="mt-2 text-[11px] text-[#6b6b63]">
-        Each part is its own median, so the parts don&rsquo;t add up exactly to the total.
-      </p>
     </div>
   );
 }
@@ -148,46 +86,6 @@ function StepHeading({ id, title, children }: { id: string; title: string; child
     <div id={id} className="mt-8 scroll-mt-6">
       <h4 className="text-lg font-semibold text-stone-900">{title}</h4>
       {children && <p className="mt-0.5 text-sm text-[#5e5e57]">{children}</p>}
-    </div>
-  );
-}
-
-/** Explanation quality as one stacked bar, with counts on hover. */
-function QualityBar({ categories }: { categories: (ExplanationCategory | null)[] }) {
-  const coded = categories.filter((c): c is ExplanationCategory => c != null);
-  const uncoded = categories.length - coded.length;
-  if (!categories.length) return <span className="text-[#b9b9b2]">—</span>;
-  return (
-    <div className="min-w-[140px]">
-      <div className="flex h-2.5 overflow-hidden rounded bg-[#f1f1ee]">
-        {CATEGORIES.map((c) => {
-          const n = coded.filter((x) => x === c).length;
-          return n ? (
-            <div
-              key={c}
-              title={`${CATEGORY_LABELS[c]}: ${n}`}
-              style={{ width: `${(n / categories.length) * 100}%`, background: CATEGORY_FILL[c] }}
-            />
-          ) : null;
-        })}
-      </div>
-      <p className="mt-1 text-[11px] text-[#6b6b63]">
-        {coded.length ? `${pct(coded.filter((c) => c === "reasoning").length / coded.length)} real reasoning` : ""}
-        {uncoded ? `${coded.length ? " · " : ""}${uncoded} not coded` : ""}
-      </p>
-    </div>
-  );
-}
-
-function QualityLegend() {
-  return (
-    <div className="mt-2 flex flex-wrap gap-4 text-[12px] text-[#5e5e57]">
-      {CATEGORIES.map((c) => (
-        <span key={c} className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: CATEGORY_FILL[c] }} />
-          {CATEGORY_LABELS[c]}
-        </span>
-      ))}
     </div>
   );
 }
@@ -328,64 +226,6 @@ function Step1Explanations({ attempts }: { attempts: Step1Attempt[] }) {
     </div>
   );
 }
-
-function Step1Table({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] }) {
-  const [open, setOpen] = useState<string | null>(null);
-  return (
-    <div className={`${CARD} mt-3 overflow-x-auto`}>
-      <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-        <thead>
-          <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-            <th className="px-5 py-2.5 font-semibold">Part</th>
-            <th className={TH}>Right on 1st try</th>
-            <th className={TH}>Tries</th>
-            <th className={TH}>Most common wrong choice</th>
-            <th className={TH}>Explanation quality</th>
-            <th className={TH} />
-          </tr>
-        </thead>
-        <tbody>
-          {step1.parts.map((part) => {
-            const attempts = step1.attempts.filter((a) => a.partId === part.partId);
-            const isOpen = open === part.partId;
-            return (
-              <Fragment key={part.partId}>
-                <tr className="border-t border-[#ecece8] align-top">
-                  <td className="px-5 py-2.5 text-stone-900">{part.label}</td>
-                  <td className={`${TD} font-semibold text-stone-900`}>{pct(part.firstTryCorrect)}</td>
-                  <td className={TD}>{part.meanTries == null ? "—" : part.meanTries.toFixed(1)}</td>
-                  <td className={`${TD} font-mono text-[13px]`}>
-                    {part.wrongChoices[0] ? `${part.wrongChoices[0].choiceText} (${part.wrongChoices[0].n}×)` : "—"}
-                  </td>
-                  <td className={TD}>
-                    <QualityBar categories={attempts.map((a) => a.category)} />
-                  </td>
-                  <td className={TD}>
-                    <button
-                      type="button"
-                      onClick={() => setOpen(isOpen ? null : part.partId)}
-                      className="whitespace-nowrap text-[13px] font-medium text-lime-700 hover:text-lime-800"
-                    >
-                      {isOpen ? "Hide" : `Explanations by person (${new Set(attempts.map((a) => a.subjectId)).size})`}
-                    </button>
-                  </td>
-                </tr>
-                {isOpen && (
-                  <tr className="bg-[#fafaf8]">
-                    <td colSpan={6} className="px-5">
-                      <Step1Explanations attempts={attempts} />
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 
 /** Step 3, one card per AI student: grading it right first, and its two hardest decisions. */
 
@@ -1371,6 +1211,289 @@ function ParticipantExplorer({
   );
 }
 
+/* ------------------------------------------- instruction duration card -- */
+
+/**
+ * Median time in instruction, then each part's own median as a bar. Medians
+ * don't add up, so "Other" is the total minus the parts (when positive).
+ */
+function DurationCard({
+  arm,
+  total,
+  parts,
+  otherNote,
+}: {
+  arm: "agent" | "lesson";
+  total: number | null;
+  parts: { label: string; minutes: number | null }[];
+  otherNote: string;
+}) {
+  const color = ARMS.find((a) => a.key === arm)!.color;
+  const shown = parts.filter((p) => p.minutes != null) as { label: string; minutes: number }[];
+  const sum = shown.reduce((s, p) => s + p.minutes, 0);
+  const rows = total != null && total - sum > 0.05 ? [...shown, { label: "Other", minutes: total - sum }] : shown;
+  const most = Math.max(0.1, ...rows.map((r) => r.minutes));
+  return (
+    <div className={`${CARD} mt-3 p-5`}>
+      <div className="flex items-start justify-between gap-3 border-b border-[#EDEEF0] pb-3">
+        <div>
+          <p className="text-[17px] font-semibold text-[#202124]">Instruction duration</p>
+          <p className="text-[13px] text-[#5F6672]">Median time, completers only</p>
+        </div>
+        <p className="text-[28px] font-semibold leading-tight text-[#202124]">{mins(total)}</p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="pt-3 text-sm text-[#5F6672]">No timings yet.</p>
+      ) : (
+        <div className="space-y-2.5 pt-3">
+          {rows.map((r) => (
+            <div key={r.label} className="grid grid-cols-[minmax(0,180px)_minmax(0,1fr)_64px] items-center gap-3">
+              <span className="truncate text-sm text-[#202124]" title={r.label === "Other" ? otherNote : r.label}>
+                {r.label}
+              </span>
+              <div className="h-2.5 rounded-full bg-[#EDEEF0]" aria-hidden>
+                <div
+                  className="h-2.5 rounded-full"
+                  style={{ width: `max(2px, ${(r.minutes / most) * 100}%)`, background: r.label === "Other" ? "#9AA0A9" : color }}
+                />
+              </div>
+              <span className="text-right text-sm font-semibold text-[#202124]">{mins(r.minutes)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mt-3 text-[12px] text-[#5F6672]">
+        {`Each part is its own median, so the parts don't add up exactly to the total. Other: ${otherNote}.`}
+      </p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------- Step 1 -- */
+
+/** Scenario 5's Step 1 parts, named for the task (the label is the fill-in sentence). */
+const STEP1_TASK: Record<string, { task: string; short: string }> = {
+  "1": { task: "Select objective function", short: "Objective function" },
+  "2": { task: "Identify optimization goal", short: "Optimization goal" },
+};
+const taskOf = (p: Step1Part) => STEP1_TASK[p.partId]?.task ?? plainMath(p.label);
+const shortOf = (p: Step1Part) => STEP1_TASK[p.partId]?.short ?? plainMath(p.label);
+
+/** First tries at one part: how often each option was picked. */
+function ResponseDistribution({ part, attempts }: { part: Step1Part; attempts: Step1Attempt[] }) {
+  const first = attempts.filter((a) => a.partId === part.partId && a.attempt === 1);
+  return (
+    <div className="mb-3 rounded-lg bg-[#FAFAF8] p-4">
+      <p className="text-[14px] font-medium text-[#202124]">{`${shortOf(part)} — first-try responses`}</p>
+      <p className="text-[12px] text-[#5F6672]">
+        <MathDisplay className="inline" text={part.label.replace(/[▁]+/g, "____")} />
+        {` · ${first.length} ${first.length === 1 ? "response" : "responses"}`}
+      </p>
+      <div className="mt-3 space-y-2">
+        {part.choices.map((c) => {
+          const n = first.filter((a) => a.choiceId === c.choiceId).length;
+          const share = first.length ? n / first.length : 0;
+          return (
+            <div key={c.choiceId}>
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="inline-flex items-center gap-1.5 text-[#202124]">
+                  {c.correct && <CheckCircledIcon className="h-3.5 w-3.5 text-[#15803D]" aria-label="correct option" />}
+                  <MathDisplay className="inline" text={c.choiceText} />
+                  {c.correct && <span className="text-[12px] text-[#15803D]">correct</span>}
+                </span>
+                <span className="font-semibold text-[#202124]">{`${pct(share)} (${n})`}</span>
+              </div>
+              <div className="mt-1 h-2 rounded-full bg-[#EDEEF0]" aria-hidden>
+                <div
+                  className="h-2 rounded-full"
+                  style={{ width: `${share * 100}%`, background: c.correct ? AGENT_COLOR : "#9AA0A9" }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Step1TaskPerformance({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const grid = "grid grid-cols-[minmax(0,2fr)_72px_72px_24px] items-center gap-3";
+  return (
+    <ChartCard title="Task performance" subtitle="Open a task for the options picked on the first try.">
+      <div className={`${grid} border-b border-[#E2E4E7] pb-2 text-[12px] font-semibold text-[#5F6672]`}>
+        <span>Task</span>
+        <span className="text-right">First try</span>
+        <span className="text-right">Attempts</span>
+        <span />
+      </div>
+      {step1.parts.map((p) => {
+        const isOpen = open === p.partId;
+        return (
+          <div key={p.partId} className="border-b border-[#EDEEF0] last:border-b-0">
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? null : p.partId)}
+              className={`${grid} w-full py-2.5 text-left text-[13px] hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]`}
+            >
+              <span>
+                <span className="block font-medium text-[#202124]">{taskOf(p)}</span>
+                <span className="block text-[12px] text-[#5F6672]">{`Part ${p.partId} · ${p.participants} ${p.participants === 1 ? "person" : "people"}`}</span>
+              </span>
+              <span className="text-right font-semibold" style={{ color: p.firstTryCorrect != null && p.firstTryCorrect < 0.5 ? "#B91C1C" : "#202124" }}>
+                {pct(p.firstTryCorrect)}
+              </span>
+              <span className="text-right text-[#202124]">{p.meanTries == null ? "—" : p.meanTries.toFixed(1)}</span>
+              <ChevronDownIcon className={`h-4 w-4 justify-self-end text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : ""}`} />
+            </button>
+            {isOpen && <ResponseDistribution part={p} attempts={step1.attempts} />}
+          </div>
+        );
+      })}
+    </ChartCard>
+  );
+}
+
+function QualityKey() {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#5F6672]">
+      {CATEGORIES.map((c) => (
+        <span key={c} className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: CATEGORY_FILL[c] }} />
+          {CATEGORY_LABELS[c]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** A stacked bar of explanation categories, with % inside segments wide enough to hold it. */
+function CategoryStack({ cats, tall }: { cats: (ExplanationCategory | null)[]; tall?: boolean }) {
+  const coded = cats.filter((c): c is ExplanationCategory => c != null);
+  if (!coded.length) return <div className={`${tall ? "h-6" : "h-3"} rounded-md bg-[#EDEEF0]`} />;
+  return (
+    <div className={`flex ${tall ? "h-6" : "h-3"} overflow-hidden rounded-md`}>
+      {CATEGORIES.map((c) => {
+        const n = coded.filter((x) => x === c).length;
+        const s = n / coded.length;
+        return n ? (
+          <div
+            key={c}
+            title={`${CATEGORY_LABELS[c]}: ${n} (${pct(s)})`}
+            className="flex items-center justify-center text-[12px] font-medium"
+            style={{ width: `${s * 100}%`, background: CATEGORY_FILL[c], color: c === "blank" || c === "restates" ? "#202124" : "#FFFFFF" }}
+          >
+            {tall && s >= 0.1 ? pct(s) : ""}
+          </div>
+        ) : null;
+      })}
+    </div>
+  );
+}
+
+function Step1Quality({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <ChartCard title="Explanation quality" subtitle="Every try's explanation, by AI-coded category.">
+      <QualityKey />
+      <div className="mt-3 space-y-3">
+        {step1.parts.map((p) => {
+          const cats = step1.attempts.filter((a) => a.partId === p.partId).map((a) => a.category);
+          const coded = cats.filter((c) => c != null);
+          const real = coded.length ? coded.filter((c) => c === "reasoning").length / coded.length : null;
+          const uncoded = cats.length - coded.length;
+          return (
+            <div key={p.partId}>
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="font-medium text-[#202124]">{shortOf(p)}</span>
+                <span className="text-[#5F6672]">
+                  {`${pct(real)} reasoning · ${cats.length} ${cats.length === 1 ? "try" : "tries"}${uncoded ? ` · ${uncoded} not coded` : ""}`}
+                </span>
+              </div>
+              <div className="mt-1">
+                <CategoryStack cats={cats} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-4 border-t border-[#EDEEF0] pt-3">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex w-full items-center justify-between rounded-lg py-1.5 text-left text-sm font-medium text-[#202124] hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+        >
+          <span className="flex items-center gap-2">
+            <PersonIcon className="h-4 w-4 text-[#5F6672]" />
+            {open ? "Hide participant explanations" : "Explore participant explanations"}
+          </span>
+          <ChevronDownIcon className={`h-4 w-4 text-[#5F6672] transition-transform ${open ? "rotate-180" : "-rotate-90"}`} />
+        </button>
+        {open &&
+          step1.parts.map((p) => (
+            <div key={p.partId} className="mt-3">
+              <p className="text-[13px] font-semibold text-[#202124]">{shortOf(p)}</p>
+              <Step1Explanations attempts={step1.attempts.filter((a) => a.partId === p.partId)} />
+            </div>
+          ))}
+      </div>
+    </ChartCard>
+  );
+}
+
+const ORDINAL = ["First", "Second", "Third"];
+
+/** Does explanation quality improve with each try? Step 1 tries grouped by attempt number. */
+function QualityAcrossAttempts({ attempts }: { attempts: Step1Attempt[] }) {
+  const groups = [1, 2, 3].map((k) => ({
+    label: k < 3 ? `${ORDINAL[k - 1]} attempt` : "Third attempt or later",
+    list: attempts.filter((a) => (k < 3 ? a.attempt === k : a.attempt >= 3)),
+  }));
+  const shown = groups.filter((g) => g.list.length);
+  return (
+    <ChartCard
+      title="Explanation quality across attempts"
+      subtitle="Step 1 explanations grouped by try, all parts together. Share of coded explanations in each category."
+    >
+      {shown.length === 0 ? (
+        <p className="text-sm text-[#5F6672]">No Step 1 explanations yet.</p>
+      ) : (
+        <>
+          <div className="space-y-3">
+            {shown.map((g) => {
+              const coded = g.list.filter((a) => a.category).length;
+              return (
+                <div key={g.label}>
+                  <div className="flex items-baseline justify-between text-[13px]">
+                    <span className="font-medium text-[#202124]">{g.label}</span>
+                    <span className="text-[#5F6672]">
+                      {`${g.list.length} ${g.list.length === 1 ? "explanation" : "explanations"}${coded < g.list.length ? ` · ${g.list.length - coded} not coded` : ""}`}
+                    </span>
+                  </div>
+                  <div className="mt-1">
+                    <CategoryStack cats={g.list.map((a) => a.category)} tall />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-3">
+            <QualityKey />
+          </div>
+          {attempts.length < 20 && (
+            <p className="mt-2 text-[12px] text-[#5F6672]">
+              {`Only ${attempts.length} explanations so far: later attempts come only from people who got earlier ones wrong, so compare with care.`}
+            </p>
+          )}
+        </>
+      )}
+    </ChartCard>
+  );
+}
+
 export function InstructionSection({
   instruction,
   chat,
@@ -1443,18 +1566,21 @@ export function InstructionSection({
 
       {/* -------------------------------------------------------- agent arm */}
       <ArmBlock id="instr-agent" arm="agent" title="Agent arm" n={agent.participants}>
-        <TimeBar
+        <DurationCard
           arm="agent"
           total={agent.minutes}
-          parts={agent.steps.map((s) => ({ label: s.step, minutes: s.minutes }))}
-          otherLabel="Other (intro screens, moving between steps)"
+          parts={agent.steps.map((s) => ({ label: s.step.replace(/^Step \d · /, ""), minutes: s.minutes }))}
+          otherNote="intro screens and moving between steps"
         />
 
         <StepHeading id="instr-step1" title="Step 1 · Write the question">
-          Pick an option for each part, explain why, get AI feedback, try again until right.
+          Select a mathematical option, explain the choice, and revise after AI feedback until it&rsquo;s right.
         </StepHeading>
-        <Step1Table step1={agent.step1} />
-        <QualityLegend />
+        <div className="mt-3 space-y-4">
+          <Step1TaskPerformance step1={agent.step1} />
+          <Step1Quality step1={agent.step1} />
+          <QualityAcrossAttempts attempts={agent.step1.attempts} />
+        </div>
 
         <StepHeading id="instr-step2" title="Step 2 · Build the rubric">
           Include or exclude each criterion, then submit; resubmit until every decision is right.
@@ -1487,11 +1613,11 @@ export function InstructionSection({
 
       {/* ------------------------------------------------------ control arm */}
       <ArmBlock id="instr-control" arm="lesson" title="Control arm (lessons)" n={control.participants}>
-        <TimeBar
+        <DurationCard
           arm="lesson"
           total={control.minutes}
           parts={control.lessons.map((l) => ({ label: l.lesson, minutes: l.minutes }))}
-          otherLabel="Other (moving between lessons)"
+          otherNote="moving between lessons"
         />
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Tile label="Right on the first try" value={pct(control.rightFirst)} note="all questions" />
