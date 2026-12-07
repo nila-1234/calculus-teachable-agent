@@ -14,7 +14,6 @@ import {
   SideMenu,
   SmallSampleNote,
   StudentPerformance,
-  QuestionList,
   DataQuality,
   SurveysOverview,
   ParticipantsList,
@@ -571,16 +570,7 @@ export default function StudyResults({
                     data={perArm}
                     max={summary.insights.totalMax}
                     bands={summary.insights.scorePre.map((b) => b.label)}
-                    questionDetail={
-                      <QuestionList
-                        items={allView.insights.items}
-                        byArm={{
-                          agent: perArm.agent.completers > 0 ? perArm.agent.insights : null,
-                          lesson: perArm.lesson.completers > 0 ? perArm.lesson.insights : null,
-                        }}
-                        criterionLabel={critLabel}
-                      />
-                    }
+                    criterionLabel={critLabel}
                   />
 
                 </section>

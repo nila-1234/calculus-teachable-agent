@@ -1152,7 +1152,235 @@ const Q_RANKS: { value: QRank; label: string; note: string }[] = [
   { value: "gap", label: "Biggest gap between arms (post-test)", note: "% of points on the post-test" },
 ];
 
-function QuestionAnalysis({ data, detail }: { data: Record<Arm, ArmData>; detail?: ReactNode }) {
+/** Questions grouped by skill, in the skills' order. */
+function bySkill(items: ItemStat[]) {
+  return GOAL_ORDER.map((goal) => ({ goal, items: items.filter((i) => i.goal === goal) })).filter((g) => g.items.length);
+}
+
+/** "33.3%" — one decimal only when needed. */
+const pct1 = (v: number | null | undefined) => (v == null ? "—" : `${fmt1(v * 100)}%`);
+/** Post − pre in percentage points, from the same one-decimal values shown. */
+const deltaPp = (s?: ItemStat) =>
+  s?.preAccuracy == null || s.postAccuracy == null
+    ? null
+    : Math.round((Number(fmt1(s.postAccuracy * 100)) - Number(fmt1(s.preAccuracy * 100))) * 10) / 10;
+
+function SkillRow({ label, span }: { label: string; span: string }) {
+  return (
+    <div className="mt-2 rounded-md bg-[#F1F1EE] px-3 py-1.5 text-[12px] font-semibold text-[#3C4043]" style={{ gridColumn: span }}>
+      {label}
+    </div>
+  );
+}
+
+/** All questions: pre, post and change per arm, grouped by skill; a row opens to score spread and rubric. */
+function QuestionPerformanceTable({
+  data,
+  items,
+  criterionLabel,
+}: {
+  data: Record<Arm, ArmData>;
+  items: ItemStat[];
+  criterionLabel: (id: string) => string;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  const stat = (arm: Arm, id: string) =>
+    data[arm].completers > 0 ? data[arm].insights.items.find((i) => i.itemId === id) : undefined;
+  const grid = "grid grid-cols-[minmax(150px,2fr)_repeat(6,minmax(48px,0.7fr))_24px] items-center gap-x-2";
+  return (
+    <div className="overflow-x-auto">
+      <div className="min-w-[640px]">
+        <p className="mb-2 text-[13px] text-[#5F6672]">Percentage of available marks earned</p>
+        {/* Arm headers over their three columns. */}
+        <div className={grid}>
+          <span className="text-[12px] font-semibold text-[#5F6672]">Question</span>
+          {ARMS.map((a) => (
+            <span
+              key={a.key}
+              className="rounded-md py-1.5 text-center text-[13px] font-semibold"
+              style={{ gridColumn: "span 3", background: a.tint, color: a.ink }}
+            >
+              {a.label}
+            </span>
+          ))}
+          <span />
+        </div>
+        <div className={`${grid} mt-1 border-b border-[#E2E4E7] pb-2 text-right text-[12px] font-semibold text-[#5F6672]`}>
+          <span />
+          {ARMS.flatMap((a) => ["Pre", "Post", "Δ pp"].map((h) => <span key={a.key + h}>{h}</span>))}
+          <span />
+        </div>
+        {bySkill(items).map((g) => (
+          <div key={g.goal}>
+            <div className={grid}>
+              <SkillRow label={GOAL_LABELS[g.goal]} span="1 / -1" />
+            </div>
+            {g.items.map((it) => {
+              const { id, name, type } = parseItemLabel(it.label);
+              const isOpen = open === it.itemId;
+              const armItems = { agent: stat("agent", it.itemId), lesson: stat("lesson", it.itemId) };
+              const hasRubric = ARMS.some((a) => (armItems[a.key]?.detail.criteria.length ?? 0) > 0);
+              return (
+                <div key={it.itemId} className={`border-b border-[#EDEEF0] ${isOpen ? "bg-[#FAFAF8]" : ""}`}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpen(isOpen ? null : it.itemId)}
+                    className={`${grid} w-full py-2.5 text-left text-[13px] hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-[#202124]">{name}</span>
+                      <span className="block text-[12px] text-[#5F6672]">{`${id}${type ? ` · ${type[0].toUpperCase()}${type.slice(1)}` : ""}`}</span>
+                    </span>
+                    {ARMS.flatMap((a) => {
+                      const s = armItems[a.key];
+                      const d = deltaPp(s);
+                      return [
+                        <span key={a.key + "pre"} className="text-right text-[#5F6672]">{pct1(s?.preAccuracy)}</span>,
+                        <span key={a.key + "post"} className="text-right font-semibold text-[#202124]">{pct1(s?.postAccuracy)}</span>,
+                        <span key={a.key + "d"} className="text-right font-semibold" style={{ color: d == null ? "#5F6672" : changeColor(d) }}>
+                          {d == null ? "—" : signed(d)}
+                        </span>,
+                      ];
+                    })}
+                    <ChevronDownIcon className={`h-4 w-4 justify-self-end text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {isOpen && (
+                    <div className={`grid gap-4 px-1 pb-4 pt-1 ${hasRubric ? "md:grid-cols-2" : ""}`}>
+                      <ScoreSpread max={it.maxPoints} byArm={armItems} />
+                      {hasRubric && <RubricCard byArm={armItems} criterionLabel={criterionLabel} />}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        <p className="mt-3 text-[12px] text-[#5F6672]">
+          Δ = post-test minus pre-test, in percentage points. Click a question to expand its details.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Diverging cell colour for a change in pp: red below zero, green above, white at zero. */
+function changeCell(d: number | null): { background: string; color: string } {
+  if (d == null) return { background: "#F5F5F3", color: "#5F6672" };
+  const t = Math.min(1, Math.abs(d) / 100);
+  const end = d >= 0 ? [21, 128, 61] : [185, 28, 28];
+  const mix = [255, 255, 255].map((c, i) => Math.round(c + (end[i] - c) * t * 0.85));
+  return { background: `rgb(${mix.join(",")})`, color: t > 0.5 ? "#FFFFFF" : "#202124" };
+}
+
+type HeatView = "scores" | "change";
+
+function QuestionHeatmap({ data, items }: { data: Record<Arm, ArmData>; items: ItemStat[] }) {
+  const [view, setView] = useState<HeatView>("scores");
+  const stat = (arm: Arm, id: string) =>
+    data[arm].completers > 0 ? data[arm].insights.items.find((i) => i.itemId === id) : undefined;
+  const cols = view === "scores" ? 4 : 2;
+  const grid = { gridTemplateColumns: `minmax(140px,1.6fr) repeat(${cols}, minmax(64px,1fr))` };
+  const cell = "rounded-md py-2 text-center text-[13px] font-semibold";
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] text-[#5F6672]">
+          {view === "scores" ? "Percentage of available marks earned" : "Post-test minus pre-test, in percentage points"}
+        </p>
+        <SegmentedControl
+          label="Heatmap values"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "scores", label: "Scores" },
+            { value: "change", label: "Score change" },
+          ]}
+        />
+      </div>
+      <div className="overflow-x-auto">
+        <div className="min-w-[480px]">
+          <div className="grid gap-1.5 text-center text-[12px] font-semibold text-[#5F6672]" style={grid}>
+            <span className="text-left">Question</span>
+            {ARMS.map((a) => (
+              <span key={a.key} className="inline-flex items-center justify-center gap-1.5" style={{ gridColumn: `span ${cols / 2}` }}>
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: a.color }} />
+                {a.label}
+              </span>
+            ))}
+          </div>
+          {view === "scores" && (
+            <div className="mt-1 grid gap-1.5 border-b border-[#E2E4E7] pb-1.5 text-center text-[12px] text-[#5F6672]" style={grid}>
+              <span />
+              {ARMS.flatMap((a) => ["Pre", "Post"].map((h) => <span key={a.key + h}>{h}</span>))}
+            </div>
+          )}
+          {bySkill(items).map((g) => (
+            <div key={g.goal}>
+              <div className="grid" style={grid}>
+                <SkillRow label={GOAL_LABELS[g.goal]} span="1 / -1" />
+              </div>
+              {g.items.map((it) => {
+                const { id, name } = parseItemLabel(it.label);
+                return (
+                  <div key={it.itemId} className="grid items-center gap-1.5 py-1" style={grid}>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] text-[#202124]">{name}</span>
+                      <span className="block text-[12px] text-[#5F6672]">{id}</span>
+                    </span>
+                    {ARMS.flatMap((a) => {
+                      const s = stat(a.key, it.itemId);
+                      if (view === "change") {
+                        const d = deltaPp(s);
+                        return [
+                          <span key={a.key} className={`${cell} border border-[#E2E4E7]`} style={changeCell(d)} title={`${a.label}: ${d == null ? "no data" : `${signed(d)} pp`}`}>
+                            {d == null ? "—" : `${signed(d)} pp`}
+                          </span>,
+                        ];
+                      }
+                      return [s?.preAccuracy ?? null, s?.postAccuracy ?? null].map((v, i) => (
+                        <span
+                          key={`${a.key}${i}`}
+                          className={cell}
+                          style={accuracyCell(v)}
+                          title={`${a.label} ${i ? "post" : "pre"}-test: ${v == null ? "no answers" : pct1(v)}`}
+                        >
+                          {pct1(v)}
+                        </span>
+                      ));
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* Colour key */}
+      <div className="mt-4 max-w-xs">
+        <div
+          className="h-3 rounded"
+          style={{
+            background:
+              view === "scores"
+                ? `linear-gradient(to right, ${accuracyCell(0).background}, ${accuracyCell(0.5).background}, ${accuracyCell(1).background})`
+                : `linear-gradient(to right, ${changeCell(-100).background}, #FFFFFF, ${changeCell(100).background})`,
+          }}
+        />
+        <div className="mt-1 flex justify-between text-[12px] text-[#5F6672]">
+          {(view === "scores" ? ["0%", "25%", "50%", "75%", "100%"] : ["−100", "−50", "0", "+50", "+100"]).map((t) => (
+            <span key={t}>{t}</span>
+          ))}
+        </div>
+        <p className="mt-0.5 text-[12px] text-[#5F6672]">
+          {view === "scores" ? "Percentage of available marks earned" : "Change in percentage points"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function QuestionAnalysis({ data, criterionLabel }: { data: Record<Arm, ArmData>; criterionLabel: (id: string) => string }) {
   const [view, setView] = useState<QView>("overview");
   const [rank, setRank] = useState<QRank>("post");
   const items = (data.agent.insights.items.length ? data.agent : data.lesson).insights.items;
@@ -1203,8 +1431,19 @@ function QuestionAnalysis({ data, detail }: { data: Record<Arm, ArmData>; detail
   return (
     <ChartCard
       title="Question-level analysis"
-      subtitle="Share of points per question; open All questions for each question's criteria and answers. The pre- and post-test are parallel versions (A and B), so a question's pre and post are matching items, not the same one."
+      subtitle="Compare performance across matched pre-test and post-test questions."
       actions={
+        <span
+          tabIndex={0}
+          title="The pre- and post-test are parallel versions (A and B): a question's pre and post are matching items of the same skill, not the same item. Percentages are the share of available marks earned."
+          className="rounded-full p-1 text-[#5F6672] hover:text-[#202124] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+          aria-label="About matched questions"
+        >
+          <InfoCircledIcon className="h-4 w-4" />
+        </span>
+      }
+    >
+      <div className="-mt-1 mb-4">
         <SegmentedControl
           label="Question view"
           value={view}
@@ -1215,8 +1454,8 @@ function QuestionAnalysis({ data, detail }: { data: Record<Arm, ArmData>; detail
             { value: "heatmap", label: "Heatmap" },
           ]}
         />
-      }
-    >
+        <p className="mt-2 text-[12px] text-[#5F6672]">{`${items.length} matched question pairs · parallel test versions A and B`}</p>
+      </div>
       {items.length === 0 ? (
         <Empty />
       ) : view === "overview" ? (
@@ -1269,40 +1508,9 @@ function QuestionAnalysis({ data, detail }: { data: Record<Arm, ArmData>; detail
           )}
         </>
       ) : view === "all" ? (
-        // The full per-question detail (criteria, answers), one row per question.
-        <div>{detail}</div>
+        <QuestionPerformanceTable data={data} items={items} criterionLabel={criterionLabel} />
       ) : (
-        <div className="overflow-x-auto">
-          <div className="min-w-[520px]">
-            <div className="grid grid-cols-[minmax(140px,2fr)_repeat(4,minmax(64px,1fr))] gap-1.5 pb-1.5 text-center text-[12px] font-semibold text-[#5F6672]">
-              <span className="text-left">Question</span>
-              {ARMS.flatMap((a) => [`${a.label} pre`, `${a.label} post`]).map((h) => (
-                <span key={h}>{h}</span>
-              ))}
-            </div>
-            {items.map((it) => (
-              <div key={it.itemId} className="grid grid-cols-[minmax(140px,2fr)_repeat(4,minmax(64px,1fr))] items-center gap-1.5 py-0.5">
-                <span className="truncate text-[13px] text-[#202124]" title={it.label}>
-                  <span className="font-semibold">{name(it).id}</span> {name(it).name}
-                </span>
-                {ARMS.flatMap((a) => {
-                  const s = stat(a.key, it.itemId);
-                  return [s?.preAccuracy ?? null, s?.postAccuracy ?? null].map((v, i) => (
-                    <span
-                      key={`${a.key}-${i}`}
-                      className="rounded-md py-2 text-center text-[13px] font-semibold"
-                      style={accuracyCell(v)}
-                      title={`${a.label} ${i ? "post" : "pre"}-test: ${v == null ? "no answers" : pctText(v)}`}
-                    >
-                      {v == null ? "—" : pctText(v)}
-                    </span>
-                  ));
-                })}
-              </div>
-            ))}
-            <p className="mt-3 text-[12px] text-[#5F6672]">Share of points earned. Darker = easier; lighter = harder.</p>
-          </div>
-        </div>
+        <QuestionHeatmap data={data} items={items} />
       )}
     </ChartCard>
   );
@@ -1312,15 +1520,15 @@ export function StudentPerformance({
   data,
   max,
   bands,
-  questionDetail,
+  criterionLabel,
 }: {
   data: Record<Arm, ArmData>;
   /** Points each test is out of. */
   max: number;
   /** The score band labels, in order. */
   bands: string[];
-  /** Full per-question detail, shown under Question-level analysis › All questions. */
-  questionDetail?: ReactNode;
+  /** Rubric criterion names, for each question's detail. */
+  criterionLabel: (id: string) => string;
 }) {
   return (
     <>
@@ -1343,7 +1551,7 @@ export function StudentPerformance({
       </div>
 
       <div id="question-details" className="mt-6 scroll-mt-6">
-        <QuestionAnalysis data={data} detail={questionDetail} />
+        <QuestionAnalysis data={data} criterionLabel={criterionLabel} />
       </div>
     </>
   );
