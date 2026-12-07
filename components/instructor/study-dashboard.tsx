@@ -29,6 +29,7 @@ import {
   ArmTag,
   CARD,
   ChartCard,
+  MetricCard,
   EmptyState,
   Legend,
   LegendItem,
@@ -138,7 +139,7 @@ export const NAV: { group: string; items: NavNode[] }[] = [
         ],
       },
       { id: "participants", label: "Participant flow", icon: PersonIcon },
-      { id: "ai-performance", label: "AI usage after the pre-test", icon: MagicWandIcon },
+      { id: "ai-performance", label: "AI usage monitoring", icon: MagicWandIcon },
     ],
   },
   {
@@ -2409,8 +2410,8 @@ export function DataQuality({
           outside of the page (so people can copy and paste things from the problem
           statement and their own work). Answers from before Dec 4 can&rsquo;t tell where a
           paste came from, so they use the earlier rule (more than one paste, or more
-          characters than keys pressed). AI use in the post-test is under AI use after the
-          pre-test.
+          characters than keys pressed). AI use in the post-test is under AI usage
+          monitoring.
         </p>
         <div className="mt-1">
           <CsvLink href={flaggedHref}>Download flagged answers (CSV)</CsvLink>
@@ -3315,10 +3316,9 @@ function AiTimeChart({ rows, baseline }: AiPerfData) {
   const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
 
   return (
-    <div className={`${CARD} mt-4 px-5 py-4`}>
-      <h4 className="text-[15px] font-semibold text-stone-900">Time</h4>
-      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
-        {`Each dot is one person above. Ticks show the median of the same arm’s completers who didn’t use AI: ${arms
+    <div className="pt-4">
+      <p className="text-[13px] text-[#5F6672]">
+        {`Each dot is one flagged participant (hover for the ID). Ticks show the median of the same arm’s completers who didn’t use AI: ${arms
           .map((a) => `${a.label} ${baseline[a.key]?.n ? `n = ${baseline[a.key].n}` : "none yet"}`)
           .join(" · ")}.`}
       </p>
@@ -3392,71 +3392,247 @@ function AiTimeChart({ rows, baseline }: AiPerfData) {
   );
 }
 
+/** "5cbc…3471": long IDs shortened, the full one on hover and in the row's details. */
+const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id);
+
+const median = (v: number[]) => {
+  if (!v.length) return null;
+  const s = [...v].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/** Flagged vs. unflagged completers within one arm: total time and score change. */
+function ArmComparisonCard({ arm, data }: { arm: Arm; data: AiPerfData }) {
+  const flagged = data.rows.filter((r) => r.arm === arm);
+  const base = data.baseline[arm];
+  const unflaggedN = base?.n ?? 0;
+  const ok = flagged.length > 0 && unflaggedN > 0;
+  const flaggedTime = median(flagged.map((r) => r.minutes.total).filter((v): v is number => v != null));
+  const flaggedGains = flagged.map((r) => r.gain).filter((g): g is number => g != null);
+  const flaggedGain = flaggedGains.length ? flaggedGains.reduce((a, b) => a + b, 0) / flaggedGains.length : null;
+  const line = (label: string, f: string, u: string) => (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-4 border-t border-[#EDEEF0] py-2 text-sm">
+      <span className={MUTED}>{label}</span>
+      <span className="text-right font-semibold text-[#202124]">{f}</span>
+      <span className="text-right font-semibold text-[#202124]">{u}</span>
+    </div>
+  );
+  return (
+    <div className={`${CARD} p-5`}>
+      <ArmName arm={arm} />
+      <p className={`mt-1 text-[13px] ${MUTED}`}>
+        {`${flagged.length} flagged · ${unflaggedN} unflagged`}
+      </p>
+      {ok ? (
+        <div className="mt-3">
+          <div className={`grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 pb-1 text-[12px] ${MUTED}`}>
+            <span />
+            <span className="text-right">Flagged</span>
+            <span className="text-right">Unflagged</span>
+          </div>
+          {line(
+            "Median total time",
+            flaggedTime == null ? "—" : `${Math.round(flaggedTime)} min`,
+            base!.total == null ? "—" : `${Math.round(base!.total)} min`
+          )}
+          {line(
+            "Average score change",
+            flaggedGain == null ? "—" : `${signed(flaggedGain)} pts`,
+            base!.gain == null ? "—" : `${signed(base!.gain)} pts`
+          )}
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-[#3C4043]">
+          Comparison unavailable
+          <span className={`block text-[13px] ${MUTED}`}>Needs at least one flagged and one unflagged completer.</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+type AuditFilter = "all" | "retained" | "excluded";
+
+/** One row per flagged participant; the row opens to show where and what. */
+function AuditLog({ rows }: { rows: AiPerfRow[] }) {
+  const [filter, setFilter] = useState<AuditFilter>("all");
+  const [open, setOpen] = useState<string | null>(null);
+  const shown = rows.filter((r) => filter === "all" || (filter === "excluded") === !!r.excluded);
+  const grid = "grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_56px_minmax(0,1fr)_28px] items-center gap-3";
+  return (
+    <ChartCard
+      title="Participant audit log"
+      subtitle="Everyone flagged after the pre-test. Open a row for where it happened."
+      actions={
+        <SegmentedControl
+          label="Show participants"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: `All (${rows.length})` },
+            { value: "retained", label: `Retained (${rows.filter((r) => !r.excluded).length})` },
+            { value: "excluded", label: `Excluded (${rows.filter((r) => r.excluded).length})` },
+          ]}
+        />
+      }
+    >
+      <div className="overflow-x-auto">
+        <div className="min-w-[520px]">
+          <div className={`${grid} border-b border-[#E2E4E7] pb-2 text-[12px] font-semibold ${MUTED}`}>
+            <span>Participant</span>
+            <span>Arm</span>
+            <span className="text-right">Flags*</span>
+            <span>Status</span>
+            <span />
+          </div>
+          {shown.length === 0 ? (
+            <p className={`py-4 text-sm ${MUTED}`}>No one in this group.</p>
+          ) : (
+            shown.map((r) => {
+              const isOpen = open === r.subjectId;
+              return (
+                <div key={r.subjectId} className="border-b border-[#EDEEF0] last:border-b-0">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpen(isOpen ? null : r.subjectId)}
+                    className={`${grid} w-full py-3 text-left text-sm hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]`}
+                  >
+                    <span className="font-mono text-[13px] text-[#202124]" title={r.subjectId}>
+                      {shortId(r.subjectId)}
+                    </span>
+                    <span>
+                      <ArmTag arm={r.arm} />
+                    </span>
+                    <span className="text-right font-semibold text-[#202124]">{r.where.length}</span>
+                    <span className={r.excluded ? "font-medium text-[#B91C1C]" : "text-[#3C4043]"}>
+                      {r.excluded ? `Excluded · ${EXCLUDED_LABEL[r.excluded] ?? r.excluded}` : "Retained"}
+                    </span>
+                    <ChevronDownIcon
+                      className={`h-4 w-4 justify-self-end text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="mb-3 grid gap-4 rounded-lg bg-[#FAFAF8] p-4 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                      <div className="space-y-2">
+                        <p>
+                          <span className={`block text-[12px] ${MUTED}`}>Participant ID</span>
+                          <span className="break-all font-mono text-[13px]">{r.subjectId}</span>
+                        </p>
+                        <p>
+                          <span className={`block text-[12px] ${MUTED}`}>Pre → post</span>
+                          {r.pre != null && r.post != null ? (
+                            <>
+                              {`${r.pre} → ${r.post} / ${r.max} `}
+                              <span className="font-semibold" style={{ color: changeColor(r.gain ?? 0) }}>
+                                {`(${signed(r.gain ?? 0)})`}
+                              </span>
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </p>
+                        <p>
+                          <span className={`block text-[12px] ${MUTED}`}>Total time</span>
+                          {r.minutes.total == null ? "—" : `${Math.round(r.minutes.total)} min`}
+                        </p>
+                      </div>
+                      <div>
+                        <span className={`block text-[12px] ${MUTED}`}>Where they used AI</span>
+                        <div className="mt-1">
+                          <WhereCell where={r.where} />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+      <p className={`mt-3 text-[12px] ${MUTED}`}>
+        * Flags: answers in the instruction or the post-test with a paste from outside the page (answers before Dec 4:
+        the earlier rule). Excluded participants appear only in this section.
+      </p>
+    </ChartCard>
+  );
+}
+
 /**
- * Participants who used AI after the pre-test (instruction or post-test), by
- * the AI-use flags rule; excluded people are shown here, marked.
+ * AI usage monitoring: participants who used AI after the pre-test
+ * (instruction or post-test), by the AI-use flags rule. Excluded people are
+ * shown here, marked. Layout from the 2026-12-07 mockup.
  */
 export function AiPerformanceSection({ data }: { data: AiPerfData }) {
   const { rows } = data;
+  const [phasesOpen, setPhasesOpen] = useState(false);
+  const excludedN = rows.filter((r) => r.excluded).length;
+  const stages = (["instruction", "posttest"] as const).map((s) => ({
+    label: s === "instruction" ? "Instruction" : "Post-test",
+    n: rows.filter((r) => r.where.some((w) => w.section === s)).length,
+  }));
   return (
     <>
-      <p className="mt-1 text-sm text-[#5e5e57]">
-        Completers who used AI in the instruction or the post-test, by the same rule as AI-use
-        flags (a paste from outside the page; answers before Dec 4 use the earlier rule). The
-        pre-test isn&rsquo;t included, since using AI there ends the study. Excluded participants are
-        shown here, marked; this is the only section that shows them.
+      <p className={`mt-1 text-[15px] ${MUTED}`}>
+        Completers who used AI after the pre-test, where it happened, and how their time and scores compare. Using AI in
+        the pre-test ends the study, so it isn&rsquo;t counted here.
       </p>
+
+      <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        <MetricCard label="Flagged" value={rows.length} sub="completers" />
+        <MetricCard label="Retained" value={rows.length - excludedN} sub="still in the analysis" />
+        <MetricCard label="Excluded" value={excludedN} sub="left out of the analysis" />
+      </div>
+
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-[#5e5e57]">No one has used AI after the pre-test.</p>
+        <div className="mt-4">
+          <EmptyState>No one has used AI after the pre-test.</EmptyState>
+        </div>
       ) : (
-        <>
-          <div className={`${CARD} mt-4 overflow-x-auto`}>
-            <table className="w-full min-w-[640px] border-collapse text-sm">
-              <thead>
-                <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                  <th className="px-5 py-2.5 text-left font-semibold">Participant</th>
-                  <th className="px-3 py-2.5 text-left font-semibold">Arm</th>
-                  <th className="px-3 py-2.5 text-left font-semibold">Pre → post</th>
-                  <th className="px-5 py-2.5 text-left font-semibold">Where they used AI</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.subjectId} className="border-t border-[#ecece8] align-top">
-                    <td className="px-5 py-3">
-                      <span className="font-mono text-[13px] text-stone-900">{r.subjectId}</span>
-                      {r.excluded && (
-                        <span className="mt-1 block text-[12px] text-[#6b6b63]">
-                          Excluded · {EXCLUDED_LABEL[r.excluded] ?? r.excluded}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3">
-                      <ArmTag arm={r.arm} />
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-stone-800">
-                      {r.pre != null && r.post != null ? (
-                        <>
-                          {r.pre} → {r.post}
-                          <span className="text-[#6b6b63]"> / {r.max}</span>
-                          <span className="ml-1.5 font-bold text-stone-900">
-                            {r.gain === 0 ? "0" : `${r.gain! > 0 ? "+" : "−"}${Math.abs(r.gain!)}`}
-                          </span>
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-5 py-3">
-                      <WhereCell where={r.where} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <AiTimeChart {...data} />
-        </>
+        <div className="mt-4 space-y-4">
+          <ChartCard title="Flagged activity by stage" subtitle="Flagged participants with at least one flag in each stage.">
+            <div className="space-y-2.5">
+              {stages.map((s) => (
+                <div key={s.label} className="grid grid-cols-[96px_minmax(0,1fr)_32px] items-center gap-3">
+                  <span className="text-sm text-[#202124]">{s.label}</span>
+                  <div className="h-2.5 rounded-full bg-[#EDEEF0]" aria-hidden>
+                    <div
+                      className="h-2.5 rounded-full bg-[#5F6672]"
+                      style={{ width: `${rows.length ? (s.n / rows.length) * 100 : 0}%` }}
+                    />
+                  </div>
+                  <span className="text-right text-sm font-semibold text-[#202124]">{s.n}</span>
+                </div>
+              ))}
+            </div>
+          </ChartCard>
+
+          <ChartCard
+            title="Time and performance comparison"
+            subtitle="Flagged vs. unflagged completers within each arm. Unflagged excludes anyone excluded from the analysis."
+          >
+            <div className="grid gap-4 md:grid-cols-2">
+              {ARMS.map((a) => (
+                <ArmComparisonCard key={a.key} arm={a.key} data={data} />
+              ))}
+            </div>
+            <div className="mt-4">
+              <Collapsible
+                id="ai-time-phases"
+                title="Time per phase"
+                meta="one dot per flagged participant"
+                open={phasesOpen}
+                onToggle={() => setPhasesOpen((o) => !o)}
+              >
+                <AiTimeChart {...data} />
+              </Collapsible>
+            </div>
+          </ChartCard>
+
+          <AuditLog rows={rows} />
+        </div>
       )}
     </>
   );

@@ -45,7 +45,15 @@ export type AiPerformanceRow = {
   minutes: AiMinutes;
 };
 
-export type AiTimeBaseline = Record<string, AiMinutes & { n: number }>;
+export type AiTimeBaseline = Record<
+  string,
+  AiMinutes & {
+    n: number;
+    /** Average post − pre total over those with both tests graded, and how many that is. */
+    gain: number | null;
+    scored: number;
+  }
+>;
 
 export type AiPerformance = {
   rows: AiPerformanceRow[];
@@ -98,13 +106,19 @@ export function buildAiPerformance(
     flagged.set(a.subjectId, [...(flagged.get(a.subjectId) ?? []), { section, step: a.step, qid: a.qid }]);
   }
 
+  const result = (subjectId: string, testId: string) =>
+    graded.find((g) => g.submission.subjectId === subjectId && g.submission.testId === testId)?.result;
+  const gainOf = (subjectId: string) => {
+    const pre = result(subjectId, "pretest");
+    const post = result(subjectId, "posttest");
+    return pre && post ? post.totalPoints - pre.totalPoints : null;
+  };
+
   const rows = completers
     .filter((s) => flagged.has(s))
     .map((subjectId): AiPerformanceRow => {
-      const result = (testId: string) =>
-        graded.find((g) => g.submission.subjectId === subjectId && g.submission.testId === testId)?.result;
-      const pre = result("pretest");
-      const post = result("posttest");
+      const pre = result(subjectId, "pretest");
+      const post = result(subjectId, "posttest");
       return {
         subjectId,
         arm: arms.get(subjectId) ?? null,
@@ -124,7 +138,9 @@ export function buildAiPerformance(
   const baseline: AiTimeBaseline = {};
   const clean = completers.filter((s) => !flagged.has(s) && !exclusionFor(s));
   for (const arm of new Set(clean.map((s) => arms.get(s)).filter((a): a is string => !!a))) {
-    const mins = clean.filter((s) => arms.get(s) === arm).map((s) => minutesOf(bySubject.get(s) ?? []));
+    const ids = clean.filter((s) => arms.get(s) === arm);
+    const mins = ids.map((s) => minutesOf(bySubject.get(s) ?? []));
+    const gains = ids.map(gainOf).filter((g): g is number => g != null);
     const med = (k: keyof AiMinutes) => median(mins.map((m) => m[k]).filter((v): v is number => v != null));
     baseline[arm] = {
       pretest: med("pretest"),
@@ -132,6 +148,8 @@ export function buildAiPerformance(
       posttest: med("posttest"),
       total: med("total"),
       n: mins.length,
+      gain: gains.length ? gains.reduce((a, b) => a + b, 0) / gains.length : null,
+      scored: gains.length,
     };
   }
 

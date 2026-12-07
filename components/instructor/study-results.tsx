@@ -690,7 +690,7 @@ export default function StudyResults({
                 {/* ============================== AI usage after the pre-test */}
                 {summary.aiPerformance && (
                   <section id="ai-performance" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
-                    <SectionHeading id="ai-performance" title="AI usage after the pre-test" />
+                    <SectionHeading id="ai-performance" title="AI usage monitoring" />
                     <AiPerformanceSection data={summary.aiPerformance} />
                   </section>
                 )}

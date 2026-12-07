@@ -10,6 +10,7 @@ import {
   type ChatData,
   type TranscriptPerson,
 } from "@/components/instructor/study-dashboard";
+import { ChartCard, Swatch } from "@/components/instructor/dashboard-ui";
 import {
   CATEGORY_LABELS,
   plainMath,
@@ -202,48 +203,77 @@ function CategoryPill({ category }: { category: ExplanationCategory | null }) {
 
 /* --------------------------------------------------------- at a glance -- */
 
-function Glance({ g }: { g: InstructionAnalysis["glance"] }) {
-  const rows: { label: string; agent: string; control: string }[] = [
-    { label: "Time in instruction (median)", agent: mins(g.agent.minutes), control: mins(g.control.minutes) },
-    { label: "Right on the first try", agent: pct(g.agent.rightFirst), control: pct(g.control.rightFirst) },
-    {
-      label: "Help used",
-      agent: `${pct(g.agent.helpUsed)} of grading decisions where the answer was shown`,
-      control: `${pct(g.control.helpUsed)} of questions with a hint opened`,
-    },
-  ];
+/**
+ * At a glance (2026-12-07 mockup): median instruction time as one bar per arm,
+ * then each arm's experience — right on the first try, and the closest thing
+ * to "help used" on each side.
+ */
+function Glance({ g, n }: { g: InstructionAnalysis["glance"]; n: Record<"agent" | "lesson", number> }) {
+  const time = { agent: g.agent.minutes, lesson: g.control.minutes };
+  const most = Math.max(0, ...Object.values(time).map((v) => v ?? 0));
+  const exp = {
+    agent: { first: g.agent.rightFirst, help: g.agent.helpUsed, helpLabel: "Answer revealed", helpNote: "of Step 3 grading decisions where the tutor showed the answer" },
+    lesson: { first: g.control.rightFirst, help: g.control.helpUsed, helpLabel: "Hints opened", helpNote: "of lesson questions with a hint opened" },
+  } as const;
   return (
-    <div className={`${CARD} mt-4 overflow-x-auto`}>
-      <table className="w-full min-w-[600px] border-collapse text-left text-sm">
-        <thead>
-          <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-            <th className="px-5 py-2.5 font-semibold" />
-            {ARMS.map((a) => (
-              <th key={a.key} className={TH}>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: a.color }} />
-                  {a.label}
+    <div className="mt-4 space-y-4">
+      <ChartCard title="Instruction duration" subtitle="Median minutes in instruction, completers only.">
+        <div className="space-y-2.5">
+          {ARMS.map((a) => {
+            const m = time[a.key];
+            return (
+              <div key={a.key} className="grid grid-cols-[72px_minmax(0,1fr)_72px] items-center gap-3">
+                <span className="text-sm text-[#202124]">{a.label}</span>
+                <div className="h-2.5 rounded-full bg-[#EDEEF0]" aria-hidden>
+                  {m != null && most > 0 && (
+                    <div className="h-2.5 rounded-full" style={{ width: `${(m / most) * 100}%`, background: a.color }} />
+                  )}
+                </div>
+                <span className="text-right text-sm font-semibold text-[#202124]">{mins(m)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </ChartCard>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {ARMS.map((a) => {
+          const e = exp[a.key];
+          return (
+            <div key={a.key} className={`${CARD} p-5`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-[#202124]">
+                  <Swatch arm={a.key} />
+                  {`${a.label} experience`}
                 </span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.label} className="border-t border-[#ecece8]">
-              <td className="px-5 py-2.5 text-stone-800">{r.label}</td>
-              <td className={`${TD} font-semibold text-stone-900`}>{r.agent}</td>
-              <td className={`${TD} font-semibold text-stone-900`}>{r.control}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="border-t border-[#ecece8] px-5 py-3 text-[12px] leading-5 text-[#5e5e57]">
-        The arms practise different things, so read these side by side with care. <b>Right on the first try</b>: agent
-        counts Step 1 choices and Step 3 grading decisions; control counts lesson questions. <b>Help used</b>: the
-        closest match on each side — the tutor showing the answer (agent) and opening a hint (control). The agent
-        tutor&rsquo;s questions aren&rsquo;t counted: they&rsquo;re automatic (after every wrong first try, and at
-        random after some right ones).
+                <span className="text-sm text-[#5F6672]">{`n = ${n[a.key]}`}</span>
+              </div>
+              {n[a.key] === 0 ? (
+                <p className="mt-4 text-sm text-[#5F6672]">No completers yet</p>
+              ) : (
+                <>
+                  <div className="mt-4">
+                    <p className="text-sm text-[#5F6672]">First-try correctness</p>
+                    <p className="mt-0.5 text-[28px] font-semibold leading-tight text-[#202124]">{pct(e.first)}</p>
+                  </div>
+                  <div className="mt-4 border-t border-[#EDEEF0] pt-4">
+                    <p className="text-sm text-[#5F6672]">{e.helpLabel}</p>
+                    <p className="mt-0.5 text-[28px] font-semibold leading-tight text-[#202124]">{pct(e.help)}</p>
+                    <p className="mt-0.5 text-[13px] text-[#5F6672]">{e.helpNote}</p>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="text-[13px] leading-5 text-[#5F6672]">
+        The arms practise different things, so compare these with care. <b className="font-semibold text-[#3C4043]">First-try correctness</b>:
+        Agent counts Step 1 choices and Step 3 grading decisions; Control counts lesson questions.{" "}
+        <b className="font-semibold text-[#3C4043]">Answer revealed</b> and <b className="font-semibold text-[#3C4043]">hints opened</b>{" "}
+        are the closest match on each side. The agent tutor&rsquo;s questions aren&rsquo;t counted: they&rsquo;re automatic (after
+        every wrong first try, and at random after some right ones).
       </p>
     </div>
   );
@@ -609,7 +639,7 @@ export function InstructionSection({
       {/* ------------------------------------------------------ at a glance */}
       <div id="instr-glance" className="mt-8 scroll-mt-6">
         <h3 className="text-lg font-semibold text-stone-900">At a glance</h3>
-        <Glance g={glance} />
+        <Glance g={glance} n={{ agent: agent.participants, lesson: control.participants }} />
       </div>
 
       {/* -------------------------------------------------------- agent arm */}

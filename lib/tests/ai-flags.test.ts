@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { LogDoc } from "./report";
+import type { GradedSubmission, LogDoc } from "./report";
 import { EXCLUSIONS } from "./exclusions";
 import { instructionFlags, isAiFlag, keystrokeAnswers, sectionOf } from "./ai-check";
 import { buildAiPerformance } from "./ai-performance";
@@ -84,7 +84,11 @@ test("AI use after the pre-test: instruction or post-test, by the AI-use flags r
     // Clean agent completer.
     ...run("CLEAN", "agent", 10),
   ];
-  const { rows, baseline } = buildAiPerformance(docs, [], new Set(["STOP"]));
+  // CLEAN gains 4 points; PRE has no grades, so it isn't in the average.
+  const grade = (subjectId: string, testId: string, totalPoints: number) =>
+    ({ submission: { subjectId, testId }, result: { totalPoints, totalMaxPoints: 21 } }) as unknown as GradedSubmission;
+  const graded = [grade("CLEAN", "pretest", 5), grade("CLEAN", "posttest", 9)];
+  const { rows, baseline } = buildAiPerformance(docs, graded, new Set(["STOP"]));
   assert.deepEqual(rows.map((r) => r.subjectId), [excluded, "INSTR", "POST"].sort());
   const byId = new Map(rows.map((r) => [r.subjectId, r]));
   assert.deepEqual(byId.get("INSTR")!.where.map((w) => w.section), ["instruction"]);
@@ -95,5 +99,6 @@ test("AI use after the pre-test: instruction or post-test, by the AI-use flags r
   // Baseline: agent completers without AI use after the pre-test — CLEAN (10 min) and PRE (30 min).
   assert.equal(baseline.agent.n, 2);
   assert.equal(baseline.agent.instruction, 20);
+  assert.deepEqual([baseline.agent.gain, baseline.agent.scored], [4, 1]);
   assert.equal(baseline.lesson, undefined, "the only control completer used AI");
 });
