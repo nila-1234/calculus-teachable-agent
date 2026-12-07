@@ -609,12 +609,8 @@ export default function StudyResults({
 
                 {/* ============================== Data quality */}
                 <section id="data-quality" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
-                  <SectionHeading
-                    id="data-quality"
-                    title="Data quality"
-                    filter={filters.quality}
-                    onFilter={(a) => setFilters((f) => ({ ...f, quality: a }))}
-                  />
+                  {/* Always both arms: screening happens before arms are assigned. */}
+                  <SectionHeading id="data-quality" title="Data quality" />
                   {/* The study dashboard counts everyone here, excluded or not
                       (summary.dataQuality); other pages fall back to the flow. */}
                   {summary.flow?.screeningOutcomes && qualityView?.flow?.aiCheck ? (

@@ -513,7 +513,7 @@ function QuestionDetail({ q }: { q: LessonQuestionRow }) {
                   {a.correct ? "✓" : "✗"}
                 </span>
                 <span className="min-w-0 flex-1">
-                  {a.response ? <MathDisplay text={a.response} /> : <span className="text-[#5F6672]">(blank)</span>}
+                  {a.response ? <MathDisplay inline text={a.response} /> : <span className="text-[#5F6672]">(blank)</span>}
                 </span>
                 <span className="text-[#5F6672]">{a.n}×</span>
               </li>
@@ -933,7 +933,7 @@ function ParticipantDetail({
                                   >
                                     <span className="min-w-0 flex-1">
                                       <span className="block text-[#202124]">
-                                        <MathDisplay className="inline" text={title} />
+                                        <MathDisplay inline text={title} />
                                       </span>
                                       <span className="block text-[12px] text-[#5F6672]">{it.outcome}</span>
                                     </span>
@@ -952,7 +952,7 @@ function ParticipantDetail({
                                           )}
                                           <span className="text-[#5F6672]">: </span>
                                           <span className={turn.kind === "note" ? "italic text-[#5F6672]" : "text-[#202124]"}>
-                                            <MathDisplay className="inline" text={turn.text} />
+                                            <MathDisplay inline text={turn.text} />
                                           </span>
                                         </li>
                                       ))}
@@ -1251,7 +1251,7 @@ function ResponseDistribution({ part, attempts }: { part: Step1Part; attempts: S
     <div className="mb-3 rounded-lg bg-[#FAFAF8] p-4">
       <p className="text-[14px] font-medium text-[#202124]">{`${shortOf(part)} — first-try responses`}</p>
       <p className="text-[12px] text-[#5F6672]">
-        <MathDisplay className="inline" text={part.label.replace(/[▁]+/g, "____")} />
+        <MathDisplay inline text={part.label.replace(/[▁]+/g, "____")} />
         {` · ${first.length} ${first.length === 1 ? "response" : "responses"}`}
       </p>
       <div className="mt-3 space-y-2">
@@ -1263,7 +1263,7 @@ function ResponseDistribution({ part, attempts }: { part: Step1Part; attempts: S
               <div className="flex items-baseline justify-between gap-3 text-[13px]">
                 <span className="inline-flex items-center gap-1.5 text-[#202124]">
                   {c.correct && <CheckCircledIcon className="h-3.5 w-3.5 text-[#15803D]" aria-label="correct option" />}
-                  <MathDisplay className="inline" text={c.choiceText} />
+                  <MathDisplay inline text={c.choiceText} />
                   {c.correct && <span className="text-[12px] text-[#15803D]">correct</span>}
                 </span>
                 <span className="font-semibold text-[#202124]">{`${pct(share)} (${n})`}</span>

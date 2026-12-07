@@ -3455,7 +3455,7 @@ function AnswerRows({
         >
           <span className="text-[14px] text-[#202124]">
             {r.id && <span className="font-semibold">{r.id} </span>}
-            <MathDisplay className="inline" text={r.name} />
+            <MathDisplay inline text={r.name} />
           </span>
           {/* Answers and prompts can contain \( … \) math; keep line breaks. */}
           <MathDisplay
