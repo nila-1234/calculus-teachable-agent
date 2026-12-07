@@ -1394,7 +1394,7 @@ export function TimeOverview({
       <div className="mt-8">
         <Collapsible
           id="time-per-question"
-          title="Time per question"
+          title="Time per question on tests"
           meta={`${items.length} questions`}
           open={questionsOpen}
           onToggle={() => setQuestionsOpen((o) => !o)}
