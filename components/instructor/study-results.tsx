@@ -473,7 +473,7 @@ export default function StudyResults({
                   }}
                   placeholder="Paste export token"
                   aria-label="Export token"
-                  className="h-11 w-72 rounded-xl border border-[#E2E4E7] bg-white px-3 text-sm text-stone-800 focus:border-lime-600 focus:outline-none"
+                  className="h-11 w-72 rounded-xl border border-[#E2E4E7] bg-white px-3 text-sm text-[#202124] focus:border-lime-600 focus:outline-none"
                 />
                 <Button onClick={() => void load(token)}>
                   {status === "loading" ? "Loading…" : "Load results"}
@@ -546,8 +546,8 @@ export default function StudyResults({
                 </div>
 
                 {!summary.allComplete && (
-                  <div className="mt-4 rounded-[14px] border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-900">
-                    <p className="font-bold">Some submissions are not fully graded.</p>
+                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-900">
+                    <p className="font-semibold">Some submissions are not fully graded.</p>
                     <p className="mt-1">
                       Their totals are partial scores, not low scores — do not treat
                       them as results.
@@ -644,7 +644,7 @@ export default function StudyResults({
                       flaggedHref={hrefFor("answers", "&flagged=1")}
                     />
                   ) : (
-                    <p className="mt-3 text-sm text-stone-500">No screening data yet.</p>
+                    <p className="mt-3 text-sm text-[#5F6672]">No screening data yet.</p>
                   )}
                 </section>
 
@@ -652,7 +652,7 @@ export default function StudyResults({
                 <section id="participants" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                   <SectionHeading
                     id="participants"
-                    title="Participant flow"
+                    title="Participants"
                     filter={filters.participants}
                     onFilter={(a) => setFilters((f) => ({ ...f, participants: a }))}
                   />

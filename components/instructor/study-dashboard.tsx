@@ -20,7 +20,6 @@ import {
   MagicWandIcon,
   PersonIcon,
   ReaderIcon,
-  Cross2Icon,
   DownloadIcon,
   MagnifyingGlassIcon,
 } from "@radix-ui/react-icons";
@@ -38,7 +37,10 @@ import {
   LegendItem,
   MUTED,
   Notice,
+  INPUT,
   SegmentedControl,
+  Select,
+  ShortId,
   Swatch,
   armLabel,
   armMeta,
@@ -141,7 +143,7 @@ export const NAV: { group: string; items: NavNode[] }[] = [
           { id: "ai-flags", label: "AI-use flags" },
         ],
       },
-      { id: "participants", label: "Participant flow", icon: PersonIcon },
+      { id: "participants", label: "Participants", icon: PersonIcon },
       { id: "ai-performance", label: "AI usage monitoring", icon: MagicWandIcon },
     ],
   },
@@ -271,7 +273,7 @@ export function SideMenu({ onSelect }: { onSelect?: (id: string) => void }) {
               current || inside ? "font-semibold" : ""
             } rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]`}
           >
-            {Icon && <Icon className={`h-4 w-4 shrink-0 ${current ? "text-lime-800" : "text-[#5F6672]"}`} />}
+            {Icon && <Icon className={`h-4 w-4 shrink-0 ${current ? "text-[#3F6F06]" : "text-[#5F6672]"}`} />}
             <span className="min-w-0">{n.label}</span>
           </button>
           {hasKids && (
@@ -327,116 +329,18 @@ export function SectionHeading({
         <h2 id={`${id}-heading`} className="text-2xl font-semibold tracking-tight text-[#202124]">
           {title}
         </h2>
-        {filter && onFilter && <FilterChip arm={filter} onClear={() => onFilter(null)} />}
       </div>
-      {onFilter && <FilterButton value={filter ?? null} onChange={onFilter} />}
-    </div>
-  );
-}
-
-function FilterChip({ arm, onClear }: { arm: Arm; onClear: () => void }) {
-  const meta = armMeta(arm);
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded-full py-1 pl-2.5 pr-1.5 text-xs font-semibold"
-      style={{ background: meta.tint, color: meta.ink }}
-    >
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: meta.color }} />
-      {meta.label} only
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label={`Clear ${meta.label} filter`}
-        className="rounded-full p-0.5 hover:bg-black/10"
-      >
-        <Cross2Icon className="h-3 w-3" />
-      </button>
-    </span>
-  );
-}
-
-function FunnelIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden>
-      <path
-        d="M2.5 3h11l-4.25 5.1V12.5l-2.5 1.25V8.1L2.5 3Z"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function FilterButton({
-  value,
-  onChange,
-}: {
-  value: Arm | null;
-  onChange: (arm: Arm | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const pick = (arm: Arm | null) => {
-    onChange(arm);
-    setOpen(false);
-  };
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-label="Filter by arm"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={`${CARD} flex h-11 w-11 items-center justify-center rounded-[10px] text-stone-600 hover:text-stone-900`}
-      >
-        <FunnelIcon />
-      </button>
-      {open && (
-        <>
-          {/* Click-away layer. */}
-          <button
-            type="button"
-            aria-hidden
-            tabIndex={-1}
-            className="fixed inset-0 z-10 cursor-default"
-            onClick={() => setOpen(false)}
-          />
-          <div
-            role="menu"
-            className={`${CARD} absolute right-0 z-20 mt-2 w-44 p-1 shadow-lg`}
-          >
-            <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-              Show arm
-            </p>
-            {ARMS.map((a) => (
-              <button
-                key={a.key}
-                type="button"
-                role="menuitemradio"
-                aria-checked={value === a.key}
-                onClick={() => pick(a.key)}
-                className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-stone-100 ${
-                  value === a.key ? "font-semibold text-stone-900" : "text-stone-700"
-                }`}
-              >
-                <Swatch arm={a.key} />
-                {a.label} only
-              </button>
-            ))}
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={value === null}
-              onClick={() => pick(null)}
-              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-stone-100 ${
-                value === null ? "font-semibold text-stone-900" : "text-stone-700"
-              }`}
-            >
-              Both arms
-            </button>
-          </div>
-        </>
+      {onFilter && (
+        <SegmentedControl
+          label="Show arm"
+          value={filter ?? "both"}
+          onChange={(v) => onFilter(v === "both" ? null : v)}
+          options={[
+            { value: "both", label: "Both arms" },
+            { value: "agent", label: "Agent" },
+            { value: "lesson", label: "Control" },
+          ]}
+        />
       )}
     </div>
   );
@@ -467,16 +371,16 @@ export function Collapsible({
         onClick={onToggle}
         className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
       >
-        <span className="text-[15px] text-stone-600">
-          <span className="font-semibold text-stone-900">{title}</span>
+        <span className="text-[15px] text-[#5F6672]">
+          <span className="font-semibold text-[#202124]">{title}</span>
           {meta && <> · {meta}</>}
         </span>
         <ChevronDownIcon
-          className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 shrink-0 text-[#5F6672] transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && (
-        <div id={`${id}-body`} className="border-t border-[#e1e1dc] px-5 pb-5">
+        <div id={`${id}-body`} className="border-t border-[#E2E4E7] px-5 pb-5">
           {children}
         </div>
       )}
@@ -528,7 +432,7 @@ function ArmSummaryCard({ arm, d, max }: { arm: Arm; d: ArmData; max: number }) 
   return (
     <div className={`${CARD} p-5 sm:p-6`}>
       <div className="flex items-center justify-between gap-2">
-        <ArmName arm={arm} className="text-[13px] uppercase tracking-wider" />
+        <ArmName arm={arm} className="text-[15px]" />
         <span className={`text-sm ${MUTED}`}>
           n = {d.completers}
           {scoredNote}
@@ -1460,21 +1364,12 @@ function QuestionAnalysis({ data, criterionLabel }: { data: Record<Arm, ArmData>
         <Empty />
       ) : view === "overview" ? (
         <>
-          <label className="relative block">
-            <span className="sr-only">Rank questions by</span>
-            <select
-              value={rank}
-              onChange={(e) => setRank(e.target.value as QRank)}
-              className="h-10 w-full appearance-none rounded-lg border border-[#E2E4E7] bg-white pl-3 pr-9 text-sm font-medium text-[#202124] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
-            >
-              {Q_RANKS.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6672]" />
-          </label>
+          <Select
+            label="Rank questions by"
+            value={rank}
+            onChange={setRank}
+            options={Q_RANKS.map((r) => ({ value: r.value, label: r.label }))}
+          />
           <div className="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-[#E2E4E7] pb-2 text-[12px] font-semibold text-[#5F6672]">
             <span>Question · {Q_RANKS.find((r) => r.value === rank)!.note}</span>
             {ARMS.map((a) => (
@@ -1610,10 +1505,10 @@ function ArmCell({ arm, item }: { arm: Arm; item: ItemStat | undefined }) {
   return (
     <div className="pr-2">
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
-        <span className="text-[#5e5e57]">
+        <span className="text-[#5F6672]">
           {pctText(item.preAccuracy)} → {pctText(item.postAccuracy)}
         </span>
-        <span className="font-bold text-stone-900">
+        <span className="font-semibold text-[#202124]">
           {gainText(item.preAccuracy, item.postAccuracy)}
         </span>
       </div>
@@ -1636,7 +1531,7 @@ function Dots({ n, arm, filled }: { n: number; arm: Arm; filled: boolean }) {
   return n > 4 ? (
     <span className="inline-flex items-center gap-0.5">
       {dot(0)}
-      <span className="text-[11px] text-[#5e5e57]">×{n}</span>
+      <span className="text-[11px] text-[#5F6672]">×{n}</span>
     </span>
   ) : (
     <>{Array.from({ length: n }, (_, i) => dot(i))}</>
@@ -1647,8 +1542,8 @@ function ScoreSpread({ max, byArm }: { max: number; byArm: Record<Arm, ItemStat 
   const values = Array.from({ length: max + 1 }, (_, i) => i);
   return (
     <div className={`${CARD} p-5`}>
-      <p className="text-[15px] text-[#6b6b63]">
-        <span className="font-semibold text-stone-900">Score spread</span> · out of {max}
+      <p className="text-[15px] text-[#5F6672]">
+        <span className="font-semibold text-[#202124]">Score spread</span> · out of {max}
       </p>
       <div className="mt-3 space-y-3">
         {ARMS.map((a) => {
@@ -1658,12 +1553,12 @@ function ScoreSpread({ max, byArm }: { max: number; byArm: Record<Arm, ItemStat 
             responses.filter((r) => r.testId === test && r.points === v).length;
           return (
             <div key={a.key} className="grid grid-cols-[84px_1fr] items-start gap-2">
-              <span className="inline-flex items-center gap-2 pt-2 text-[13px] text-stone-800">
+              <span className="inline-flex items-center gap-2 pt-2 text-[13px] text-[#202124]">
                 <Swatch arm={a.key} />
                 {a.label}
               </span>
               {responses.length === 0 ? (
-                <p className="pt-2 text-[13px] text-[#6b6b63]">No completers yet</p>
+                <p className="pt-2 text-[13px] text-[#5F6672]">No completers yet</p>
               ) : (
                 <div>
                   <div className="flex gap-1.5">
@@ -1671,7 +1566,7 @@ function ScoreSpread({ max, byArm }: { max: number; byArm: Record<Arm, ItemStat 
                       <div
                         key={v}
                         title={`${v} pt: ${count("pretest", v)} pre, ${count("posttest", v)} post`}
-                        className="flex h-9 min-w-0 flex-1 flex-wrap items-center justify-center gap-0.5 rounded-md bg-[#f1f1ee] px-0.5"
+                        className="flex h-9 min-w-0 flex-1 flex-wrap items-center justify-center gap-0.5 rounded-md bg-[#EDEEF0] px-0.5"
                       >
                         <Dots n={count("pretest", v)} arm={a.key} filled={false} />
                         <Dots n={count("posttest", v)} arm={a.key} filled />
@@ -1680,7 +1575,7 @@ function ScoreSpread({ max, byArm }: { max: number; byArm: Record<Arm, ItemStat 
                   </div>
                   <div className="mt-1 flex gap-1.5">
                     {values.map((v) => (
-                      <span key={v} className="flex-1 text-center text-[11px] text-[#6b6b63]">
+                      <span key={v} className="flex-1 text-center text-[11px] text-[#5F6672]">
                         {v} pt
                       </span>
                     ))}
@@ -1708,22 +1603,22 @@ function RubricCard({
   };
   return (
     <div className={`${CARD} p-5`}>
-      <p className="text-[15px] text-[#6b6b63]">
-        <span className="font-semibold text-stone-900">Rubric</span> · % who met each point, pre + post
+      <p className="text-[15px] text-[#5F6672]">
+        <span className="font-semibold text-[#202124]">Rubric</span> · % who met each point, pre + post
       </p>
       <div className="mt-3 space-y-4">
         {ARMS.map((a) => {
           const criteria = byArm[a.key]?.detail.criteria ?? [];
           if (criteria.length === 0) {
             return (
-              <p key={a.key} className="text-[13px] text-[#6b6b63]">
+              <p key={a.key} className="text-[13px] text-[#5F6672]">
                 {a.label}: no completers yet
               </p>
             );
           }
           return (
             <div key={a.key} className="space-y-3">
-              <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-stone-800">
+              <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#202124]">
                 <Swatch arm={a.key} />
                 {a.label}
               </p>
@@ -1732,12 +1627,12 @@ function RubricCard({
                 return (
                   <div key={c.id}>
                     <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                      <span className="text-stone-800">{label(c.id)}</span>
+                      <span className="text-[#202124]">{label(c.id)}</span>
                       <span className="whitespace-nowrap">
-                        <span className="font-semibold text-stone-900">
+                        <span className="font-semibold text-[#202124]">
                           {Math.round(c.metRate * 100)}%
                         </span>{" "}
-                        <span className="text-[#6b6b63]">
+                        <span className="text-[#5F6672]">
                           ({met}/{c.n})
                         </span>
                       </span>
@@ -1787,22 +1682,22 @@ export function QuestionList({
   return (
     <div className="pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] text-[#5e5e57]">
+        <p className="text-[13px] text-[#5F6672]">
           % of max marks, pre-test → post-test. Click a question for its rubric and score spread.
         </p>
-        <div className="flex items-center gap-4 text-[13px] text-[#5e5e57]">
+        <div className="flex items-center gap-4 text-[13px] text-[#5F6672]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full border-2 border-stone-500" /> Pre
+            <span className="h-2.5 w-2.5 rounded-full border-2 border-[#5F6672]" /> Pre
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-stone-500" /> Post
+            <span className="h-2.5 w-2.5 rounded-full bg-[#5F6672]" /> Post
           </span>
         </div>
       </div>
 
       <div className="overflow-x-auto">
         <div className="min-w-[640px]">
-          <div className={`${Q_GRID} mt-3 border-b border-[#e1e1dc] px-3 pb-2 text-[13px] font-semibold text-[#5e5e57]`}>
+          <div className={`${Q_GRID} mt-3 border-b border-[#E2E4E7] px-3 pb-2 text-[13px] font-semibold text-[#5F6672]`}>
             <span>Question</span>
             {ARMS.map((a) => (
               <span key={a.key} className="inline-flex items-center gap-2">
@@ -1818,7 +1713,7 @@ export function QuestionList({
               key={g.goal}
               className={gi > 0 ? "mt-3 border-t border-[#d6d6d0] pt-3" : "pt-1"}
             >
-              <p className="px-3 pb-1 pt-3 text-[12px] font-semibold uppercase tracking-wider text-[#6b6b63]">
+              <p className="px-3 pb-1 pt-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]">
                 {GOAL_LABELS[g.goal]}
               </p>
               {g.items.map((item) => {
@@ -1834,23 +1729,23 @@ export function QuestionList({
                 return (
                   <div
                     key={item.itemId}
-                    className={`rounded-xl ${isOpen ? "bg-[#f7f7f4]" : ""}`}
+                    className={`rounded-xl ${isOpen ? "bg-[#FAFAF8]" : ""}`}
                   >
                     <button
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpen(isOpen ? null : item.itemId)}
-                      className={`${Q_GRID} min-h-14 w-full rounded-xl px-3 py-2 text-left hover:bg-[#f7f7f4]`}
+                      className={`${Q_GRID} min-h-14 w-full rounded-xl px-3 py-2 text-left hover:bg-[#FAFAF8]`}
                     >
-                      <span className="text-[15px] text-stone-900">
-                        <span className="font-bold">{id}</span> {name}
-                        {type && <span className="text-[#6b6b63]"> · {type}</span>}
+                      <span className="text-[15px] text-[#202124]">
+                        <span className="font-semibold">{id}</span> {name}
+                        {type && <span className="text-[#5F6672]"> · {type}</span>}
                       </span>
                       {ARMS.map((a) => (
                         <ArmCell key={a.key} arm={a.key} item={armItems[a.key]} />
                       ))}
                       <ChevronDownIcon
-                        className={`h-4 w-4 text-stone-500 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                        className={`h-4 w-4 text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : ""}`}
                       />
                     </button>
                     {isOpen && (
@@ -1935,19 +1830,16 @@ function instructionBreakdown(arm: Arm, t: ArmTime): string | null {
 function TotalCard({ arm, t }: { arm: Arm; t: ArmTime }) {
   const has = t && t.completers > 0 && t.totalMedianMin != null;
   return (
-    <div className={`${CARD} p-6`}>
-      <ArmName arm={arm} />
-      <p className="mt-3 text-[32px] font-bold leading-none text-stone-900">
-        {has ? `${Math.round(t!.totalMedianMin!)} min` : "—"}
-      </p>
-      <p className="mt-3 text-[13px] text-[#5e5e57]">
-        {has
-          ? `median total, screening not included · ${t!.completers} ${
-              t!.completers === 1 ? "completer" : "completers"
-            }`
-          : "No completers yet"}
-      </p>
-    </div>
+    <MetricCard
+      arm={arm}
+      label={armMeta(arm).label}
+      value={has ? `${Math.round(t!.totalMedianMin!)} min` : "—"}
+      sub={
+        has
+          ? `median total, screening not included · n = ${t!.completers}`
+          : "No completers yet"
+      }
+    />
   );
 }
 
@@ -1962,12 +1854,12 @@ function PhaseCard({ arms, data }: { arms: Arm[]; data: Record<Arm, ArmTime> }) 
         <div
           key={row.label}
           className={`grid grid-cols-[160px_minmax(0,1fr)] items-center gap-4 py-4 ${
-            i < PHASE_ROWS.length - 1 ? "border-b border-[#ecece8]" : ""
+            i < PHASE_ROWS.length - 1 ? "border-b border-[#EDEEF0]" : ""
           }`}
         >
           <div>
-            <p className="text-[15px] text-stone-900">{row.label}</p>
-            {row.note && <p className="text-[12px] text-[#6b6b63]">{row.note}</p>}
+            <p className="text-[15px] text-[#202124]">{row.label}</p>
+            {row.note && <p className="text-[12px] text-[#5F6672]">{row.note}</p>}
           </div>
           <div className="space-y-2">
             {arms.map((a) => {
@@ -1976,7 +1868,7 @@ function PhaseCard({ arms, data }: { arms: Arm[]; data: Record<Arm, ArmTime> }) 
               return (
                 <div key={a}>
                   <div className="grid grid-cols-[minmax(0,1fr)_64px] items-center gap-3">
-                    <div className="h-3.5 rounded-[4px] bg-[#f1f1ee]">
+                    <div className="h-3.5 rounded-[4px] bg-[#EDEEF0]">
                       {m != null && (
                         <div
                           className="h-3.5 rounded-[4px]"
@@ -1985,11 +1877,11 @@ function PhaseCard({ arms, data }: { arms: Arm[]; data: Record<Arm, ArmTime> }) 
                         />
                       )}
                     </div>
-                    <span className="text-right text-[13px] font-semibold text-stone-900">
+                    <span className="text-right text-[13px] font-semibold text-[#202124]">
                       {m == null ? "—" : `${m.toFixed(1)} min`}
                     </span>
                   </div>
-                  {breakdown && <p className="mt-1 text-[12px] text-[#5e5e57]">{breakdown}</p>}
+                  {breakdown && <p className="mt-1 text-[12px] text-[#5F6672]">{breakdown}</p>}
                 </div>
               );
             })}
@@ -2025,7 +1917,7 @@ function SpreadLine({ arm, s, scale }: { arm: Arm; s: Spread; scale: number }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_52px] items-center gap-2">
       <div className="relative h-3">
-        <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-[#f1f1ee]" />
+        <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-[#EDEEF0]" />
         {s && (
           <>
             <div
@@ -2044,7 +1936,7 @@ function SpreadLine({ arm, s, scale }: { arm: Arm; s: Spread; scale: number }) {
           </>
         )}
       </div>
-      <span className="text-right text-[12px] text-[#5e5e57]">{s ? fmtDuration(s.median) : "—"}</span>
+      <span className="text-right text-[12px] text-[#5F6672]">{s ? fmtDuration(s.median) : "—"}</span>
     </div>
   );
 }
@@ -2052,16 +1944,20 @@ function SpreadLine({ arm, s, scale }: { arm: Arm; s: Spread; scale: number }) {
 function Axis({ minutes }: { minutes: number }) {
   return (
     <div className="mt-2 grid grid-cols-[minmax(0,1fr)_52px] gap-2">
-      <div className="relative h-4 text-[11px] text-[#6b6b63]">
-        {Array.from({ length: minutes + 1 }, (_, m) => (
-          <span
-            key={m}
-            className="absolute -translate-x-1/2 first:translate-x-0"
-            style={{ left: `${(m / minutes) * 100}%` }}
-          >
-            {m === 0 ? "0" : `${m}m`}
-          </span>
-        ))}
+      <div className="relative h-4 text-[11px] text-[#5F6672]">
+        {/* Every minute up to 6, then a tidy step so labels never collide. */}
+        {(() => {
+          const step = minutes <= 6 ? 1 : minutes <= 12 ? 2 : minutes <= 30 ? 5 : 10;
+          return Array.from({ length: Math.floor(minutes / step) + 1 }, (_, i) => i * step).map((m) => (
+            <span
+              key={m}
+              className="absolute -translate-x-1/2 first:translate-x-0"
+              style={{ left: `${(m / minutes) * 100}%` }}
+            >
+              {m === 0 ? "0" : `${m}m`}
+            </span>
+          ));
+        })()}
       </div>
       <span />
     </div>
@@ -2118,16 +2014,16 @@ function QuestionTimeCard({
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[680px]">
-        <div className={`${T_GRID} border-b border-[#ecece8] py-3 text-[13px] font-semibold text-[#5e5e57]`}>
+        <div className={`${T_GRID} border-b border-[#EDEEF0] py-3 text-[13px] font-semibold text-[#5F6672]`}>
           <span>Question</span>
           <span>Pre-test</span>
           <span>Post-test</span>
         </div>
         {rows.map(({ key, id, name, spreads }) => {
           return (
-            <div key={key} className={`${T_GRID} items-center border-b border-[#ecece8] py-2.5`}>
-              <span className="text-[14px] text-stone-900">
-                <span className="font-bold">{id}</span> {name}
+            <div key={key} className={`${T_GRID} items-center border-b border-[#EDEEF0] py-2.5`}>
+              <span className="text-[14px] text-[#202124]">
+                <span className="font-semibold">{id}</span> {name}
               </span>
               {(["pre", "post"] as const).map((test) => (
                 <div key={test} className="space-y-0.5">
@@ -2140,7 +2036,7 @@ function QuestionTimeCard({
           );
         })}
         <div className={`${T_GRID} items-start pb-3`}>
-          <div className="mt-2 flex items-center gap-3 text-[12px] text-[#5e5e57]">
+          <div className="mt-2 flex items-center gap-3 text-[12px] text-[#5F6672]">
             {arms.map((a) => (
               <span key={a} className="inline-flex items-center gap-1.5">
                 <Swatch arm={a} className="h-2.5 w-2.5" />
@@ -2175,7 +2071,7 @@ export function TimeOverview({
   const [questionsOpen, setQuestionsOpen] = useState(false);
   return (
     <>
-      <p className="mt-1 text-sm text-[#5e5e57]">
+      <p className="mt-1 text-sm text-[#5F6672]">
         Median times for participants who finished every step.
       </p>
 
@@ -2185,7 +2081,7 @@ export function TimeOverview({
         ))}
       </div>
 
-      <h3 className="mt-10 text-lg font-semibold text-stone-900">Time per phase</h3>
+      <h3 className="mt-10 text-[20px] font-semibold text-[#202124]">Time per phase</h3>
       <div className="mt-3">
         <PhaseCard arms={arms} data={data} />
       </div>
@@ -2198,7 +2094,7 @@ export function TimeOverview({
           open={questionsOpen}
           onToggle={() => setQuestionsOpen((o) => !o)}
         >
-          <p className="pt-4 text-[13px] text-[#5e5e57]">
+          <p className="pt-4 text-[13px] text-[#5F6672]">
             Bar = fastest to slowest, dot = median. Longest first.
           </p>
           <div className="mt-3">
@@ -2217,7 +2113,7 @@ function CsvLink({ href, children }: { href: string; children: ReactNode }) {
     <a
       href={href}
       download
-      className="text-sm font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800"
+      className="text-sm font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]"
     >
       {children}
     </a>
@@ -2345,7 +2241,7 @@ function StopTable({ people, showReason }: { people: ScreeningPerson[]; showReas
     <div className="-mx-5 overflow-x-auto">
       <table className="w-full min-w-[620px] border-collapse text-left text-sm">
         <thead>
-          <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+          <tr className="bg-[#FAFAF8] text-[12px] text-[#5F6672]">
             <th className="px-5 py-2.5 font-semibold">Participant</th>
             <th className="px-3 py-2.5 font-semibold">Arm</th>
             {showReason && <th className="px-3 py-2.5 font-semibold">Reason</th>}
@@ -2354,9 +2250,9 @@ function StopTable({ people, showReason }: { people: ScreeningPerson[]; showReas
         </thead>
         <tbody>
           {people.map((p) => (
-            <tr key={p.subjectId} className="border-t border-[#ecece8] align-top">
-              <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{p.subjectId}</td>
-              <td className="px-3 py-3 text-stone-700">{armLabel(p.arm)}</td>
+            <tr key={p.subjectId} className="border-t border-[#EDEEF0] align-top">
+              <td className="px-5 py-3"><ShortId id={p.subjectId} /></td>
+              <td className="px-3 py-3 text-[#3C4043]">{armLabel(p.arm)}</td>
               {showReason && (
                 <td className="px-3 py-3">
                   <div className="flex flex-wrap gap-1">
@@ -2368,7 +2264,7 @@ function StopTable({ people, showReason }: { people: ScreeningPerson[]; showReas
                   </div>
                 </td>
               )}
-              <td className="px-5 py-3 text-stone-800">
+              <td className="px-5 py-3 text-[#202124]">
                 {stopDetails(p.stop!).map((line) => (
                   <div key={line}>{line}</div>
                 ))}
@@ -2384,10 +2280,10 @@ function StopTable({ people, showReason }: { people: ScreeningPerson[]; showReas
 function Pill({ tone, children }: { tone: "red" | "grey" | "amber"; children: ReactNode }) {
   const cls =
     tone === "red"
-      ? "bg-[#f1e3e3] text-[#8a2b2b]"
+      ? "bg-[#ECEEF1] text-[#202124]"
       : tone === "amber"
         ? "bg-[#f6ecd9] text-[#7a5410]"
-        : "bg-[#ecebe6] text-stone-700";
+        : "bg-[#EEEEEB] text-[#3C4043]";
   return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium ${cls}`}>{children}</span>;
 }
 
@@ -2459,8 +2355,8 @@ function FunnelRow({
   const unassigned = split ? Math.max(0, total - split.agent - split.lesson) : total;
   return (
     <div className="grid grid-cols-[170px_minmax(0,1fr)_40px] items-center gap-4">
-      <span className="text-[15px] text-stone-900">{label}</span>
-      <div className="flex h-7 overflow-hidden rounded-md bg-[#f1f1ee]">
+      <span className="text-[15px] text-[#202124]">{label}</span>
+      <div className="flex h-7 overflow-hidden rounded-md bg-[#EDEEF0]">
         {split &&
           ARMS.map((a) =>
             split[a.key] > 0 ? (
@@ -2478,7 +2374,7 @@ function FunnelRow({
           />
         )}
       </div>
-      <span className="text-right text-lg font-bold text-stone-900">{total}</span>
+      <span className="text-right text-lg font-semibold text-[#202124]">{total}</span>
     </div>
   );
 }
@@ -2486,17 +2382,17 @@ function FunnelRow({
 function SplitLegend({ split, total }: { split: Record<Arm, number>; total: number }) {
   const unassigned = Math.max(0, total - split.agent - split.lesson);
   return (
-    <div className="ml-[186px] mt-1.5 flex flex-wrap gap-4 text-[13px] text-[#5e5e57]">
+    <div className="ml-[186px] mt-1.5 flex flex-wrap gap-4 text-[13px] text-[#5F6672]">
       {ARMS.map((a) => (
         <span key={a.key} className="inline-flex items-center gap-1.5">
           <Swatch arm={a.key} className="h-2.5 w-2.5" />
-          {a.label} <span className="font-semibold text-stone-900">{split[a.key]}</span>
+          {a.label} <span className="font-semibold text-[#202124]">{split[a.key]}</span>
         </span>
       ))}
       {unassigned > 0 && (
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: GREY_BAR }} />
-          No arm yet <span className="font-semibold text-stone-900">{unassigned}</span>
+          No arm yet <span className="font-semibold text-[#202124]">{unassigned}</span>
         </span>
       )}
     </div>
@@ -2504,7 +2400,7 @@ function SplitLegend({ split, total }: { split: Record<Arm, number>; total: numb
 }
 
 function DropNote({ children }: { children: ReactNode }) {
-  return <p className="ml-[186px] mt-1.5 text-[13px] text-[#5e5e57]">↳ {children}</p>;
+  return <p className="ml-[186px] mt-1.5 text-[13px] text-[#5F6672]">↳ {children}</p>;
 }
 
 /**
@@ -2606,8 +2502,8 @@ export function DataQuality({
       <div id="screening" className="mt-6 scroll-mt-6">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h3 className="text-lg font-semibold text-stone-900">Screening</h3>
-            <p className="mt-0.5 text-sm text-[#5e5e57]">
+            <h3 className="text-[20px] font-semibold text-[#202124]">Screening</h3>
+            <p className="mt-0.5 text-sm text-[#5F6672]">
               Everyone who opened screening, and how many made it through.
             </p>
           </div>
@@ -2616,7 +2512,7 @@ export function DataQuality({
           )}
         </div>
         {filter && (
-          <p className="mt-2 text-[13px] text-[#5e5e57]">
+          <p className="mt-2 text-[13px] text-[#5F6672]">
             Screening always covers everyone: arms are assigned when instruction
             starts, so people who stopped earlier have none.
           </p>
@@ -2718,7 +2614,7 @@ export function DataQuality({
           anchors screened-out / stopped-at-pretest / left-the-study stay on
           their cards for the side menu. */}
       <div className="mt-10">
-        <h3 className="text-[19px] font-semibold text-[#202124]">Participant screening</h3>
+        <h3 className="text-[20px] font-semibold text-[#202124]">Participant screening</h3>
         <p className="mt-0.5 text-sm text-[#5F6672]">Who was turned away or left, at each stage, and why.</p>
 
         <div className={`${CARD} mt-4 grid divide-y divide-[#EDEEF0] sm:grid-cols-3 sm:divide-x sm:divide-y-0`}>
@@ -2848,7 +2744,7 @@ export function DataQuality({
                     <tbody>
                       {notContinued.map((p) => (
                         <tr key={p.subjectId} className="border-t border-[#EDEEF0] align-top">
-                          <td className="px-5 py-3 font-mono text-[13px] text-[#202124] sm:px-6">{p.subjectId}</td>
+                          <td className="px-5 py-3 sm:px-6"><ShortId id={p.subjectId} /></td>
                           <td className="px-3 py-3">
                             {p.outcome === "screened-out" ? (
                               <Pill tone="red">Screened out</Pill>
@@ -2937,22 +2833,15 @@ export function DataQuality({
         })}
 
         {/* ------------------------------------------- rules */}
-        <div className="mt-4 border-t border-[#E2E4E7] pt-2">
-          <button
-            type="button"
-            aria-expanded={rulesOpen}
-            onClick={() => setRulesOpen((o) => !o)}
-            className="flex w-full items-center gap-3 rounded-lg py-2 text-left hover:bg-[#EAEAE6]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+        <div className="mt-4">
+          <Collapsible
+            id="screening-rules"
+            title="Screening rules and methodology"
+            meta="current and earlier eligibility criteria"
+            open={rulesOpen}
+            onToggle={() => setRulesOpen((o) => !o)}
           >
-            <ReaderIcon className="h-4 w-4 shrink-0 text-[#5F6672]" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-medium text-[#202124]">Screening rules and methodology</span>
-              <span className="block text-[13px] text-[#5F6672]">Current and earlier eligibility criteria</span>
-            </span>
-            <ChevronDownIcon className={`h-4 w-4 text-[#5F6672] transition-transform ${rulesOpen ? "rotate-180" : ""}`} />
-          </button>
-          {rulesOpen && (
-            <div className={`${CARD} mt-2 space-y-4 p-5 text-sm leading-6 text-[#202124]`}>
+            <div className="space-y-4 pt-4 text-sm leading-6 text-[#202124]">
               <div>
                 <p className="font-semibold">At the screener</p>
                 <ul className="mt-1 list-disc space-y-1 pl-5">
@@ -3000,7 +2889,7 @@ export function DataQuality({
                 Prolific participants.
               </p>
             </div>
-          )}
+          </Collapsible>
         </div>
       </div>
 
@@ -3008,8 +2897,8 @@ export function DataQuality({
       {excludedList}
 
       <div id="ai-flags" className="mt-10 scroll-mt-6">
-        <h3 className="text-lg font-semibold text-stone-900">AI-use flags</h3>
-        <p className="mt-0.5 text-sm text-[#5e5e57]">
+        <h3 className="text-[20px] font-semibold text-[#202124]">AI-use flags</h3>
+        <p className="mt-0.5 text-sm text-[#5F6672]">
           {`Completers included in the analysis who showed AI use in the instruction. An answer is flagged for a paste from outside the page (copying the problem statement or their own work is fine). Answers from before Dec 4 can’t tell where a paste came from, so they use the earlier rule (more than one paste, or more characters than keys pressed). Excluded participants and AI use in the post-test are under AI usage monitoring.`}
         </p>
         <div className="mt-1">
@@ -3018,14 +2907,14 @@ export function DataQuality({
 
         {flaggedPeople.length === 0 ? (
           <div className={`${CARD} mt-4 flex items-center gap-4 p-6`}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-100 text-lime-700">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-100 text-[#3F6F06]">
               <CheckIcon className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-base font-semibold text-stone-900">
+              <p className="text-base font-semibold text-[#202124]">
                 No AI-use flags in the instruction
               </p>
-              <p className="text-sm text-[#5e5e57]">
+              <p className="text-sm text-[#5F6672]">
                 {checked.length} {checked.length === 1 ? "completer" : "completers"} checked.
               </p>
             </div>
@@ -3034,7 +2923,7 @@ export function DataQuality({
           <div className={`${CARD} mt-4 overflow-x-auto`}>
             <table className="w-full min-w-[560px] border-collapse text-left text-sm">
               <thead>
-                <tr className="text-[12px] text-[#5e5e57]">
+                <tr className="text-[12px] text-[#5F6672]">
                   <th className="px-5 py-2.5 font-semibold">Participant</th>
                   <th className="px-3 py-2.5 font-semibold">Arm</th>
                   <th className="px-5 py-2.5 font-semibold">Reason</th>
@@ -3061,12 +2950,12 @@ export function DataQuality({
                     return `${a.chars - typed} more characters than keys in ${where} (${a.chars} vs ${typed})`;
                   });
                   return (
-                    <tr key={id} className="border-t border-[#ecece8] align-top">
-                      <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{id}</td>
+                    <tr key={id} className="border-t border-[#EDEEF0] align-top">
+                      <td className="px-5 py-3"><ShortId id={id} /></td>
                       <td className="px-3 py-3">
                         <ArmTag arm={armOf.get(id) ?? null} />
                       </td>
-                      <td className="px-5 py-3 text-stone-800">
+                      <td className="px-5 py-3 text-[#202124]">
                         {answers.length > 1 && (
                           <span className="font-semibold">{answers.length} answers flagged · </span>
                         )}
@@ -3108,7 +2997,7 @@ const ARM_PILL: Record<Arm, { bg: string; ink: string }> = {
 const rating = (v: number) => v.toFixed(1);
 const ratingChange = (d: number) => {
   const r = Math.round(d * 10) / 10;
-  return r === 0 ? "0" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`;
+  return r === 0 ? "0.0" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`;
 };
 /** Position on a 1–7 track. */
 const onScale = (v: number, max = 7) => `${((v - 1) / (max - 1)) * 100}%`;
@@ -3121,7 +3010,7 @@ function surveyGrid(arms: Arm[]) {
 
 function ArmHeaderRow({ arms, grid }: { arms: Arm[]; grid: string }) {
   return (
-    <div className={`${grid} border-b border-[#f2f2ee] pb-2 text-[13px] font-semibold text-[#5e5e57]`}>
+    <div className={`${grid} border-b border-[#f2f2ee] pb-2 text-[13px] font-semibold text-[#5F6672]`}>
       <span />
       {arms.map((a) => (
         <span key={a} className="inline-flex items-center gap-2">
@@ -3136,7 +3025,7 @@ function ArmHeaderRow({ arms, grid }: { arms: Arm[]; grid: string }) {
 function GroupLabel({ first, children }: { first?: boolean; children: ReactNode }) {
   return (
     <p
-      className={`pb-1 text-[12px] font-semibold uppercase tracking-wider text-[#6b6b63] ${
+      className={`pb-1 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672] ${
         first ? "pt-4" : "mt-2 border-t border-[#d6d6d0] pt-6"
       }`}
     >
@@ -3155,10 +3044,12 @@ function AttitudeCell({ arm, pre, post }: { arm: Arm; pre?: number | null; post?
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
-        <span className="text-[#5e5e57]">
+        <span className="text-[#5F6672]">
           {rating(pre)} → {rating(post)}
         </span>
-        <span className="font-bold text-stone-900">{ratingChange(post - pre)}</span>
+        <span className="font-semibold" style={{ color: changeColor(post - pre) }}>
+          {ratingChange(post - pre)}
+        </span>
       </div>
       <div className="relative mx-1.5 mt-2 h-3">
         <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#e1e1dc]" />
@@ -3193,7 +3084,7 @@ function MedianDotCell({ arm, item }: { arm: Arm; item?: SurveyItemSummary }) {
           />
         )}
       </div>
-      <span className="text-right text-[13px] font-semibold text-stone-900">
+      <span className="text-right text-[13px] font-semibold text-[#202124]">
         {m == null ? "—" : rating(m)}
       </span>
     </div>
@@ -3219,7 +3110,7 @@ function MedianRows({
         const prompt = arms.map((a) => itemFor(data[a]?.[which], id)?.prompt).find(Boolean) ?? id;
         return (
           <div key={id} className={`${grid} items-center border-b border-[#f2f2ee] py-3 last:border-b-0`}>
-            <span className="text-[14px] text-stone-900">{prompt}</span>
+            <span className="text-[14px] text-[#202124]">{prompt}</span>
             {arms.map((a) => (
               <MedianDotCell key={a} arm={a} item={itemFor(data[a]?.[which], id)} />
             ))}
@@ -3257,20 +3148,20 @@ function ChoiceQuestion({
 
   return (
     <div className="border-b border-[#f2f2ee] py-3 last:border-b-0">
-      <p className="text-[14px] font-semibold text-stone-900">
+      <p className="text-[14px] font-semibold text-[#202124]">
         {SHORT_PROMPTS[id] ?? any.prompt}
       </p>
       <div className="mt-1 space-y-1">
         {shown.map((label) => (
           <div key={label} className={`${grid} items-center`}>
-            <span className="text-[14px] text-stone-800">{label}</span>
+            <span className="text-[14px] text-[#202124]">{label}</span>
             {arms.map((a) => {
               const item = items[a];
               const n = item?.n ?? 0;
               const c = countOf(a, label);
               return (
                 <div key={a} className="grid grid-cols-[minmax(0,1fr)_32px] items-center gap-2">
-                  <div className="h-2 rounded-full bg-[#f1f1ee]">
+                  <div className="h-2 rounded-full bg-[#EDEEF0]">
                     {n > 0 && c > 0 && (
                       <div
                         className="h-2 rounded-full"
@@ -3278,7 +3169,7 @@ function ChoiceQuestion({
                       />
                     )}
                   </div>
-                  <span className="text-right text-[13px] text-stone-900">{n > 0 ? c : "—"}</span>
+                  <span className="text-right text-[13px] text-[#202124]">{n > 0 ? c : "—"}</span>
                 </div>
               );
             })}
@@ -3286,12 +3177,12 @@ function ChoiceQuestion({
         ))}
       </div>
       {hidden > 0 && (
-        <p className="mt-1.5 text-[12px] text-[#5e5e57]">
+        <p className="mt-1.5 text-[12px] text-[#5F6672]">
           {all ? (
             <button
               type="button"
               onClick={() => setAll(false)}
-              className="font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800"
+              className="font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]"
             >
               Show only chosen options
             </button>
@@ -3301,7 +3192,7 @@ function ChoiceQuestion({
               <button
                 type="button"
                 onClick={() => setAll(true)}
-                className="font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800"
+                className="font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]"
               >
                 Show all
               </button>
@@ -3326,23 +3217,23 @@ function OpenQuestion({ id, arms, data }: { id: string; arms: Arm[]; data: Recor
   const shown = all ? answers : answers.slice(0, 3);
   return (
     <div className="border-b border-[#f2f2ee] py-3 last:border-b-0">
-      <p className="text-[14px] text-stone-900">
+      <p className="text-[14px] text-[#202124]">
         <span className="font-semibold">{prompt}</span>
-        <span className="text-[#5e5e57]">
+        <span className="text-[#5F6672]">
           {" "}
           · {answers.length} {answers.length === 1 ? "answer" : "answers"}
         </span>
       </p>
       <div className="mt-2 space-y-2">
         {shown.map((r, i) => (
-          <div key={i} className="flex items-start gap-3 rounded-[10px] bg-[#f7f7f4] px-4 py-2.5">
+          <div key={i} className="flex items-start gap-3 rounded-[10px] bg-[#FAFAF8] px-4 py-2.5">
             <span
               className="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold"
               style={{ background: ARM_PILL[r.arm].bg, color: ARM_PILL[r.arm].ink }}
             >
               {armMeta(r.arm).label}
             </span>
-            <span className="text-[14px] text-stone-800">“{r.text.trim()}”</span>
+            <span className="text-[14px] text-[#202124]">“{r.text.trim()}”</span>
           </div>
         ))}
       </div>
@@ -3350,7 +3241,7 @@ function OpenQuestion({ id, arms, data }: { id: string; arms: Arm[]; data: Recor
         <button
           type="button"
           onClick={() => setAll((v) => !v)}
-          className="mt-2 text-[13px] font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800"
+          className="mt-2 text-[13px] font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]"
         >
           {all ? "Show fewer" : `Show all ${answers.length}`}
         </button>
@@ -3396,33 +3287,33 @@ export function SurveysOverview({
 
   return (
     <>
-      <p className="mt-1 text-sm text-[#5e5e57]">
+      <p className="mt-1 text-sm text-[#5F6672]">
         Ratings on a 1–7 scale, shown as medians. Completers only.
       </p>
 
       {!anyArm ? (
-        <p className="mt-4 text-sm text-[#5e5e57]">No completers yet</p>
+        <p className="mt-4 text-sm text-[#5F6672]">No completers yet</p>
       ) : (
         <>
           <div className={`${CARD} mt-5 overflow-x-auto px-6 py-5`}>
             <div className="min-w-[620px]">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-lg font-semibold text-stone-900">Attitudes before → after</h3>
-                  <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+                  <h3 className="text-[20px] font-semibold text-[#202124]">Attitudes before → after</h3>
+                  <p className="mt-0.5 text-[13px] text-[#5F6672]">
                     The {paired.length} questions asked in both surveys · median rating.
                   </p>
                 </div>
-                <div className="flex items-center gap-4 text-[13px] text-[#5e5e57]">
+                <div className="flex items-center gap-4 text-[13px] text-[#5F6672]">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full border-2 border-stone-500" /> Pre-survey
+                    <span className="h-2.5 w-2.5 rounded-full border-2 border-[#5F6672]" /> Pre-survey
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-stone-500" /> Post-survey
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#5F6672]" /> Post-survey
                   </span>
                 </div>
               </div>
-              <div className={`${grid} mt-4 border-b border-[#f2f2ee] pb-2 text-[13px] font-semibold text-[#5e5e57]`}>
+              <div className={`${grid} mt-4 border-b border-[#f2f2ee] pb-2 text-[13px] font-semibold text-[#5F6672]`}>
                 <span>Question</span>
                 {arms.map((a) => (
                   <span key={a} className="inline-flex items-center gap-2">
@@ -3435,7 +3326,7 @@ export function SurveysOverview({
                 const prompt = itemFor(pre, id)?.prompt ?? id;
                 return (
                   <div key={id} className={`${grid} items-center border-b border-[#f2f2ee] py-3.5 last:border-b-0`}>
-                    <span className="text-[14px] text-stone-900">{prompt}</span>
+                    <span className="text-[14px] text-[#202124]">{prompt}</span>
                     {arms.map((a) => (
                       <AttitudeCell
                         key={a}
@@ -3534,7 +3425,7 @@ type Tab = (typeof TABS)[number];
 function ScorePill({ points, max }: { points: number | null; max: number }) {
   const style =
     points == null
-      ? { background: "#ecebe6", color: "#5e5e57" }
+      ? { background: "#EEEEEB", color: "#5F6672" }
       : points >= max
         ? { background: "#eef5e2", color: "#2c4d07" }
         : points <= 0
@@ -3553,7 +3444,7 @@ function AnswerRows({
   rows: { key: string; id?: string; name: string; answer: string; pill?: ReactNode }[];
 }) {
   if (rows.length === 0) {
-    return <p className="px-5 py-4 text-sm text-[#5e5e57]">Nothing recorded for this step.</p>;
+    return <p className="px-5 py-4 text-sm text-[#5F6672]">Nothing recorded for this step.</p>;
   }
   return (
     <>
@@ -3562,13 +3453,13 @@ function AnswerRows({
           key={r.key}
           className="grid grid-cols-[minmax(0,210px)_minmax(0,1fr)_auto] items-start gap-4 border-b border-[#f2f2ee] px-5 py-3 last:border-b-0"
         >
-          <span className="text-[14px] text-stone-900">
-            {r.id && <span className="font-bold">{r.id} </span>}
+          <span className="text-[14px] text-[#202124]">
+            {r.id && <span className="font-semibold">{r.id} </span>}
             <MathDisplay className="inline" text={r.name} />
           </span>
           {/* Answers and prompts can contain \( … \) math; keep line breaks. */}
           <MathDisplay
-            className="whitespace-pre-wrap break-words text-[14px] text-stone-700"
+            className="whitespace-pre-wrap break-words text-[14px] text-[#3C4043]"
             text={r.answer || "—"}
           />
           <span>{r.pill}</span>
@@ -3605,8 +3496,8 @@ function ParticipantDetailView({ p }: { p: ParticipantRow }) {
             : p.instruction.map((r, i) => ({ key: `${i}`, id: r.id, name: r.name, answer: r.answer }));
 
   return (
-    <div className="bg-[#fafaf8] px-5 pb-5 pt-4">
-      <div role="tablist" aria-label="Step" className="inline-flex flex-wrap rounded-xl bg-[#ecebe6] p-1">
+    <div className="bg-[#FAFAF8] px-5 pb-5 pt-4">
+      <div role="tablist" aria-label="Step" className="inline-flex flex-wrap rounded-xl bg-[#EEEEEB] p-1">
         {TABS.map((t) => (
           <button
             key={t}
@@ -3615,7 +3506,7 @@ function ParticipantDetailView({ p }: { p: ParticipantRow }) {
             aria-selected={tab === t}
             onClick={() => setTab(t)}
             className={`rounded-lg px-3.5 py-1.5 text-sm transition-colors ${
-              tab === t ? "bg-white font-semibold text-stone-900 shadow-sm" : "text-stone-700 hover:text-stone-900"
+              tab === t ? "bg-white font-semibold text-[#202124] shadow-sm" : "text-[#3C4043] hover:text-[#202124]"
             }`}
           >
             {t}
@@ -3645,25 +3536,25 @@ export function ParticipantsList({ people }: { people: ParticipantRow[] }) {
 
   return (
     <>
-      <p className="mt-1 text-sm text-[#5e5e57]">
+      <p className="mt-1 text-sm text-[#5F6672]">
         Completers included in the analysis (excluded participants are listed under Data quality). Open a participant to
         see their answers.
       </p>
       <label className="relative mt-4 block max-w-[360px]">
         <span className="sr-only">Search by participant ID</span>
-        <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5e5e57]" />
+        <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6672]" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by participant ID"
-          className="h-11 w-full rounded-[10px] border border-[#e1e1dc] bg-white pl-10 pr-3 text-sm text-stone-900 focus:border-lime-600 focus:outline-none"
+          className={`${INPUT} pl-10`}
         />
       </label>
 
       <div className={`${CARD} mt-4 overflow-x-auto`}>
         <div className="min-w-[640px]">
-          <div className={`${P_GRID} rounded-t-[14px] bg-[#fafaf8] px-5 py-3 text-[13px] font-semibold text-[#5e5e57]`}>
+          <div className={`${P_GRID} rounded-t-[14px] bg-[#FAFAF8] px-5 py-3 text-[13px] font-semibold text-[#5F6672]`}>
             <span>Participant</span>
             <span>Arm</span>
             <span>Total score (pre → post)</span>
@@ -3671,7 +3562,7 @@ export function ParticipantsList({ people }: { people: ParticipantRow[] }) {
             <span />
           </div>
           {shown.length === 0 ? (
-            <p className="border-t border-[#ecece8] px-5 py-4 text-sm text-[#5e5e57]">
+            <p className="border-t border-[#EDEEF0] px-5 py-4 text-sm text-[#5F6672]">
               {people.length === 0 ? "No completers yet" : "No participant matches that ID."}
             </p>
           ) : (
@@ -3679,34 +3570,34 @@ export function ParticipantsList({ people }: { people: ParticipantRow[] }) {
               const isOpen = open === p.id;
               const gain = p.pre != null && p.post != null ? p.post - p.pre : null;
               return (
-                <div key={p.id} className="border-t border-[#ecece8]">
+                <div key={p.id} className="border-t border-[#EDEEF0]">
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpen(isOpen ? null : p.id)}
-                    className={`${P_GRID} w-full px-5 py-4 text-left hover:bg-[#fafaf8] ${isOpen ? "bg-[#fafaf8]" : ""}`}
+                    className={`${P_GRID} w-full px-5 py-4 text-left hover:bg-[#FAFAF8] ${isOpen ? "bg-[#FAFAF8]" : ""}`}
                   >
-                    <span className="font-mono text-[14px] font-bold text-stone-900">{p.id}</span>
+                    <ShortId id={p.id} className="text-[14px] font-semibold" />
                     <span>
                       <ArmTag arm={p.arm} />
                     </span>
-                    <span className="text-[14px] text-stone-800">
+                    <span className="text-[14px] text-[#202124]">
                       {p.pre != null && p.post != null ? (
                         <>
                           {p.pre} → {p.post} / {p.max}
-                          <span className="ml-2 font-bold text-stone-900">
-                            {gain === 0 ? "0" : `${gain! > 0 ? "+" : "−"}${Math.abs(gain!)}`}
+                          <span className="ml-2 font-semibold" style={{ color: changeColor(gain!) }}>
+                            {signedNum(gain!)}
                           </span>
                         </>
                       ) : (
                         "—"
                       )}
                     </span>
-                    <span className="text-[14px] text-stone-800">
+                    <span className="text-[14px] text-[#202124]">
                       {p.totalMin == null ? "—" : `${Math.round(p.totalMin)} min`}
                     </span>
                     <ChevronDownIcon
-                      className={`h-4 w-4 text-stone-500 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                      className={`h-4 w-4 text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : ""}`}
                     />
                   </button>
                   {isOpen && <ParticipantDetailView p={p} />}
@@ -3765,31 +3656,31 @@ export function DownloadsPanel({
             className={`${CARD} block p-5 transition-colors hover:border-lime-600`}
           >
             <div className="flex items-start justify-between gap-3">
-              <p className="text-[17px] font-semibold text-stone-900">
-                {c.name} <span className="text-[12px] font-medium text-[#6b6b63]">CSV</span>
+              <p className="text-[17px] font-semibold text-[#202124]">
+                {c.name} <span className="text-[12px] font-medium text-[#5F6672]">CSV</span>
               </p>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef5e2] text-lime-700">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef5e2] text-[#3F6F06]">
                 <DownloadIcon className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2 text-[14px] text-[#3d3d38]">{c.row}</p>
-            <p className="mt-2 text-[13px] leading-5 text-[#5e5e57]">{c.summary}</p>
+            <p className="mt-2 text-[14px] text-[#3C4043]">{c.row}</p>
+            <p className="mt-2 text-[13px] leading-5 text-[#5F6672]">{c.summary}</p>
           </a>
         ))}
       </div>
-      <p className="mt-4 text-sm text-[#5e5e57]">
+      <p className="mt-4 text-sm text-[#5F6672]">
         More:{" "}
-        <a href={hrefFor("json")} download className="ml-2 font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800">
+        <a href={hrefFor("json")} download className="ml-2 font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]">
           Full results (JSON)
         </a>
-        <a href={hrefFor("events")} download className="ml-4 font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800">
+        <a href={hrefFor("events")} download className="ml-4 font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]">
           Raw event log (CSV)
         </a>
-        <a href={hrefFor("explanations")} download className="ml-4 font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800">
+        <a href={hrefFor("explanations")} download className="ml-4 font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]">
           Step 1 explanations (CSV)
         </a>
       </p>
-      <p className="mt-3 text-xs text-[#6b6b63]">Generated {new Date(generatedAt).toLocaleString()}</p>
+      <p className="mt-3 text-xs text-[#5F6672]">Generated {new Date(generatedAt).toLocaleString()}</p>
     </>
   );
 }
@@ -3809,20 +3700,20 @@ export type ExcludedRow = {
 export function ExcludedList({ rows, shown }: { rows: ExcludedRow[]; shown: boolean }) {
   return (
     <div id="excluded" className="mt-10 scroll-mt-6">
-      <h3 className="text-lg font-semibold text-stone-900">Excluded from analysis</h3>
-      <p className="mt-0.5 text-sm text-[#5e5e57]">
+      <h3 className="text-[20px] font-semibold text-[#202124]">Excluded from analysis</h3>
+      <p className="mt-0.5 text-sm text-[#5F6672]">
         Their data is kept, and they still count in the funnel above and in the exports.{" "}
         {shown
           ? "They are included in the figures on this page right now."
           : "They are left out of every figure on this page except this list and AI usage monitoring."}
       </p>
       {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-[#5e5e57]">Nobody is excluded.</p>
+        <p className="mt-3 text-sm text-[#5F6672]">Nobody is excluded.</p>
       ) : (
         <div className={`${CARD} mt-4 overflow-x-auto`}>
           <table className="w-full min-w-[620px] border-collapse text-left text-sm">
             <thead>
-              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+              <tr className="bg-[#FAFAF8] text-[12px] text-[#5F6672]">
                 <th className="px-5 py-2.5 font-semibold">Participant</th>
                 <th className="px-3 py-2.5 font-semibold">Arm</th>
                 <th className="px-3 py-2.5 font-semibold">Why</th>
@@ -3831,19 +3722,19 @@ export function ExcludedList({ rows, shown }: { rows: ExcludedRow[]; shown: bool
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t border-[#ecece8] align-top">
-                  <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{r.id}</td>
+                <tr key={r.id} className="border-t border-[#EDEEF0] align-top">
+                  <td className="px-5 py-3"><ShortId id={r.id} /></td>
                   <td className="px-3 py-3">
                     <ArmTag arm={r.arm} />
                   </td>
                   <td className="whitespace-nowrap px-3 py-3">
-                    <span className="rounded-full bg-[#ecebe6] px-2.5 py-0.5 text-[13px] font-medium text-stone-800">
+                    <span className="rounded-full bg-[#EEEEEB] px-2.5 py-0.5 text-[13px] font-medium text-[#202124]">
                       {r.label}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-stone-800">
+                  <td className="px-5 py-3 text-[#202124]">
                     {r.reason}
-                    <span className="block text-[12px] text-[#6b6b63]">Approved {r.approved}</span>
+                    <span className="block text-[12px] text-[#5F6672]">Approved {r.approved}</span>
                   </td>
                 </tr>
               ))}
@@ -3884,11 +3775,11 @@ function WhereCell({ where }: { where: AiPerfRow["where"] }) {
     <div className="space-y-1.5">
       {groups.map((g) => (
         <div key={g.s}>
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6b6b63]">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5F6672]">
             {g.s === "instruction" ? "Instruction" : "Post-test"}
           </span>
           {g.items.map((w) => (
-            <span key={`${w.step}::${w.qid}`} className="block text-[13px] text-stone-800">
+            <span key={`${w.step}::${w.qid}`} className="block text-[13px] text-[#202124]">
               {whereAnswered(w.step, w.qid)}
               {w.oldRule && <span className="ml-1.5 text-[12px] text-[#5F6672]">(old rule)</span>}
             </span>
@@ -3926,7 +3817,7 @@ function AiTimeChart({ rows, baseline }: AiPerfData) {
       <div className="mt-4 space-y-3">
         {TIME_ROWS.map((t) => (
           <div key={t.key} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3">
-            <span className="text-[13px] text-stone-900">{t.label}</span>
+            <span className="text-[13px] text-[#202124]">{t.label}</span>
             <div className="relative h-5">
               <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#e1e1dc]" />
               {arms.map((a) => {
@@ -3958,7 +3849,7 @@ function AiTimeChart({ rows, baseline }: AiPerfData) {
       </div>
       <div className="mt-1 grid grid-cols-[96px_minmax(0,1fr)] gap-3">
         <span />
-        <div className="relative h-4 text-[11px] text-[#6b6b63]">
+        <div className="relative h-4 text-[11px] text-[#5F6672]">
           {ticks.map((m) => (
             <span
               key={m}
@@ -3970,8 +3861,8 @@ function AiTimeChart({ rows, baseline }: AiPerfData) {
           ))}
         </div>
       </div>
-      <p className="mt-1 text-right text-[11px] text-[#6b6b63]">minutes</p>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[#5e5e57]">
+      <p className="mt-1 text-right text-[11px] text-[#5F6672]">minutes</p>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[#5F6672]">
         {arms.map((a) => (
           <span key={a.key} className="flex items-center gap-1.5">
             {rows.some((r) => r.arm === a.key) && (
@@ -3994,7 +3885,6 @@ function AiTimeChart({ rows, baseline }: AiPerfData) {
 }
 
 /** "5cbc…3471": long IDs shortened, the full one on hover and in the row's details. */
-const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id);
 
 const median = (v: number[]) => {
   if (!v.length) return null;
@@ -4101,14 +3991,12 @@ function AuditLog({ rows }: { rows: AiPerfRow[] }) {
                     onClick={() => setOpen(isOpen ? null : r.subjectId)}
                     className={`${grid} w-full py-3 text-left text-sm hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]`}
                   >
-                    <span className="font-mono text-[13px] text-[#202124]" title={r.subjectId}>
-                      {shortId(r.subjectId)}
-                    </span>
+                    <ShortId id={r.subjectId} />
                     <span>
                       <ArmTag arm={r.arm} />
                     </span>
                     <span className="text-right font-semibold text-[#202124]">{r.where.length}</span>
-                    <span className={r.excluded ? "font-medium text-[#B91C1C]" : "text-[#3C4043]"}>
+                    <span className={r.excluded ? "font-medium text-[#202124]" : "text-[#3C4043]"}>
                       {r.excluded ? `Excluded · ${EXCLUDED_LABEL[r.excluded] ?? r.excluded}` : "Retained"}
                       {!r.excluded && r.where.every((w) => w.oldRule) && (
                         <span
@@ -4311,10 +4199,10 @@ function GroupRow({ label, pooled, rows, span }: { label: string; pooled: boolea
   return (
     <tr className="border-t border-[#d6d6d0] bg-[#f4f4f2]">
       <td colSpan={span} className="px-5 py-2">
-        <span className={pooled ? "text-[13px] font-semibold text-stone-900" : "font-mono text-[13px] font-semibold text-stone-900"}>
+        <span className={pooled ? "text-[13px] font-semibold text-[#202124]" : "font-mono text-[13px] font-semibold text-[#202124]"}>
           {label}
         </span>
-        <span className="ml-3 text-[12px] text-[#5e5e57]">
+        <span className="ml-3 text-[12px] text-[#5F6672]">
           {bad} of {rows.length} judged insufficient
         </span>
       </td>
@@ -4328,14 +4216,14 @@ function GroupRow({ label, pooled, rows, span }: { label: string; pooled: boolea
  * participant, with the pooled totals first once there are several.
  */
 function ExplanationsTables({ rows }: { rows: Explanation[] }) {
-  if (rows.length === 0) return <p className="mt-3 text-sm text-[#5e5e57]">No judged explanations yet.</p>;
+  if (rows.length === 0) return <p className="mt-3 text-sm text-[#5F6672]">No judged explanations yet.</p>;
   const insufficient = rows.filter((r) => !r.sufficient).length;
   const groups = groupsOf(rows);
   const people = groups.filter((g) => !g.pooled).length;
 
   return (
     <>
-      <p className="mt-0.5 text-sm text-[#5e5e57]">
+      <p className="mt-0.5 text-sm text-[#5F6672]">
         {insufficient} of {rows.length} explanations were judged insufficient, from {people}{" "}
         {people === 1 ? "participant" : "participants"}. Each table is grouped by participant.
         Replies are sorted into types by simple keyword rules, so every type can be checked against
@@ -4343,14 +4231,14 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
       </p>
 
       {/* 1. Why: the explanations judged insufficient, by reply type */}
-      <h4 className="mt-5 text-[15px] font-semibold text-stone-900">What they wrote</h4>
-      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+      <h4 className="mt-5 text-[15px] font-semibold text-[#202124]">What they wrote</h4>
+      <p className="mt-0.5 text-[13px] text-[#5F6672]">
         Only the explanations judged insufficient, sorted by what the reply said.
       </p>
       <div className={`${CARD} mt-2 overflow-x-auto`}>
         <table className="w-full min-w-[620px] border-collapse text-sm">
           <thead>
-            <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+            <tr className="bg-[#FAFAF8] text-[12px] text-[#5F6672]">
               <th className="px-5 py-2.5 text-left font-semibold">What the reply said</th>
               <th className="px-3 py-2.5 text-right font-semibold">Judged insufficient</th>
               <th className="px-5 py-2.5 text-left font-semibold">Examples</th>
@@ -4366,19 +4254,19 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
                   // so no insufficient explanation goes uncounted.
                   if (t.onlyIfAny && !list.length) return null;
                   return (
-                    <tr key={t.key} className="border-t border-[#ecece8] align-top">
+                    <tr key={t.key} className="border-t border-[#EDEEF0] align-top">
                       <td className="px-5 py-3">
-                        <span className="text-stone-900">{t.label}</span>
-                        <span className="mt-0.5 block text-[12px] text-[#6b6b63]">{t.rule}</span>
+                        <span className="text-[#202124]">{t.label}</span>
+                        <span className="mt-0.5 block text-[12px] text-[#5F6672]">{t.rule}</span>
                       </td>
-                      <td className="px-3 py-3 text-right font-semibold text-stone-900">
-                        {list.length || <span className="font-normal text-[#b9b9b2]">–</span>}
+                      <td className="px-3 py-3 text-right font-semibold text-[#202124]">
+                        {list.length || <span className="font-normal text-[#5F6672]">–</span>}
                       </td>
-                      <td className="px-5 py-3 text-[13px] text-stone-700">
+                      <td className="px-5 py-3 text-[13px] text-[#3C4043]">
                         {[...new Set(list.map((r) => r.reply.trim()))]
                           .slice(0, 2)
                           .map((q) => `“${q}”`)
-                          .join("  ·  ") || <span className="text-[#b9b9b2]">–</span>}
+                          .join("  ·  ") || <span className="text-[#5F6672]">–</span>}
                       </td>
                     </tr>
                   );
@@ -4389,7 +4277,7 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
         </table>
       </div>
       {rows.some((r) => r.sufficient) && (
-        <p className="mt-2 text-[12px] text-[#5e5e57]">
+        <p className="mt-2 text-[12px] text-[#5F6672]">
           {rows.filter((r) => r.sufficient).length} explanation
           {rows.filter((r) => r.sufficient).length === 1 ? " was" : "s were"} judged sufficient and
           {rows.filter((r) => r.sufficient).length === 1 ? " is" : " are"} not counted here; see Every
@@ -4437,11 +4325,11 @@ export function downloadText(name: string, text: string) {
 
 /** A download per participant (and all at once), instead of the full transcripts on the page. */
 function TranscriptDownloads({ people }: { people: TranscriptPerson[] }) {
-  if (!people.length) return <p className="mt-3 text-sm text-[#5e5e57]">No agent-arm completers yet.</p>;
+  if (!people.length) return <p className="mt-3 text-sm text-[#5F6672]">No agent-arm completers yet.</p>;
   return (
     <div className={`${CARD} mt-3`}>
-      <div className="flex items-center justify-between gap-3 border-b border-[#ecece8] px-5 py-3">
-        <span className="text-sm text-[#5e5e57]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#EDEEF0] px-5 py-3">
+        <span className="text-sm text-[#5F6672]">
           {people.length} {people.length === 1 ? "participant" : "participants"}
         </span>
         <button
@@ -4452,22 +4340,22 @@ function TranscriptDownloads({ people }: { people: TranscriptPerson[] }) {
               people.map(transcriptText).join("\n\n" + "=".repeat(60) + "\n\n")
             )
           }
-          className="text-sm font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800"
+          className="text-sm font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]"
         >
           Download all
         </button>
       </div>
-      <ul className="divide-y divide-[#ecece8]">
+      <ul className="divide-y divide-[#EDEEF0]">
         {people.map((p) => (
           <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
-            <span className="font-mono text-[13px] text-stone-900">{p.id}</span>
-            <span className="text-[13px] text-[#6b6b63]">
+            <ShortId id={p.id} />
+            <span className="text-[13px] text-[#5F6672]">
               {p.tasks.reduce((n, t) => n + t.items.length, 0)} conversations
             </span>
             <button
               type="button"
               onClick={() => downloadText(`transcript-${p.id}.txt`, transcriptText(p))}
-              className="inline-flex items-center gap-1.5 font-medium text-lime-700 hover:text-lime-800"
+              className="inline-flex items-center gap-1.5 font-medium text-[#3F6F06] hover:text-[#2F5404]"
             >
               <DownloadIcon className="h-3.5 w-3.5" /> Download
             </button>
@@ -4501,25 +4389,25 @@ export function ChatLogsSection({
 }) {
   return (
     <>
-      <p className="mt-1 text-sm text-[#5e5e57]">
+      <p className="mt-1 text-sm text-[#5F6672]">
         The Apply Rubric conversations with the AI professor and student, agent arm, completers
         only ({chat.participants} {chat.participants === 1 ? "participant" : "participants"}).
       </p>
 
-      <h3 id="chat-engagement" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+      <h3 id="chat-engagement" className="mt-8 scroll-mt-6 text-[20px] font-semibold text-[#202124]">
         How they engage
       </h3>
-      <p className="mt-0.5 text-sm text-[#5e5e57]">
+      <p className="mt-0.5 text-sm text-[#5F6672]">
         How many replies they typed, how long those replies usually were, and how long they take
         to answer the AI.
       </p>
       {chat.engagement.length === 0 ? (
-        <p className="mt-3 text-sm text-[#5e5e57]">No conversations yet.</p>
+        <p className="mt-3 text-sm text-[#5F6672]">No conversations yet.</p>
       ) : (
         <div className={`${CARD} mt-3 overflow-x-auto`}>
           <table className="w-full min-w-[680px] border-collapse text-left text-sm">
             <thead>
-              <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
+              <tr className="bg-[#FAFAF8] text-[12px] text-[#5F6672]">
                 <th className="px-5 py-2.5 font-semibold">Participant</th>
                 <th className="px-3 py-2.5 font-semibold">Moves (wrong)</th>
                 <th className="px-3 py-2.5 font-semibold">Typed replies</th>
@@ -4530,19 +4418,19 @@ export function ChatLogsSection({
             </thead>
             <tbody>
               {chat.engagement.map((e) => (
-                <tr key={e.subjectId} className="border-t border-[#ecece8]">
-                  <td className="px-5 py-3 font-mono text-[13px] text-stone-900">{e.subjectId}</td>
-                  <td className="px-3 py-3 text-stone-800">
+                <tr key={e.subjectId} className="border-t border-[#EDEEF0]">
+                  <td className="px-5 py-3"><ShortId id={e.subjectId} /></td>
+                  <td className="px-3 py-3 text-[#202124]">
                     {e.moves} ({e.wrong})
                   </td>
-                  <td className="px-3 py-3 text-stone-800">
+                  <td className="px-3 py-3 text-[#202124]">
                     {e.typedReplies}
                   </td>
-                  <td className="px-3 py-3 text-stone-800">
+                  <td className="px-3 py-3 text-[#202124]">
                     {e.medianReplyChars == null ? "—" : `${Math.round(e.medianReplyChars)} chars`}
                   </td>
-                  <td className="px-3 py-3 text-stone-800">{fmtDuration(e.medianReplySeconds)}</td>
-                  <td className="px-5 py-3 text-stone-800">
+                  <td className="px-3 py-3 text-[#202124]">{fmtDuration(e.medianReplySeconds)}</td>
+                  <td className="px-5 py-3 text-[#202124]">
                     {e.insufficient} of {e.judged}
                   </td>
                 </tr>
@@ -4552,15 +4440,15 @@ export function ChatLogsSection({
         </div>
       )}
 
-      <h3 id="chat-explanations" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+      <h3 id="chat-explanations" className="mt-8 scroll-mt-6 text-[20px] font-semibold text-[#202124]">
         Explanations
       </h3>
       <ExplanationsTables rows={chat.explanations ?? []} />
 
-      <h3 id="chat-transcripts" className="mt-8 scroll-mt-6 text-lg font-semibold text-stone-900">
+      <h3 id="chat-transcripts" className="mt-8 scroll-mt-6 text-[20px] font-semibold text-[#202124]">
         Transcripts
       </h3>
-      <p className="mt-0.5 text-sm text-[#5e5e57]">
+      <p className="mt-0.5 text-sm text-[#5F6672]">
         Download a participant&rsquo;s full conversation as a text file: every task in order, each
         move marked ✓ or ✗.
       </p>

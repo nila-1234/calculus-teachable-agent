@@ -13,7 +13,7 @@ import {
 } from "@/components/instructor/study-dashboard";
 import { CheckCircledIcon, ChevronDownIcon, Cross2Icon, DownloadIcon, MagnifyingGlassIcon, PersonIcon } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
-import { ChartCard, MetricCard, SegmentedControl, Swatch, accuracyCell } from "@/components/instructor/dashboard-ui";
+import { ChartCard, INPUT, MetricCard, SegmentedControl, Select, ShortId, Swatch, accuracyCell } from "@/components/instructor/dashboard-ui";
 import { LESSON_SHORT_NAMES } from "@/lib/lessons/short-names";
 import {
   CATEGORY_LABELS,
@@ -37,17 +37,21 @@ import type {
  */
 
 const CATEGORIES: ExplanationCategory[] = ["reasoning", "restates", "off-topic", "blank"];
+/**
+ * Explanation categories: their own palette, so they don't read as an arm
+ * (orange/blue) or as a change (green/red). Violet = real reasoning.
+ */
 const CATEGORY_FILL: Record<ExplanationCategory, string> = {
-  reasoning: "#5f8f1f",
-  restates: "#c8a24a",
-  "off-topic": "#b65c5c",
-  blank: "#c9c9c2",
+  reasoning: "#6E56CF",
+  restates: "#C8A24A",
+  "off-topic": "#7C8594",
+  blank: "#D5D7DB",
 };
 const CATEGORY_TONE: Record<ExplanationCategory, string> = {
-  reasoning: "bg-[#e6f0d8] text-[#3f5f12]",
-  restates: "bg-[#f6ecd9] text-[#7a5410]",
-  "off-topic": "bg-[#f1e3e3] text-[#8a2b2b]",
-  blank: "bg-[#ecebe6] text-stone-700",
+  reasoning: "bg-[#EEEBFA] text-[#4B3B9A]",
+  restates: "bg-[#F6ECD9] text-[#6B4A0E]",
+  "off-topic": "bg-[#ECEEF1] text-[#3C4043]",
+  blank: "bg-[#F1F1EE] text-[#5F6672]",
 };
 
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v * 100)}%`);
@@ -55,24 +59,15 @@ const mins = (v: number | null | undefined) => (v == null ? "—" : `${v.toFixed
 
 /* ------------------------------------------------------------------ bits -- */
 
-function Tile({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
-  return (
-    <div className={`${CARD} p-4`}>
-      <p className="text-[12px] text-[#5e5e57]">{label}</p>
-      <p className="mt-1 text-[22px] font-bold leading-none text-stone-900">{value}</p>
-      {note && <p className="mt-1 text-[12px] text-[#6b6b63]">{note}</p>}
-    </div>
-  );
-}
 
 /** One arm: its heading, then everything in it indented behind a bar in the arm's colour. */
 function ArmBlock({ id, arm, title, n, children }: { id: string; arm: "agent" | "lesson"; title: string; n: number; children?: ReactNode }) {
   const meta = ARMS.find((a) => a.key === arm)!;
   return (
     <div className="mt-12">
-      <h3 id={id} className="flex scroll-mt-6 items-center gap-2 text-xl font-semibold text-stone-900">
+      <h3 id={id} className="flex scroll-mt-6 items-center gap-2 text-[20px] font-semibold text-[#202124]">
         <span className="h-3 w-3 rounded-[3px]" style={{ background: meta.color }} />
-        {title} <span className="text-base font-normal text-[#5e5e57]">· {n} {n === 1 ? "completer" : "completers"}</span>
+        {title} <span className="text-base font-normal text-[#5F6672]">· {n} {n === 1 ? "completer" : "completers"}</span>
       </h3>
       <div className="mt-1 border-l-[3px] pl-5 sm:pl-7" style={{ borderColor: meta.tint }}>
         {children}
@@ -84,8 +79,8 @@ function ArmBlock({ id, arm, title, n, children }: { id: string; arm: "agent" | 
 function StepHeading({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
   return (
     <div id={id} className="mt-8 scroll-mt-6">
-      <h4 className="text-lg font-semibold text-stone-900">{title}</h4>
-      {children && <p className="mt-0.5 text-sm text-[#5e5e57]">{children}</p>}
+      <h4 className="text-[17px] font-semibold text-[#202124]">{title}</h4>
+      {children && <p className="mt-0.5 text-sm text-[#5F6672]">{children}</p>}
     </div>
   );
 }
@@ -93,7 +88,7 @@ function StepHeading({ id, title, children }: { id: string; title: string; child
 function CategoryPill({ category }: { category: ExplanationCategory | null }) {
   if (!category)
     return (
-      <span className="whitespace-nowrap rounded-full border border-dashed border-[#c9c9c2] px-2.5 py-0.5 text-[12px] text-[#6b6b63]">
+      <span className="whitespace-nowrap rounded-full border border-dashed border-[#c9c9c2] px-2.5 py-0.5 text-[12px] text-[#5F6672]">
         Not coded yet
       </span>
     );
@@ -187,34 +182,34 @@ function Glance({ g, n }: { g: InstructionAnalysis["glance"]; n: Record<"agent" 
 /** Every Step 1 try for one part, grouped by participant, tries in order. */
 function Step1Explanations({ attempts }: { attempts: Step1Attempt[] }) {
   const people = [...new Set(attempts.map((a) => a.subjectId))];
-  if (!people.length) return <p className="py-3 text-sm text-[#5e5e57]">No tries yet.</p>;
+  if (!people.length) return <p className="py-3 text-sm text-[#5F6672]">No tries yet.</p>;
   return (
     <div className="space-y-3 py-3">
       {people.map((id) => {
         const tries = attempts.filter((a) => a.subjectId === id).sort((a, b) => a.attempt - b.attempt);
         return (
-          <div key={id} className="rounded-lg border border-[#ecece8] bg-white">
-            <p className="border-b border-[#ecece8] px-4 py-2 text-[13px]">
-              <span className="font-mono font-semibold text-stone-900">{id}</span>{" "}
-              <span className="text-[#6b6b63]">
+          <div key={id} className="rounded-lg border border-[#EDEEF0] bg-white">
+            <p className="border-b border-[#EDEEF0] px-4 py-2 text-[13px]">
+              <ShortId id={id} className="font-semibold" />{" "}
+              <span className="text-[#5F6672]">
                 · {tries.length} {tries.length === 1 ? "try" : "tries"}
               </span>
             </p>
-            <ol className="divide-y divide-[#ecece8]">
+            <ol className="divide-y divide-[#EDEEF0]">
               {tries.map((a) => (
                 <li key={a.attempt} className="grid grid-cols-[52px_minmax(0,1fr)] gap-3 px-4 py-2.5 text-[13px]">
-                  <span className="pt-0.5 text-[#6b6b63]">Try {a.attempt}</span>
+                  <span className="pt-0.5 text-[#5F6672]">Try {a.attempt}</span>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={a.correct ? "text-lime-700" : "text-[#8a2b2b]"}>{a.correct ? "✓" : "✗"}</span>
-                      <span className="font-mono text-stone-900">{a.choiceText}</span>
+                      <span className={a.correct ? "text-[#3F6F06]" : "text-[#B91C1C]"}>{a.correct ? "✓" : "✗"}</span>
+                      <span className="font-mono text-[#202124]">{a.choiceText}</span>
                       <CategoryPill category={a.category} />
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap text-stone-800">
-                      {a.explanation || <span className="italic text-[#6b6b63]">(no explanation)</span>}
+                    <p className="mt-1 whitespace-pre-wrap text-[#202124]">
+                      {a.explanation || <span className="italic text-[#5F6672]">(no explanation)</span>}
                     </p>
                     {a.feedback && (
-                      <p className="mt-1 border-l-2 border-[#e1e1dc] pl-3 text-[12px] text-[#5e5e57]">AI feedback: {a.feedback}</p>
+                      <p className="mt-1 border-l-2 border-[#E2E4E7] pl-3 text-[12px] text-[#5F6672]">AI feedback: {a.feedback}</p>
                     )}
                   </div>
                 </li>
@@ -417,8 +412,9 @@ function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: strin
 
 /** How often the tutor asked for an explanation, or showed the answer, per AI student. */
 function TutorAssistance({ students }: { students: InstructionAnalysis["agent"]["aiStudents"] }) {
-  const ASK = "#F0B474";
-  const SHOWN = "#A35A12";
+  // Greys, not orange: these are tutor actions, not the Agent arm.
+  const ASK = "#A9B0BA";
+  const SHOWN = "#4B5563";
   return (
     <ChartCard
       title="Tutor assistance"
@@ -452,7 +448,7 @@ function ExplanationQuality({ list }: { list: ChatExplanation[] }) {
   const real = coded.length ? count("reasoning") / coded.length : null;
   return (
     <ChartCard
-      title="Explanation quality"
+      title="Chat explanation quality"
       subtitle="What participants wrote when the tutor asked them to explain a grading decision."
     >
       <div className="grid grid-cols-3 gap-4">
@@ -489,38 +485,7 @@ const questionName = (q: LessonQuestionRow) => LESSON_SHORT_NAMES[q.itemId] ?? s
 /** "L1 · Q5" */
 const questionRef = (q: LessonQuestionRow) => `L${q.lesson.replace(/\D/g, "")} · Q${q.number}`;
 /** Under half right on the first try reads as a miss. */
-const accuracyColor = (v: number | null) => (v != null && v < 0.5 ? "#B91C1C" : "#202124");
 
-/** A small native select, styled to match the segmented controls. */
-function Select<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: T;
-  onChange: (v: T) => void;
-  options: { value: T; label: string }[];
-}) {
-  return (
-    <label className="relative inline-flex items-center">
-      <span className="sr-only">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
-        className="appearance-none rounded-lg border border-[#E2E4E7] bg-white py-1.5 pl-3 pr-8 text-[13px] font-medium text-[#202124] hover:border-[#C9CCD1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDownIcon className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#5F6672]" />
-    </label>
-  );
-}
 
 /** What a lesson question row opens to: the prompt, the numbers, and every answer given. */
 function QuestionDetail({ q }: { q: LessonQuestionRow }) {
@@ -607,7 +572,7 @@ function ChallengingQuestions({ questions }: { questions: LessonQuestionRow[] })
                     <span className="block text-[13px] text-[#5F6672]">{questionRef(q)}</span>
                   </span>
                   <span className="text-right">
-                    <span className="block text-[17px] font-semibold" style={{ color: accuracyColor(q.rightFirst) }}>
+                    <span className="block text-[17px] font-semibold text-[#202124]">
                       {pct(q.rightFirst)}
                     </span>
                     <span className="block text-[12px] text-[#5F6672]">first try · n = {q.n}</span>
@@ -629,7 +594,7 @@ function ChallengingQuestions({ questions }: { questions: LessonQuestionRow[] })
 type QuestionSort = "order" | "accuracy" | "time";
 
 /** One lesson's questions: time, first-try accuracy, tries and hints; each row opens for detail. */
-function QuestionPerformance({ rows }: { rows: LessonQuestionRow[] }) {
+function QuestionPerformance({ rows, title }: { rows: LessonQuestionRow[]; title: string }) {
   const [sort, setSort] = useState<QuestionSort>("order");
   const [open, setOpen] = useState<string | null>(null);
   const sorted = [...rows].sort((a, b) =>
@@ -642,7 +607,7 @@ function QuestionPerformance({ rows }: { rows: LessonQuestionRow[] }) {
   const grid = "grid grid-cols-[minmax(0,2.2fr)_56px_minmax(96px,1.3fr)_48px_52px_24px] items-center gap-3";
   return (
     <ChartCard
-      title="Question performance"
+      title={title}
       subtitle={`${rows.length} questions`}
       actions={
         <Select
@@ -663,7 +628,7 @@ function QuestionPerformance({ rows }: { rows: LessonQuestionRow[] }) {
             <span>Question</span>
             <span className="text-right">Time</span>
             <span>Accuracy</span>
-            <span className="text-right">Tries</span>
+            <span className="text-right">Attempts</span>
             <span className="text-right">Hints</span>
             <span />
           </div>
@@ -683,7 +648,7 @@ function QuestionPerformance({ rows }: { rows: LessonQuestionRow[] }) {
                   </span>
                   <span className="text-right text-[#202124]">{fmtDuration(q.medianSeconds)}</span>
                   <span>
-                    <span className="block font-semibold" style={{ color: accuracyColor(q.rightFirst) }}>
+                    <span className="block font-semibold text-[#202124]">
                       {pct(q.rightFirst)}
                     </span>
                     <span className="mt-1 block h-1.5 rounded-full bg-[#EDEEF0]" aria-hidden>
@@ -710,7 +675,7 @@ function QuestionPerformance({ rows }: { rows: LessonQuestionRow[] }) {
         </div>
       </div>
       <p className="mt-3 text-[12px] text-[#5F6672]">
-        Time: median. Accuracy: share right on the first try. Tries: average attempts. Hints: share who opened one; — means
+        Time: median. Accuracy: first-try correctness. Attempts: average per participant. Hints: share who opened one; — means
         the question has no hint.
       </p>
     </ChartCard>
@@ -1140,7 +1105,7 @@ function ParticipantExplorer({
             value={query}
             onChange={(ev) => setQuery(ev.target.value)}
             placeholder="Search participant ID"
-            className="h-10 w-full rounded-lg border border-[#E2E4E7] bg-white pl-9 pr-3 text-sm text-[#202124] placeholder:text-[#5F6672] focus:border-lime-600 focus:outline-none"
+            className={`${INPUT} pl-9`}
           />
         </label>
         <span className="text-sm text-[#5F6672]">
@@ -1342,7 +1307,7 @@ function Step1TaskPerformance({ step1 }: { step1: InstructionAnalysis["agent"]["
                 <span className="block font-medium text-[#202124]">{taskOf(p)}</span>
                 <span className="block text-[12px] text-[#5F6672]">{`Part ${p.partId} · ${p.participants} ${p.participants === 1 ? "person" : "people"}`}</span>
               </span>
-              <span className="text-right font-semibold" style={{ color: p.firstTryCorrect != null && p.firstTryCorrect < 0.5 ? "#B91C1C" : "#202124" }}>
+              <span className="text-right font-semibold text-[#202124]">
                 {pct(p.firstTryCorrect)}
               </span>
               <span className="text-right text-[#202124]">{p.meanTries == null ? "—" : p.meanTries.toFixed(1)}</span>
@@ -1396,7 +1361,7 @@ function CategoryStack({ cats, tall }: { cats: (ExplanationCategory | null)[]; t
 function Step1Quality({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] }) {
   const [open, setOpen] = useState(false);
   return (
-    <ChartCard title="Explanation quality" subtitle="Every try's explanation, by AI-coded category.">
+    <ChartCard title="Step 1 explanation quality" subtitle="Every try's explanation, by AI-coded category.">
       <QualityKey />
       <div className="mt-3 space-y-3">
         {step1.parts.map((p) => {
@@ -1462,6 +1427,9 @@ function QualityAcrossAttempts({ attempts }: { attempts: Step1Attempt[] }) {
         <p className="text-sm text-[#5F6672]">No Step 1 explanations yet.</p>
       ) : (
         <>
+          <div className="mb-3">
+            <QualityKey />
+          </div>
           <div className="space-y-3">
             {shown.map((g) => {
               const coded = g.list.filter((a) => a.category).length;
@@ -1479,9 +1447,6 @@ function QualityAcrossAttempts({ attempts }: { attempts: Step1Attempt[] }) {
                 </div>
               );
             })}
-          </div>
-          <div className="mt-3">
-            <QualityKey />
           </div>
           {attempts.length < 20 && (
             <p className="mt-2 text-[12px] text-[#5F6672]">
@@ -1539,7 +1504,7 @@ export function InstructionSection({
 
   return (
     <>
-      <p className="mt-1 text-sm text-[#5e5e57]">
+      <p className="mt-1 text-sm text-[#5F6672]">
         What each arm did during instruction. Completers only. Explanation categories come from AI coding, run when
         you click the button.
       </p>
@@ -1548,19 +1513,19 @@ export function InstructionSection({
           type="button"
           onClick={() => void code()}
           disabled={coding || uncoded === 0}
-          className="rounded-lg bg-lime-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-lime-700 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500"
+          className="rounded-lg bg-lime-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-lime-700 disabled:cursor-not-allowed disabled:bg-[#E2E4E7] disabled:text-[#5F6672]"
         >
           {coding ? "Coding…" : uncoded === 0 ? "All explanations coded" : `Code explanations (${uncoded} not coded yet)`}
         </button>
-        <a href={csvHref} download className="text-sm font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800">
+        <a href={csvHref} download className="text-sm font-medium text-[#3F6F06] underline underline-offset-2 hover:text-[#2F5404]">
           Step 1 explanations (CSV)
         </a>
-        {message && <span className="text-sm text-[#5e5e57]">{message}</span>}
+        {message && <span className="text-sm text-[#5F6672]">{message}</span>}
       </div>
 
       {/* ------------------------------------------------------ at a glance */}
       <div id="instr-glance" className="mt-8 scroll-mt-6">
-        <h3 className="text-lg font-semibold text-stone-900">At a glance</h3>
+        <h3 className="text-[20px] font-semibold text-[#202124]">At a glance</h3>
         <Glance g={glance} n={{ agent: agent.participants, lesson: control.participants }} />
       </div>
 
@@ -1620,9 +1585,9 @@ export function InstructionSection({
           otherNote="moving between lessons"
         />
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Tile label="Right on the first try" value={pct(control.rightFirst)} note="all questions" />
-          <Tile label="Hint opened" value={pct(control.hintShare)} note="of questions that have hints" />
-          <Tile label="Right after a hint" value={pct(control.rightAfterHint)} note="next try after opening one" />
+          <MetricCard label="First-try correctness" value={pct(control.rightFirst)} sub="all lesson questions" />
+          <MetricCard label="Hints opened" value={pct(control.hintShare)} sub="of questions that have hints" />
+          <MetricCard label="Right after a hint" value={pct(control.rightAfterHint)} sub="next try after opening one" />
         </div>
 
         <div className="mt-6">
@@ -1640,12 +1605,12 @@ export function InstructionSection({
           return (
             <div key={lesson}>
               <StepHeading id={`instr-${lesson.toLowerCase().replace(/\s+/g, "-")}`} title={lesson}>
-                {mins(minutes)} (median) · {pct(rightFirst)} right on the first try · hint opened on {pct(hintShare)} of
+                {mins(minutes)} (median) · {pct(rightFirst)} first-try correctness · hints opened on {pct(hintShare)} of
                 questions that have hints
               </StepHeading>
               <div className="mt-3">
                 {rows.length ? (
-                  <QuestionPerformance rows={rows} />
+                  <QuestionPerformance rows={rows} title={`${lesson} questions`} />
                 ) : (
                   <p className="text-sm text-[#5F6672]">No answers yet.</p>
                 )}

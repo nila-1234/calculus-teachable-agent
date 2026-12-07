@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { InfoCircledIcon, ExclamationTriangleIcon } from "@radix-ui/react-icons";
+import { ChevronDownIcon, InfoCircledIcon, ExclamationTriangleIcon } from "@radix-ui/react-icons";
 
 /**
  * Shared look of the study dashboard: colour tokens and the small building
@@ -293,4 +293,53 @@ export function accuracyCell(v: number | null): { background: string; color: str
   const dark = [47, 98, 77];
   const mix = light.map((c, i) => Math.round(c + (dark[i] - c) * v));
   return { background: `rgb(${mix.join(",")})`, color: v > 0.55 ? "#FFFFFF" : "#202124" };
+}
+
+/** Text inputs (search boxes): one height, radius and focus style. */
+export const INPUT =
+  "h-10 w-full rounded-lg border border-[#E2E4E7] bg-white px-3 text-sm text-[#202124] placeholder:text-[#5F6672] focus:border-[#5B9D08] focus:outline-none";
+
+/** A native select styled like the segmented controls: one size everywhere. */
+export function Select<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  wide,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+  /** Fill the container's width. */
+  wide?: boolean;
+}) {
+  return (
+    <label className={`relative ${wide ? "flex w-full" : "inline-flex"} items-center`}>
+      <span className="sr-only">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className={`h-9 appearance-none rounded-lg border border-[#E2E4E7] bg-white pl-3 pr-8 text-[13px] font-medium text-[#202124] hover:border-[#C9CCD1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08] ${
+          wide ? "w-full" : ""
+        }`}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDownIcon className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#5F6672]" />
+    </label>
+  );
+}
+
+/** A participant ID, shortened to "5cbc…3471" with the full ID on hover. */
+export function ShortId({ id, className = "" }: { id: string; className?: string }) {
+  return (
+    <span className={`font-mono text-[13px] text-[#202124] ${className}`} title={id}>
+      {id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id}
+    </span>
+  );
 }
