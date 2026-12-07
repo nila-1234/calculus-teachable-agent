@@ -491,7 +491,7 @@ function Dumbbell({ arm, pre, post, gain }: { arm: Arm; pre: number; post: numbe
         <span className="text-stone-700">
           {pctText(pre)} → {pctText(post)}
         </span>
-        <span className="font-bold text-stone-900">{signedNum(gain)} pts</span>
+        <span className="font-bold text-stone-900">{signedNum(gain)} pp</span>
       </div>
       <div className="relative mx-1.5 mt-3 h-3">
         <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-stone-200" />
@@ -774,10 +774,10 @@ export function parseItemLabel(label: string): { id: string; name: string; type:
   return { id: m[1], name, type };
 }
 
-/** "+20 pts", "−100 pts", "0" — gain in percentage points. */
+/** "+20 pp", "−100 pp", "0" — gain in percentage points. */
 const gainText = (pre: number, post: number) => {
   const g = Math.round((post - pre) * 100 * 10) / 10;
-  return g === 0 ? "0" : `${signedNum(g)} pts`;
+  return g === 0 ? "0" : `${signedNum(g)} pp`;
 };
 
 /** Pre (hollow) → post (filled) joined by a thick line on a 0–100% track. */
@@ -1602,7 +1602,13 @@ function Pill({ tone, children }: { tone: "red" | "grey" | "amber"; children: Re
   return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium ${cls}`}>{children}</span>;
 }
 
-const REASON_CARDS: { group: "high" | "low" | "ai"; title: string; subtitle: string; checks: { item: string; label: string }[] }[] = [
+const REASON_CARDS: {
+  group: "high" | "low" | "ai";
+  title: string;
+  subtitle: string;
+  /** `old`: a retired rule, shown only while someone was screened out by it. */
+  checks: { item: string; label: string; old?: boolean }[];
+}[] = [
   {
     group: "high",
     title: "Too advanced",
@@ -1611,8 +1617,8 @@ const REASON_CARDS: { group: "high" | "low" | "ai"; title: string; subtitle: str
     // already fully correct. The old self-report rows count earlier runs.
     checks: [
       { item: "ceiling-q5-correct", label: "Calc II+ / 3+ courses and Q5 fully correct" },
-      { item: "highest-math", label: "Calculus II or beyond (old rule)" },
-      { item: "calculus-courses", label: "3+ calculus courses (old rule)" },
+      { item: "highest-math", label: "Calculus II or beyond (old rule)", old: true },
+      { item: "calculus-courses", label: "3+ calculus courses (old rule)", old: true },
     ],
   },
   {
@@ -1640,6 +1646,13 @@ const REASON_CARDS: { group: "high" | "low" | "ai"; title: string; subtitle: str
 ];
 
 const GREY_BAR = "#b9b9b2";
+
+/** Lower-case a label for use mid-sentence, keeping acronyms: "Possible AI use" → "possible AI use". */
+const midSentence = (label: string) =>
+  label
+    .split(" ")
+    .map((w) => (/^[A-Z]{2,}/.test(w) ? w : w.toLowerCase()))
+    .join(" ");
 
 function FunnelRow({
   label,
@@ -1756,6 +1769,18 @@ export function DataQuality({
   const gateStopped = stopped.filter((p) => p.stop!.kinds.some((k) => k !== "left-and-returned"));
   const leftAndReturned = stopped.filter((p) => p.stop!.kinds.includes("left-and-returned"));
   const passedGate = eligible.filter((p) => !gateStopped.includes(p));
+  // Passed every check so far but not finished (C17): still going, or gone
+  // without a stop (there's no last-activity time to tell the two apart).
+  const unfinished = passedGate.filter((p) => !leftAndReturned.includes(p) && p.furthest !== "Post-survey done");
+  const unfinishedAt = [
+    { label: "before finishing the pre-test", steps: ["Finished screening", "Consented", "Pre-survey done"] },
+    { label: "in instruction", steps: ["Pre-test done", "Instruction started"] },
+    { label: "at the post-survey", steps: ["Post-test done"] },
+  ]
+    .map(({ label, steps }) => ({ label, n: unfinished.filter((p) => steps.includes(p.furthest)).length }))
+    .filter(({ n }) => n > 0)
+    .map(({ label, n }) => `${n} ${label}`)
+    .join(" · ");
   const passedSplit: Record<Arm, number> = {
     agent: passedGate.filter((p) => p.arm === "agent").length,
     lesson: passedGate.filter((p) => p.arm === "lesson").length,
@@ -1763,7 +1788,7 @@ export function DataQuality({
   const countBy = (list: ScreeningPerson[]) =>
     STOP_CARDS.map(({ kind }) => ({ kind, n: list.filter((p) => p.stop!.kinds.includes(kind)).length }))
       .filter(({ n }) => n > 0)
-      .map(({ kind, n }) => `${n} ${STOP_LABELS[kind].toLowerCase()}`)
+      .map(({ kind, n }) => `${n} ${midSentence(STOP_LABELS[kind])}`)
       .join(" · ");
 
   // AI-use flags (lib/tests/ai-check instructionFlags): instruction answers of
@@ -1843,6 +1868,12 @@ export function DataQuality({
               {leftAndReturned.length} left the study
             </DropNote>
           )}
+          {unfinished.length > 0 && (
+            <DropNote>
+              {unfinished.length} haven&rsquo;t finished yet (still going, or left without coming
+              back): {unfinishedAt}
+            </DropNote>
+          )}
           <div className="mt-4">
             <FunnelRow
               label="Completed the study"
@@ -1872,7 +1903,7 @@ export function DataQuality({
                 <DropNote>
                   {out.length} excluded after completing:{" "}
                   {[...byReason]
-                    .map(([label, n]) => `${n} ${label[0].toLowerCase()}${label.slice(1)}`)
+                    .map(([label, n]) => `${n} ${midSentence(label)}`)
                     .join(" · ")}
                 </DropNote>
                 <div className="mt-4">
@@ -1909,14 +1940,15 @@ export function DataQuality({
                 </span>
               </div>
               <div className="mt-3 space-y-1 border-t border-[#ecece8] pt-3">
-                {card.checks.map((c) => (
-                  <div key={c.item} className="flex items-baseline justify-between gap-3 text-[13px]">
-                    <span className="text-stone-800">{c.label}</span>
-                    <span className="text-stone-900">
-                      {out.filter((p) => p.failedItems.includes(c.item)).length}
-                    </span>
-                  </div>
-                ))}
+                {card.checks
+                  .map((c) => ({ ...c, n: out.filter((p) => p.failedItems.includes(c.item)).length }))
+                  .filter((c) => !c.old || c.n > 0)
+                  .map((c) => (
+                    <div key={c.item} className="flex items-baseline justify-between gap-3 text-[13px]">
+                      <span className="text-stone-800">{c.label}</span>
+                      <span className="text-stone-900">{c.n}</span>
+                    </div>
+                  ))}
               </div>
             </div>
           ))}
