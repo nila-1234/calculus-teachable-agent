@@ -494,8 +494,8 @@ export default function StudyResults({
               <>
                 {cohort && (
                   // Which data every figure uses: the main study, or the pilot too.
-                  <div className="mt-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 rounded-xl border border-[#E2E4E7] bg-white px-5 py-4">
-                    <div>
+                  <div className="mt-5 grid gap-x-8 gap-y-4 rounded-xl border border-[#E2E4E7] bg-white px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="min-w-0">
                       <p className="text-[15px] font-semibold text-[#202124]">Study dataset</p>
                       <div className="mt-2">
                         <SegmentedControl
@@ -514,7 +514,7 @@ export default function StudyResults({
                           : "Dataset selection applies to all dashboard figures."}
                       </p>
                     </div>
-                    <div className="text-left sm:text-right">
+                    <div className="text-left sm:text-right sm:whitespace-nowrap">
                       <p className="text-[13px] text-[#5F6672]">Data collected since</p>
                       <p className="mt-1 flex items-center gap-2 text-[17px] font-semibold text-[#202124] sm:justify-end">
                         <CalendarIcon className="h-4 w-4 shrink-0 text-[#5F6672]" />
