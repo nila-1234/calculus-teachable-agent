@@ -20,9 +20,9 @@ export default function FullPilotResultsPage() {
   return (
     <StudyResults
       cohort="study"
-      title="Full study data dashboard"
+      title="Study dashboard"
       since={formatSince(studyStart())}
-      intro="A live dashboard of everyone screened since {since}: their data appears here automatically as they go through the study, and their test scores appear once they finish it."
+      intro="Participant data and study outcomes."
     />
   );
 }

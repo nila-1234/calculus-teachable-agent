@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Figtree } from "next/font/google";
 import AppHeader from "@/components/app-header";
 import Button from "@/components/button";
+import { CalendarIcon } from "@radix-ui/react-icons";
+import { MetricCard, StatusIndicator } from "@/components/instructor/dashboard-ui";
 import type { Insights } from "@/lib/tests/insights";
 import type { ScreeningQ1aGrade } from "@/lib/tests/screening-q1a";
 import {
@@ -403,6 +405,7 @@ export default function StudyResults({
             key,
             {
               completers: flow.completers,
+              scored: pairs.length,
               insights: summary.armViews[key].insights,
               avgPre: mean("pre_points"),
               avgPost: mean("post_points"),
@@ -420,7 +423,7 @@ export default function StudyResults({
     });
 
   return (
-    <main className={`${figtree.className} flex min-h-screen flex-col bg-[#f4f4f2]`}>
+    <main className={`${figtree.className} flex min-h-screen flex-col bg-[#F5F5F3] tabular-nums text-[#202124]`}>
       <AppHeader />
 
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
@@ -430,32 +433,30 @@ export default function StudyResults({
           </div>
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <h1 className="text-[32px] font-bold leading-tight text-stone-900">{title}</h1>
-              {summary && (
-                <p className="flex items-center gap-2 text-sm text-stone-600">
-                  <span
-                    aria-hidden
-                    className={`h-2 w-2 rounded-full ${refreshError ? "bg-red-500" : "bg-lime-600"}`}
-                  />
-                  {cohort ? "Live · updated" : "Updated"} {updatedAt}
-                  {refreshing && " · updating…"}
-                  {refreshError && (
-                    <span className="text-red-700" title={refreshError}>
-                      · refresh failed
-                    </span>
+            <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div className="min-w-0">
+                <h1 className="text-[30px] font-semibold leading-tight tracking-tight">{title}</h1>
+                <p className="mt-1 text-[15px] text-[#5F6672]">
+                  {intro.replace(
+                    "{since}",
+                    summary?.studyStart ? formatSince(summary.studyStart) : (since ?? "the study start")
                   )}
                 </p>
+              </div>
+              {summary && (
+                <div
+                  className="pt-2"
+                  title={cohort ? "Checks for new data every few seconds while this tab is open. Test scores appear once a participant finishes the study." : undefined}
+                >
+                  <StatusIndicator
+                    live={!!cohort}
+                    updatedAt={updatedAt || null}
+                    refreshing={refreshing}
+                    error={refreshError}
+                  />
+                </div>
               )}
-            </div>
-            <p className="mt-2 text-[15px] leading-6 text-stone-600">
-              {intro.replace(
-                "{since}",
-                // The start the loaded data actually used (follows "Include pilot data");
-                // before loading, the server's.
-                summary?.studyStart ? formatSince(summary.studyStart) : (since ?? "the study start")
-              )}
-            </p>
+            </header>
 
             {/* The token is only asked for until results load. */}
             {!summary && (
@@ -469,7 +470,7 @@ export default function StudyResults({
                   }}
                   placeholder="Paste export token"
                   aria-label="Export token"
-                  className="h-11 w-72 rounded-xl border border-[#e1e1dc] bg-white px-3 text-sm text-stone-800 focus:border-lime-600 focus:outline-none"
+                  className="h-11 w-72 rounded-xl border border-[#E2E4E7] bg-white px-3 text-sm text-stone-800 focus:border-lime-600 focus:outline-none"
                 />
                 <Button onClick={() => void load(token)}>
                   {status === "loading" ? "Loading…" : "Load results"}
@@ -478,7 +479,7 @@ export default function StudyResults({
             )}
 
             {error && (
-              <p className="mt-4 rounded-[14px] border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+              <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
                 {error}
               </p>
             )}
@@ -486,7 +487,15 @@ export default function StudyResults({
             {summary && perArm && allView && (
               <>
                 {cohort && (
-                  <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-[#e1e1dc] pb-5">
+                  // Data window: the start date and the pilot switch, which changes every number below.
+                  <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-[#E2E4E7] bg-white px-4 py-3">
+                    <p className="flex items-center gap-2 text-sm text-[#5F6672]">
+                      <CalendarIcon className="h-4 w-4 shrink-0" />
+                      Data collected since{" "}
+                      <span className="font-semibold text-[#202124]">
+                        {summary.studyStart ? formatSince(summary.studyStart) : since}
+                      </span>
+                    </p>
                     {/* A switch, not a checkbox, so pilot data isn't turned on by a stray click. */}
                     <button
                       type="button"
@@ -494,7 +503,7 @@ export default function StudyResults({
                       aria-checked={includePilot}
                       onClick={() => setIncludePilot((on) => !on)}
                       title="Also show the pilot's participants (screened from Nov 23), e.g. to demonstrate a populated dashboard"
-                      className="group inline-flex items-center gap-3 text-sm text-stone-700"
+                      className="group inline-flex items-center gap-3 rounded-full text-sm font-medium text-[#202124] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B9D08]"
                     >
                       <span
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
@@ -509,12 +518,35 @@ export default function StudyResults({
                       </span>
                       Include pilot data (from Nov 23)
                     </button>
+                    <span className="text-[13px] text-[#5F6672]">
+                      {includePilot ? "Pilot participants are included in every figure." : "Applies to every figure on this page."}
+                    </span>
                   </div>
                 )}
 
+                {/* Study completion summary: completers in the analysis, per arm. */}
+                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                  <MetricCard
+                    label="Study completers"
+                    value={perArm.agent.completers + perArm.lesson.completers}
+                    sub={(() => {
+                      const all = summary.dataQuality?.completers.total;
+                      const inAnalysis = perArm.agent.completers + perArm.lesson.completers;
+                      return all != null && all > inAnalysis
+                        ? `in the analysis · ${all - inAnalysis} more excluded`
+                        : "in the analysis";
+                    })()}
+                  />
+                  {ARMS.map((a) => (
+                    <MetricCard key={a.key} arm={a.key} label={a.label} value={perArm[a.key].completers} sub="completers" />
+                  ))}
+                </div>
+
+                <div className="mt-4">
                 <SmallSampleNote
                   counts={{ agent: perArm.agent.completers, lesson: perArm.lesson.completers }}
                 />
+                </div>
 
                 {!summary.allComplete && (
                   <div className="mt-4 rounded-[14px] border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-900">
@@ -554,7 +586,7 @@ export default function StudyResults({
                   <div className="mt-8">
                     <Collapsible
                       id="question-details"
-                      title="Question details"
+                      title="Question analysis"
                       meta={`${allView.insights.items.length} questions`}
                       open={openSections.has("question-details")}
                       onToggle={() => toggleOpen("question-details")}
@@ -572,10 +604,10 @@ export default function StudyResults({
                 </section>
 
                 {/* ============================== Time */}
-                <section id="time" className="mt-14 scroll-mt-6">
+                <section id="time" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                   <SectionHeading
                     id="time"
-                    title="Time"
+                    title="Time analysis"
                     filter={filters.time}
                     onFilter={(a) => setFilters((f) => ({ ...f, time: a }))}
                   />
@@ -604,7 +636,7 @@ export default function StudyResults({
                 </section>
 
                 {/* ============================== Data quality */}
-                <section id="data-quality" className="mt-14 scroll-mt-6">
+                <section id="data-quality" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                   <SectionHeading
                     id="data-quality"
                     title="Data quality"
@@ -644,17 +676,28 @@ export default function StudyResults({
                   )}
                 </section>
 
-                {/* ============================== AI use after the pre-test */}
+                {/* ============================== Participants */}
+                <section id="participants" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
+                  <SectionHeading
+                    id="participants"
+                    title="Participant flow"
+                    filter={filters.participants}
+                    onFilter={(a) => setFilters((f) => ({ ...f, participants: a }))}
+                  />
+                  <ParticipantsList people={participantRows} />
+                </section>
+
+                {/* ============================== AI usage after the pre-test */}
                 {summary.aiPerformance && (
-                  <section id="ai-performance" className="mt-14 scroll-mt-6">
-                    <SectionHeading id="ai-performance" title="AI use after the pre-test" />
+                  <section id="ai-performance" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
+                    <SectionHeading id="ai-performance" title="AI usage after the pre-test" />
                     <AiPerformanceSection data={summary.aiPerformance} />
                   </section>
                 )}
 
                 {/* ============================== Instruction */}
                 {summary.instruction && (
-                  <section id="instruction" className="mt-14 scroll-mt-6">
+                  <section id="instruction" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                     <SectionHeading id="instruction" title="Instruction" />
                     <InstructionSection
                       instruction={summary.instruction}
@@ -683,7 +726,7 @@ export default function StudyResults({
                 )}
 
                 {/* ============================== Surveys */}
-                <section id="surveys" className="mt-14 scroll-mt-6">
+                <section id="surveys" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                   <SectionHeading
                     id="surveys"
                     title="Surveys"
@@ -710,19 +753,8 @@ export default function StudyResults({
                   />
                 </section>
 
-                {/* ============================== Participants */}
-                <section id="participants" className="mt-14 scroll-mt-6">
-                  <SectionHeading
-                    id="participants"
-                    title="Full flow per participant"
-                    filter={filters.participants}
-                    onFilter={(a) => setFilters((f) => ({ ...f, participants: a }))}
-                  />
-                  <ParticipantsList people={participantRows} />
-                </section>
-
                 {/* ============================== Downloads */}
-                <section id="downloads" className="mt-14 scroll-mt-6">
+                <section id="downloads" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                   <SectionHeading id="downloads" title="Downloads" />
                   <DownloadsPanel hrefFor={(f) => hrefFor(f)} generatedAt={summary.generatedAt} />
                 </section>

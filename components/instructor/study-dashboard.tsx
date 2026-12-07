@@ -7,16 +7,42 @@
  * section. Pure UI — every number comes from the /api/grading-export summary.
  */
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
+  BarChartIcon,
+  CheckCircledIcon,
   CheckIcon,
   ChevronDownIcon,
+  ClipboardIcon,
+  ClockIcon,
+  MagicWandIcon,
+  PersonIcon,
+  ReaderIcon,
   Cross2Icon,
   DownloadIcon,
-  InfoCircledIcon,
   MagnifyingGlassIcon,
 } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
+import {
+  ARMS,
+  ArmName,
+  ArmTag,
+  CARD,
+  ChartCard,
+  EmptyState,
+  Legend,
+  LegendItem,
+  MUTED,
+  Notice,
+  SegmentedControl,
+  Swatch,
+  armLabel,
+  armMeta,
+  changeColor,
+  fmt1,
+  signed,
+  type Arm,
+} from "./dashboard-ui";
 import {
   GOAL_LABELS,
   SHARED_PAGE_ITEMS,
@@ -37,128 +63,153 @@ import type { ConvTurn, SurveyItemSummary } from "@/lib/tests/flow";
 
 /* ------------------------------------------------------------------ arms -- */
 
-/** The arm keys as stored in the data ("lesson" is the comparison condition). */
-export type Arm = "agent" | "lesson";
+// Arm colours, cards and the small shared pieces live in dashboard-ui.tsx;
+// re-exported here so existing imports keep working.
+export {
+  ARMS,
+  ArmName,
+  ArmTag,
+  ArmsLegend,
+  CARD,
+  Swatch,
+  armLabel,
+  armMeta,
+  type Arm,
+} from "./dashboard-ui";
 
-/**
- * Display order and colours. Agent is always listed first. Orange is reserved
- * for Agent and blue for Control: nothing else on the page uses them.
- */
-export const ARMS: { key: Arm; label: string; color: string; tint: string; ink: string }[] = [
-  { key: "agent", label: "Agent", color: "#e8892b", tint: "#fbe9d6", ink: "#8a4a0c" },
-  { key: "lesson", label: "Control", color: "#2b63c6", tint: "#dde7f8", ink: "#1d4385" },
-];
-
-export const armLabel = (key: string | null | undefined) =>
-  ARMS.find((a) => a.key === key)?.label ?? "—";
-
-export const armMeta = (key: Arm) => ARMS.find((a) => a.key === key)!;
-
-/** Show the "small sample" note while either arm has fewer completers than this. */
+/** Show the "preliminary results" warning while either arm has fewer completers than this. */
 export const MIN_COMPLETERS = 10;
 
-/** Page styling shared by every section. */
-export const CARD = "rounded-[14px] border border-[#e1e1dc] bg-white";
-
-export function Swatch({ arm, className = "" }: { arm: Arm; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={`inline-block h-3 w-3 shrink-0 rounded-[3px] ${className}`}
-      style={{ background: armMeta(arm).color }}
-    />
-  );
-}
-
-/** A small arm tag (e.g. on a participant card). */
-export function ArmTag({ arm }: { arm: string | null }) {
-  const meta = ARMS.find((a) => a.key === arm);
-  if (!meta) {
-    return (
-      <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-bold text-stone-600">—</span>
-    );
-  }
-  return (
-    <span
-      className="rounded-full px-2 py-0.5 text-xs font-bold"
-      style={{ background: meta.tint, color: meta.ink }}
-    >
-      {meta.label}
-    </span>
-  );
-}
-
-/** The "ARMS" key in the header. */
-export function ArmsLegend() {
-  return (
-    <div className={`${CARD} inline-flex items-center gap-4 rounded-lg px-3 py-2`}>
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-        Arms
-      </span>
-      {ARMS.map((a) => (
-        <span key={a.key} className="inline-flex items-center gap-1.5 text-sm text-stone-700">
-          <Swatch arm={a.key} />
-          {a.label}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Quiet grey note shown while the sample is small. */
+/** Prominent while the sample is small: results are preliminary and shouldn't be generalized. */
 export function SmallSampleNote({ counts }: { counts: Record<Arm, number> }) {
   if (ARMS.every((a) => counts[a.key] >= MIN_COMPLETERS)) return null;
+  const people = (n: number) => `${n} ${n === 1 ? "completer" : "completers"}`;
   return (
-    <div className="mt-4 flex items-center gap-2.5 rounded-[10px] bg-[#e9e9e5] px-4 py-3 text-sm text-stone-700">
-      <InfoCircledIcon className="h-4 w-4 shrink-0 text-stone-500" />
-      <span>
-        <span className="font-semibold">Small sample so far:</span>{" "}
-        {counts.agent} Agent and {counts.lesson} Control completers.
-      </span>
-    </div>
+    <Notice tone="warning" title="Preliminary results">
+      {`So far there ${counts.agent + counts.lesson === 1 ? "is" : "are"} ${people(counts.agent)} in the Agent arm and ${people(
+        counts.lesson
+      )} in the Control arm. With fewer than ${MIN_COMPLETERS} per arm, these numbers describe only these participants: they shouldn’t be generalized or read as effects of the instruction.`}
+    </Notice>
   );
 }
 
 /* ------------------------------------------------------------- side menu -- */
 
+type NavNode = {
+  id: string;
+  label: string;
+  /** Top-level items only: a small monochrome icon. */
+  icon?: ComponentType<{ className?: string }>;
+  children?: NavNode[];
+};
+
+/**
+ * The side menu, in four groups (dashboard redesign, 2026-12-07). Items are in
+ * page order: the scroll-spy relies on it. Every section and sub-section keeps
+ * its anchor id.
+ */
+export const NAV: { group: string; items: NavNode[] }[] = [
+  {
+    group: "Study overview",
+    items: [
+      {
+        id: "student-performance",
+        label: "Student performance",
+        icon: BarChartIcon,
+        children: [{ id: "question-details", label: "Question analysis" }],
+      },
+      { id: "time", label: "Time analysis", icon: ClockIcon },
+    ],
+  },
+  {
+    group: "Study monitoring",
+    items: [
+      {
+        id: "data-quality",
+        label: "Data quality",
+        icon: CheckCircledIcon,
+        children: [
+          { id: "screening", label: "Screening" },
+          { id: "screened-out", label: "Out at the screener" },
+          { id: "stopped-at-pretest", label: "Out at the pre-test" },
+          { id: "left-the-study", label: "Left the study" },
+          { id: "excluded", label: "Excluded" },
+          { id: "ai-flags", label: "AI-use flags" },
+        ],
+      },
+      { id: "participants", label: "Participant flow", icon: PersonIcon },
+      { id: "ai-performance", label: "AI usage after the pre-test", icon: MagicWandIcon },
+    ],
+  },
+  {
+    group: "Detailed analysis",
+    items: [
+      {
+        id: "instruction",
+        label: "Instruction",
+        icon: ReaderIcon,
+        children: [
+          { id: "instr-glance", label: "At a glance" },
+          {
+            id: "instr-agent",
+            label: "Agent arm",
+            children: [
+              { id: "instr-step1", label: "Step 1 · question" },
+              { id: "instr-step2", label: "Step 2 · rubric" },
+              { id: "instr-step3", label: "Step 3 · grading" },
+            ],
+          },
+          {
+            id: "instr-control",
+            label: "Control arm",
+            children: [
+              { id: "instr-lesson-1", label: "Lesson 1" },
+              { id: "instr-lesson-2", label: "Lesson 2" },
+            ],
+          },
+        ],
+      },
+      {
+        id: "surveys",
+        label: "Surveys",
+        icon: ClipboardIcon,
+        children: [
+          { id: "pre-survey", label: "Pre-survey" },
+          { id: "post-survey", label: "Post-survey" },
+        ],
+      },
+    ],
+  },
+  { group: "Data", items: [{ id: "downloads", label: "Downloads", icon: DownloadIcon }] },
+];
+
 /** `sub`: one level in; `depth: 2`: two levels in (e.g. Step 1 under Agent arm). */
 export type MenuItem = { id: string; label: string; sub?: boolean; depth?: 2 };
 
-export const MENU: MenuItem[] = [
-  { id: "student-performance", label: "Student performance" },
-  { id: "question-details", label: "Question details", sub: true },
-  { id: "time", label: "Time" },
-  { id: "data-quality", label: "Data quality" },
-  { id: "screening", label: "Screening", sub: true },
-  { id: "screened-out", label: "Out at the screener", sub: true },
-  { id: "stopped-at-pretest", label: "Out at the pre-test", sub: true },
-  { id: "left-the-study", label: "Left the study", sub: true },
-  { id: "excluded", label: "Excluded", sub: true },
-  { id: "ai-flags", label: "AI-use flags", sub: true },
-  { id: "ai-performance", label: "AI use after the pre-test" },
-  { id: "instruction", label: "Instruction" },
-  { id: "instr-glance", label: "At a glance", sub: true },
-  { id: "instr-agent", label: "Agent arm", sub: true },
-  { id: "instr-step1", label: "Step 1 · question", sub: true, depth: 2 },
-  { id: "instr-step2", label: "Step 2 · rubric", sub: true, depth: 2 },
-  { id: "instr-step3", label: "Step 3 · grading", sub: true, depth: 2 },
-  { id: "instr-control", label: "Control arm", sub: true },
-  { id: "instr-lesson-1", label: "Lesson 1", sub: true, depth: 2 },
-  { id: "instr-lesson-2", label: "Lesson 2", sub: true, depth: 2 },
-  { id: "surveys", label: "Surveys" },
-  { id: "pre-survey", label: "Pre-survey", sub: true },
-  { id: "post-survey", label: "Post-survey", sub: true },
-  { id: "participants", label: "Full flow per participant" },
-  { id: "downloads", label: "Downloads" },
-];
+const flatNav = (nodes: NavNode[], level = 0): MenuItem[] =>
+  nodes.flatMap((n) => [
+    { id: n.id, label: n.label, ...(level ? { sub: true } : {}), ...(level === 2 ? { depth: 2 as const } : {}) },
+    ...flatNav(n.children ?? [], level + 1),
+  ]);
+
+/** Every menu entry in page order (the scroll-spy's list). */
+export const MENU: MenuItem[] = NAV.flatMap((g) => flatNav(g.items));
+
+/** Does `node` or anything under it have this id? */
+const contains = (node: NavNode, id: string): boolean =>
+  node.id === id || (node.children ?? []).some((c) => contains(c, id));
 
 /**
- * Sticky "On this page" menu. Highlights the section in view (the most
- * specific menu entry whose element crosses the top third of the viewport) and
+ * Sticky side menu, scrollable on its own. Highlights the section in view (the
+ * most specific entry whose element crosses the top third of the viewport) and
  * smooth-scrolls on click; `onSelect` lets the page open a collapsed section.
+ * Sub-sections show only under the section in view, or once opened with the
+ * chevron.
  */
 export function SideMenu({ onSelect }: { onSelect?: (id: string) => void }) {
   const [active, setActive] = useState<string>(MENU[0].id);
+  /** Opened (true) or closed (false) by hand; otherwise open only around the active entry. */
+  const [manual, setManual] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const visible = new Set<string>();
@@ -191,48 +242,67 @@ export function SideMenu({ onSelect }: { onSelect?: (id: string) => void }) {
     );
   };
 
-  return (
-    <nav aria-label="On this page" className="lg:sticky lg:top-6 lg:self-start">
-      <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-        On this page
-      </p>
-      <ul className="mt-2 space-y-0.5">
-        {MENU.map((m) => (
-          <li key={m.id}>
+  const isOpen = (n: NavNode) => manual[n.id] ?? contains(n, active);
+
+  const renderNode = (n: NavNode, level: number): ReactNode => {
+    const hasKids = !!n.children?.length;
+    const open = hasKids && isOpen(n);
+    const current = active === n.id;
+    const inside = !current && contains(n, active);
+    const Icon = n.icon;
+    const pad = level === 0 ? "pl-2.5" : level === 1 ? "pl-9" : "pl-12";
+    const size = level === 0 ? "text-sm font-medium" : level === 1 ? "text-[13.5px]" : "text-[13px]";
+    return (
+      <li key={n.id}>
+        <div
+          className={`flex items-center rounded-lg transition-colors ${
+            current ? "bg-lime-100 text-lime-900" : inside ? "text-[#202124]" : "text-[#3C4043] hover:bg-[#EAEAE6]"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => go(n.id)}
+            aria-current={current ? "location" : undefined}
+            className={`flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pr-2 text-left ${pad} ${size} ${
+              current || inside ? "font-semibold" : ""
+            } rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]`}
+          >
+            {Icon && <Icon className={`h-4 w-4 shrink-0 ${current ? "text-lime-800" : "text-[#5F6672]"}`} />}
+            <span className="min-w-0">{n.label}</span>
+          </button>
+          {hasKids && (
             <button
               type="button"
-              onClick={() => go(m.id)}
-              aria-current={active === m.id ? "location" : undefined}
-              className={`w-full rounded-lg py-1.5 text-left transition-colors ${
-                m.depth === 2 ? "pl-10 pr-3 text-[12.5px]" : m.sub ? "pl-6 pr-3 text-[13px]" : "px-3 text-sm"
-              } ${
-                active === m.id
-                  ? "bg-lime-100 font-semibold text-lime-900"
-                  : "text-stone-700 hover:bg-stone-200/60"
-              }`}
+              aria-expanded={open}
+              aria-label={`${open ? "Hide" : "Show"} ${n.label} sub-sections`}
+              onClick={() => setManual((m) => ({ ...m, [n.id]: !open }))}
+              className="mr-1 rounded-md p-1 text-[#5F6672] hover:bg-black/5 hover:text-[#202124] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
             >
-              {m.label}
+              <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform ${open ? "" : "-rotate-90"}`} />
             </button>
-          </li>
-        ))}
-      </ul>
+          )}
+        </div>
+        {open && <ul className="mt-0.5 space-y-0.5">{n.children!.map((c) => renderNode(c, level + 1))}</ul>}
+      </li>
+    );
+  };
+
+  return (
+    <nav
+      aria-label="On this page"
+      className="lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
+    >
+      {NAV.map((g, i) => (
+        <div key={g.group} className={i ? "mt-5 border-t border-[#E2E4E7] pt-4" : ""}>
+          <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#5F6672]">{g.group}</p>
+          <ul className="mt-1.5 space-y-0.5">{g.items.map((n) => renderNode(n, 0))}</ul>
+        </div>
+      ))}
     </nav>
   );
 }
 
 /* --------------------------------------------------------- section bits -- */
-
-/** The emoji shown left of each main section's title. */
-const SECTION_EMOJI: Record<string, string> = {
-  "student-performance": "📈",
-  time: "⏱️",
-  "data-quality": "🔍",
-  surveys: "📋",
-  "ai-performance": "🤖",
-  instruction: "🧑‍🏫",
-  participants: "🧭",
-  downloads: "📥",
-};
 
 /** A section heading, with an optional arm-filter control on the right. */
 export function SectionHeading({
@@ -250,12 +320,7 @@ export function SectionHeading({
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 id={`${id}-heading`} className="text-2xl font-bold text-stone-900">
-          {SECTION_EMOJI[id] && (
-            <span aria-hidden className="mr-2">
-              {SECTION_EMOJI[id]}
-            </span>
-          )}
+        <h2 id={`${id}-heading`} className="text-2xl font-semibold tracking-tight text-[#202124]">
           {title}
         </h2>
         {filter && onFilter && <FilterChip arm={filter} onClear={() => onFilter(null)} />}
@@ -419,6 +484,8 @@ export function Collapsible({
 
 type ArmData = {
   completers: number;
+  /** Completers whose pre- and post-test are both fully graded (the averages' n). */
+  scored?: number;
   insights: Insights;
   /** Average pre / post totals over completers with both tests, or null. */
   avgPre: number | null;
@@ -426,202 +493,479 @@ type ArmData = {
 };
 
 /** "17", "17.5" — one decimal only when needed. */
-const num = (n: number) => {
-  const r = Math.round(n * 10) / 10;
-  return Number.isInteger(r) ? String(r) : r.toFixed(1);
-};
-
-const signedNum = (n: number) => {
-  const r = Math.round(n * 10) / 10;
-  if (r === 0) return "0";
-  return `${r > 0 ? "+" : "−"}${num(Math.abs(r))}`;
-};
+const num = fmt1;
+const signedNum = signed;
 
 const pctText = (v: number) => `${Math.round(v * 100)}%`;
 
 function Empty() {
-  return <p className="text-sm text-stone-500">No completers yet</p>;
+  return <EmptyState />;
 }
 
-function ArmName({ arm }: { arm: Arm }) {
+/** A thin bar: `value` out of `max`, in the arm's colour. */
+function ScoreBar({ arm, value, max }: { arm: Arm; value: number; max: number }) {
   return (
-    <span className="inline-flex items-center gap-2 font-semibold text-stone-900">
-      <Swatch arm={arm} />
-      {armMeta(arm).label}
-    </span>
+    <div className="mt-2 h-1.5 rounded-full bg-[#EDEEF0]" aria-hidden>
+      <div
+        className="h-1.5 rounded-full"
+        style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%`, background: armMeta(arm).color }}
+      />
+    </div>
   );
 }
 
 function ArmSummaryCard({ arm, d, max }: { arm: Arm; d: ArmData; max: number }) {
   const has = d.completers > 0 && d.avgPre != null && d.avgPost != null;
+  // The change is taken from the rounded averages shown, so the three numbers agree.
+  const change = has ? Number(num(d.avgPost!)) - Number(num(d.avgPre!)) : null;
+  const scoredNote = d.scored != null && d.scored < d.completers ? ` · ${d.scored} scored` : "";
   return (
-    <div className={`${CARD} p-6`}>
+    <div className={`${CARD} p-5 sm:p-6`}>
       <div className="flex items-center justify-between gap-2">
-        <ArmName arm={arm} />
-        <span className="text-sm text-stone-500">
-          {d.completers} {d.completers === 1 ? "completer" : "completers"}
+        <ArmName arm={arm} className="text-[13px] uppercase tracking-wider" />
+        <span className={`text-sm ${MUTED}`}>
+          n = {d.completers}
+          {scoredNote}
         </span>
       </div>
-      <div className="mt-3">
-        {has ? (
-          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[32px] font-bold leading-none text-stone-900">
-              {num(d.avgPre!)} → {num(d.avgPost!)}
+      {d.completers === 0 ? (
+        <div className="mt-4">
+          <EmptyState />
+        </div>
+      ) : !has ? (
+        <div className="mt-4">
+          <EmptyState>Scores appear once both tests are graded.</EmptyState>
+        </div>
+      ) : (
+        <>
+          <p className={`mt-4 text-sm ${MUTED}`}>Average score change</p>
+          <p className="mt-1 flex items-baseline gap-2">
+            <span className="text-[36px] font-semibold leading-none" style={{ color: changeColor(change!) }}>
+              {signedNum(change!)}
             </span>
-            <span className="text-sm text-stone-600">
-              average total score, out of {max} ({signedNum(d.avgPost! - d.avgPre!)})
-            </span>
+            <span className={`text-base ${MUTED}`}>{Math.abs(change!) === 1 ? "point" : "points"}</span>
           </p>
-        ) : (
-          <Empty />
-        )}
-      </div>
+          <div className="mt-5 grid grid-cols-2 gap-6 border-t border-[#EDEEF0] pt-4">
+            {(
+              [
+                ["Pre-test", d.avgPre!],
+                ["Post-test", d.avgPost!],
+              ] as const
+            ).map(([label, v]) => (
+              <div key={label}>
+                <p className={`text-[13px] ${MUTED}`}>{label}</p>
+                <p className="mt-0.5 text-xl font-semibold text-[#202124]">
+                  {num(v)}
+                  <span className={`text-sm font-normal ${MUTED}`}> / {max}</span>
+                </p>
+                <ScoreBar arm={arm} value={v} max={max} />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-/** Pre (hollow) → post (filled) on a 0–100% track, in the arm colour. */
-function Dumbbell({ arm, pre, post, gain }: { arm: Arm; pre: number; post: number; gain: number }) {
-  const color = armMeta(arm).color;
-  const lo = Math.min(pre, post) * 100;
-  const hi = Math.max(pre, post) * 100;
+/* ----- performance by skill: three views of the same numbers -- */
+
+type SkillCell = { pre: number; post: number; change: number } | null;
+type SkillRow = { goal: string; label: string; byArm: Record<Arm, SkillCell> };
+
+/**
+ * One row per skill. Pre and post are % of points, rounded to one decimal; the
+ * change is taken from those rounded values, so every view agrees with itself
+ * (pre 76.9, post 30.8 → change −46.1, never −46.2).
+ */
+function skillRows(data: Record<Arm, ArmData>): SkillRow[] {
+  const goals = (data.agent.insights.goals.length ? data.agent : data.lesson).insights.goals.map((g) => g.goal);
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  return goals.map((goal) => ({
+    goal,
+    label: GOAL_LABELS[goal],
+    byArm: Object.fromEntries(
+      ARMS.map(({ key }) => {
+        const g = data[key].insights.goals.find((x) => x.goal === goal);
+        if (data[key].completers === 0 || g?.preAccuracy == null || g.postAccuracy == null) return [key, null];
+        const pre = r1(g.preAccuracy * 100);
+        const post = r1(g.postAccuracy * 100);
+        return [key, { pre, post, change: r1(post - pre) }];
+      })
+    ) as Record<Arm, SkillCell>,
+  }));
+}
+
+/** A symmetric axis limit that fits every change, on a tidy step. */
+function changeLimit(rows: SkillRow[]): number {
+  const m = Math.max(0, ...rows.flatMap((r) => ARMS.map((a) => Math.abs(r.byArm[a.key]?.change ?? 0))));
+  return [10, 20, 25, 50, 75, 100].find((s) => s >= m) ?? Math.ceil(m / 25) * 25;
+}
+
+const ROW_GRID = "grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3";
+
+/** Change view: bars left (lower) or right (higher) of a zero line, per arm, grouped by skill. */
+function SkillChangeChart({ rows }: { rows: SkillRow[] }) {
+  const lim = changeLimit(rows);
+  const ticks = [-lim, -lim / 2, 0, lim / 2, lim];
+  const at = (v: number) => `${50 + (v / lim) * 50}%`;
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="text-stone-700">
-          {pctText(pre)} → {pctText(post)}
-        </span>
-        <span className="font-bold text-stone-900">{signedNum(gain)} pp</span>
+      <div className="space-y-5">
+        {rows.map((r) => (
+          <div key={r.goal}>
+            <p className="text-[14px] font-medium text-[#202124]">{r.label}</p>
+            <div className="mt-1.5 space-y-1">
+              {ARMS.map((a) => {
+                const c = r.byArm[a.key];
+                return (
+                  <div key={a.key} className={ROW_GRID}>
+                    <span className={`text-[13px] ${MUTED}`}>{a.label}</span>
+                    {/* 56 px each side is kept free for the value labels. */}
+                    <div className="relative mx-14 h-7">
+                      {ticks.map((t) => (
+                        <span
+                          key={t}
+                          aria-hidden
+                          className={`absolute inset-y-0 w-px ${t === 0 ? "bg-[#5F6672]" : "bg-[#EDEEF0]"}`}
+                          style={{ left: at(t) }}
+                        />
+                      ))}
+                      {c == null ? (
+                        <span className={`absolute top-1/2 -translate-y-1/2 pl-2 text-[13px] ${MUTED}`} style={{ left: "50%" }}>
+                          no data
+                        </span>
+                      ) : c.change === 0 ? (
+                        <>
+                          <span
+                            aria-hidden
+                            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
+                            style={{ left: "50%", background: a.color }}
+                          />
+                          <span
+                            className="absolute top-1/2 -translate-y-1/2 pl-3 text-[13px] font-semibold"
+                            style={{ left: "50%", color: changeColor(0) }}
+                          >
+                            0
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span
+                            title={`${a.label}, ${r.label}: ${signedNum(c.change)} pp (${num(c.pre)}% → ${num(c.post)}%)`}
+                            className="absolute top-1/2 h-4 -translate-y-1/2"
+                            style={{
+                              background: a.color,
+                              width: `${(Math.abs(c.change) / lim) * 50}%`,
+                              ...(c.change > 0
+                                ? { left: "50%", borderRadius: "0 3px 3px 0" }
+                                : { right: "50%", borderRadius: "3px 0 0 3px" }),
+                            }}
+                          />
+                          <span
+                            className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[13px] font-semibold"
+                            style={{
+                              color: changeColor(c.change),
+                              ...(c.change > 0
+                                ? { left: `calc(50% + ${(c.change / lim) * 50}% + 6px)` }
+                                : { right: `calc(50% + ${(-c.change / lim) * 50}% + 6px)` }),
+                            }}
+                          >
+                            {signedNum(c.change)}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
-      <div className="relative mx-1.5 mt-3 h-3">
-        <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-stone-200" />
-        <div
-          className="absolute top-1/2 h-0.5 -translate-y-1/2"
-          style={{ left: `${lo}%`, width: `${hi - lo}%`, background: color }}
-        />
-        <span
-          title={`Pre-test ${pctText(pre)}`}
-          className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white"
-          style={{ left: `${pre * 100}%`, borderColor: color }}
-        />
-        <span
-          title={`Post-test ${pctText(post)}`}
-          className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ left: `${post * 100}%`, background: color }}
-        />
+      {/* One shared axis. */}
+      <div className={`mt-3 ${ROW_GRID}`}>
+        <span />
+        <div className={`relative mx-14 h-4 text-[12px] ${MUTED}`}>
+          {ticks.map((t) => (
+            <span key={t} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: at(t) }}>
+              {t === 0 ? "0" : signedNum(t)}
+            </span>
+          ))}
+        </div>
       </div>
-      <div className="mt-2 flex justify-between text-[11px] text-stone-400">
-        <span>0%</span>
-        <span>100%</span>
+      <div className={`mt-1 ${ROW_GRID}`}>
+        <span />
+        <div className={`mx-14 flex justify-between text-[12px] ${MUTED}`}>
+          <span>← Lower on the post-test</span>
+          <span>Higher on the post-test →</span>
+        </div>
       </div>
     </div>
   );
 }
 
-function SkillsCard({ data }: { data: Record<Arm, ArmData> }) {
-  const goals = data.agent.insights.goals.length
-    ? data.agent.insights.goals.map((g) => g.goal)
-    : data.lesson.insights.goals.map((g) => g.goal);
+/** Pre vs. post view: hollow = pre-test, filled = post-test, on one 0–100% scale. */
+function SkillPrePostChart({ rows }: { rows: SkillRow[] }) {
+  const grid = "grid grid-cols-[64px_minmax(0,1fr)_112px] items-center gap-3";
   return (
-    <div className={`${CARD} overflow-x-auto px-6 py-2`}>
-      <div className="grid min-w-[560px] grid-cols-[1fr_1.4fr_1.4fr] gap-x-8">
-        <div className="border-b border-[#ecece8] py-4 text-sm font-semibold text-stone-600">Skill</div>
-        {ARMS.map((a) => (
-          <div key={a.key} className="border-b border-[#ecece8] py-4 text-sm font-semibold text-stone-600">
-            <span className="inline-flex items-center gap-2">
-              <Swatch arm={a.key} />
-              {a.label}
-            </span>
-          </div>
-        ))}
-        {goals.map((goal, i) => (
-          <div key={goal} className="contents">
-            <div
-              className={`flex items-center py-6 text-[15px] text-stone-900 ${
-                i < goals.length - 1 ? "border-b border-[#ecece8]" : ""
-              }`}
-            >
-              {GOAL_LABELS[goal]}
+    <div>
+      <div className="space-y-5">
+        {rows.map((r) => (
+          <div key={r.goal}>
+            <p className="text-[14px] font-medium text-[#202124]">{r.label}</p>
+            <div className="mt-1.5 space-y-1">
+              {ARMS.map((a) => {
+                const c = r.byArm[a.key];
+                const same = c != null && c.pre === c.post;
+                return (
+                  <div key={a.key} className={grid}>
+                    <span className={`text-[13px] ${MUTED}`}>{a.label}</span>
+                    <div className="relative mx-2 h-7">
+                      {[0, 25, 50, 75, 100].map((t) => (
+                        <span key={t} aria-hidden className="absolute inset-y-0 w-px bg-[#EDEEF0]" style={{ left: `${t}%` }} />
+                      ))}
+                      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#E2E4E7]" />
+                      {c && (
+                        <>
+                          <span
+                            aria-hidden
+                            className="absolute top-1/2 h-0.5 -translate-y-1/2"
+                            style={{
+                              left: `${Math.min(c.pre, c.post)}%`,
+                              width: `${Math.abs(c.post - c.pre)}%`,
+                              background: a.color,
+                            }}
+                          />
+                          {/* Equal scores: a ring around the dot, so both stay visible. */}
+                          <span
+                            title={`Pre-test ${num(c.pre)}%`}
+                            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white ${
+                              same ? "h-[18px] w-[18px]" : "h-3.5 w-3.5"
+                            }`}
+                            style={{ left: `${c.pre}%`, borderColor: a.color }}
+                          />
+                          <span
+                            title={`Post-test ${num(c.post)}%`}
+                            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                              same ? "h-2 w-2" : "h-3.5 w-3.5"
+                            }`}
+                            style={{ left: `${c.post}%`, background: a.color }}
+                          />
+                        </>
+                      )}
+                    </div>
+                    <span className="text-right text-[13px] text-[#202124]">
+                      {c ? (
+                        <>
+                          {num(c.pre)}% → {num(c.post)}%
+                        </>
+                      ) : (
+                        <span className={MUTED}>no data</span>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-            {ARMS.map((a) => {
-              const g = data[a.key].insights.goals.find((x) => x.goal === goal);
-              const ok =
-                data[a.key].completers > 0 &&
-                g?.preAccuracy != null &&
-                g.postAccuracy != null;
-              return (
-                <div
-                  key={a.key}
-                  className={`flex flex-col justify-center py-6 ${
-                    i < goals.length - 1 ? "border-b border-[#ecece8]" : ""
-                  }`}
-                >
-                  {ok ? (
-                    <Dumbbell
-                      arm={a.key}
-                      pre={g!.preAccuracy!}
-                      post={g!.postAccuracy!}
-                      gain={g!.gain ?? (g!.postAccuracy! - g!.preAccuracy!) * 100}
-                    />
-                  ) : (
-                    <Empty />
-                  )}
-                </div>
-              );
-            })}
           </div>
         ))}
       </div>
+      <div className={`mt-3 ${grid}`}>
+        <span />
+        <div className={`relative mx-2 h-4 text-[12px] ${MUTED}`}>
+          {[0, 25, 50, 75, 100].map((t) => (
+            <span
+              key={t}
+              className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full"
+              style={{ left: `${t}%` }}
+            >
+              {t}%
+            </span>
+          ))}
+        </div>
+        <span />
+      </div>
     </div>
   );
+}
+
+/** Table view: the same numbers, grouped under Agent and Control. */
+function SkillTable({ rows }: { rows: SkillRow[] }) {
+  const th = `px-3 py-2 text-right text-[12px] font-semibold ${MUTED}`;
+  const cell = (v: number | undefined, unit: string) => (v == null ? "—" : `${num(v)}${unit}`);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px] border-collapse text-sm">
+        <thead>
+          <tr>
+            <th rowSpan={2} className={`px-3 py-2 text-left align-bottom text-[12px] font-semibold ${MUTED}`}>
+              Skill
+            </th>
+            {ARMS.map((a) => (
+              <th key={a.key} colSpan={3} className="border-b border-[#E2E4E7] px-3 py-2 text-center text-[13px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-[#202124]">
+                  <Swatch arm={a.key} />
+                  {a.label}
+                </span>
+              </th>
+            ))}
+          </tr>
+          <tr className="border-b border-[#E2E4E7]">
+            {ARMS.map((a) => (
+              <Fragment key={a.key}>
+                <th className={th}>Pre-test</th>
+                <th className={th}>Post-test</th>
+                <th className={th}>Change</th>
+              </Fragment>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.goal} className="border-b border-[#EDEEF0] last:border-b-0">
+              <td className="px-3 py-3 text-[#202124]">{r.label}</td>
+              {ARMS.map((a) => {
+                const c = r.byArm[a.key];
+                return (
+                  <Fragment key={a.key}>
+                    <td className="px-3 py-3 text-right text-[#202124]">{cell(c?.pre, "%")}</td>
+                    <td className="px-3 py-3 text-right text-[#202124]">{cell(c?.post, "%")}</td>
+                    <td className="px-3 py-3 text-right font-semibold" style={{ color: c ? changeColor(c.change) : undefined }}>
+                      {c ? `${signedNum(c.change)} pp` : "—"}
+                    </td>
+                  </Fragment>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+type SkillView = "change" | "prepost" | "table";
+
+function SkillsCard({ data }: { data: Record<Arm, ArmData> }) {
+  const [view, setView] = useState<SkillView>("change");
+  const rows = skillRows(data);
+  const anyData = rows.some((r) => ARMS.some((a) => r.byArm[a.key]));
+  return (
+    <ChartCard
+      title="Performance by skill"
+      subtitle={
+        view === "prepost"
+          ? "Share of points earned on each skill's questions, pre-test and post-test."
+          : "Change from pre-test to post-test, in percentage points."
+      }
+      actions={
+        <SegmentedControl
+          label="Skill view"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "change", label: "Change" },
+            { value: "prepost", label: "Pre vs. post" },
+            { value: "table", label: "Table" },
+          ]}
+        />
+      }
+    >
+      {!anyData ? (
+        <Empty />
+      ) : (
+        <>
+          <div className="mb-4">
+            <Legend>
+              {ARMS.map((a) => (
+                <LegendItem key={a.key} mark={<Swatch arm={a.key} />}>
+                  {a.label}
+                </LegendItem>
+              ))}
+              {view === "prepost" && (
+                <>
+                  <LegendItem mark={<span className="h-3 w-3 rounded-full border-2 border-[#5F6672] bg-white" />}>
+                    Pre-test
+                  </LegendItem>
+                  <LegendItem mark={<span className="h-3 w-3 rounded-full bg-[#5F6672]" />}>Post-test</LegendItem>
+                </>
+              )}
+            </Legend>
+          </div>
+          {view === "change" && <SkillChangeChart rows={rows} />}
+          {view === "prepost" && <SkillPrePostChart rows={rows} />}
+          {view === "table" && <SkillTable rows={rows} />}
+        </>
+      )}
+    </ChartCard>
+  );
+}
+
+/** The (up to) three lowest-scoring post-test questions for one arm. */
+function mostMissed(d: ArmData) {
+  return d.completers > 0
+    ? [...d.insights.items]
+        // Only questions actually missed: one everyone got fully right
+        // (100%) isn't listed, so the card can show fewer than three.
+        .filter((it) => it.postN > 0 && it.postAccuracy != null && it.postAccuracy < 1)
+        .sort(
+          (a, b) =>
+            a.postAccuracy! - b.postAccuracy! || a.itemId.localeCompare(b.itemId, undefined, { numeric: true })
+        )
+        .slice(0, 3)
+    : [];
 }
 
 function MostMissedCard({ arm, d }: { arm: Arm; d: ArmData }) {
   const color = armMeta(arm).color;
-  const items =
-    d.completers > 0
-      ? [...d.insights.items]
-          // Only questions actually missed: one everyone got fully right
-          // (100%) isn't listed, so the card can show fewer than three.
-          .filter((it) => it.postN > 0 && it.postAccuracy != null && it.postAccuracy < 1)
-          .sort(
-            (a, b) =>
-              a.postAccuracy! - b.postAccuracy! ||
-              a.itemId.localeCompare(b.itemId, undefined, { numeric: true })
-          )
-          .slice(0, 3)
-      : [];
+  const items = mostMissed(d);
   return (
-    <div className={`${CARD} p-6`}>
-      <ArmName arm={arm} />
-      <div className="mt-4 space-y-4">
+    <div className={`${CARD} p-5 sm:p-6`}>
+      <div className="flex items-center justify-between gap-2">
+        <ArmName arm={arm} />
+        {d.completers > 0 && (
+          <span className={`text-sm ${MUTED}`}>
+            {items.length} {items.length === 1 ? "question" : "questions"}
+          </span>
+        )}
+      </div>
+      <ol className="mt-4 space-y-4">
         {d.completers === 0 ? (
           <Empty />
         ) : items.length === 0 ? (
-          <p className="text-sm text-stone-500">No questions missed</p>
+          <EmptyState>No questions missed</EmptyState>
         ) : (
-          items.map((it) => (
-            <div key={it.itemId}>
-              <div className="flex items-baseline justify-between gap-3 text-[15px]">
-                <span className="min-w-0 truncate">
-                  <span className="font-bold text-stone-900">Q{it.itemId}</span>{" "}
-                  <span className="text-stone-600">{GOAL_LABELS[it.goal]}</span>
-                </span>
-                <span className="font-semibold text-stone-900">{pctText(it.postAccuracy!)}</span>
-              </div>
-              <div className="mt-1.5 h-1.5 rounded-full bg-stone-100">
-                <div
-                  className="h-1.5 rounded-full"
-                  style={{
-                    width: `max(6px, ${it.postAccuracy! * 100}%)`,
-                    background: color,
-                  }}
-                />
-              </div>
-            </div>
-          ))
+          items.map((it) => {
+            const { name } = parseItemLabel(it.label);
+            return (
+              <li key={it.itemId}>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-[15px] text-[#202124]">
+                      <span className="font-semibold">Q{it.itemId}</span> {name}
+                    </p>
+                    <p className={`mt-0.5 text-[13px] ${MUTED}`}>
+                      {GOAL_LABELS[it.goal]} ·{" "}
+                      <span className="whitespace-nowrap">{`${it.postN} ${it.postN === 1 ? "response" : "responses"}`}</span>
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-right">
+                    <span className="text-xl font-semibold text-[#202124]">{pctText(it.postAccuracy!)}</span>
+                    <span className={`block text-[12px] ${MUTED}`}>correct</span>
+                  </p>
+                </div>
+                <div className="mt-2 h-1.5 rounded-full bg-[#EDEEF0]" aria-hidden>
+                  <div
+                    className="h-1.5 rounded-full"
+                    style={{ width: `max(6px, ${it.postAccuracy! * 100}%)`, background: color }}
+                  />
+                </div>
+              </li>
+            );
+          })
         )}
-      </div>
+      </ol>
     </div>
   );
 }
@@ -645,17 +989,17 @@ function DistributionPanel({
   };
   return (
     <div>
-      <p className="text-[15px] font-semibold text-stone-900">{title}</p>
+      <p className="text-[15px] font-semibold text-[#202124]">{title}</p>
       <div className="mt-3 flex gap-2">
-        <div className="flex h-44 flex-col justify-between pb-0 text-right text-[11px] text-stone-400">
+        <div className={`flex h-44 flex-col justify-between pb-0 text-right text-[12px] ${MUTED}`}>
           <span>100%</span>
           <span>50%</span>
           <span>0%</span>
         </div>
         <div className="flex-1">
-          <div className="relative h-44 border-b border-stone-300">
-            <div className="absolute inset-x-0 top-0 border-t border-stone-100" />
-            <div className="absolute inset-x-0 top-1/2 border-t border-stone-100" />
+          <div className="relative h-44 border-b border-[#C9CCD1]">
+            <div className="absolute inset-x-0 top-0 border-t border-[#EDEEF0]" />
+            <div className="absolute inset-x-0 top-1/2 border-t border-[#EDEEF0]" />
             <div className="absolute inset-0 flex">
               {bands.map((label) => (
                 <div key={label} className="flex flex-1 items-end justify-center gap-0.5">
@@ -676,7 +1020,7 @@ function DistributionPanel({
           </div>
           <div className="mt-2 flex">
             {bands.map((label) => (
-              <span key={label} className="flex-1 text-center text-[11px] text-stone-500">
+              <span key={label} className={`flex-1 text-center text-[12px] ${MUTED}`}>
                 {label}
               </span>
             ))}
@@ -702,8 +1046,8 @@ export function StudentPerformance({
 }) {
   return (
     <>
-      <p className="mt-1 text-sm text-stone-600">
-        Pre-test vs post-test, for participants who finished every step.
+      <p className={`mt-1 text-[15px] ${MUTED}`}>
+        Average pre-test and post-test totals, out of {max}, for participants who finished every step.
       </p>
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -712,47 +1056,38 @@ export function StudentPerformance({
         ))}
       </div>
 
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold text-stone-900">How each skill moved</h3>
-        <div className="flex items-center gap-4 text-sm text-stone-600">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full border-2 border-stone-500" /> Pre-test
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-stone-500" /> Post-test
-          </span>
-        </div>
-      </div>
-      <div className="mt-3">
+      <div className="mt-6">
         <SkillsCard data={data} />
       </div>
 
-      <h3 className="mt-10 text-lg font-semibold text-stone-900">
-        Most-missed questions on the post-test
-      </h3>
-      <p className="mt-1 text-sm text-stone-600">
-        Up to 3 by lowest % correct on the post-test.{" "}
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <div>
+          <h3 className="text-[17px] font-semibold text-[#202124]">Most-missed post-test questions</h3>
+          <p className={`mt-0.5 text-sm ${MUTED}`}>
+            Up to 3 per arm, lowest % correct first. Questions everyone got fully right aren&rsquo;t listed.
+          </p>
+        </div>
         <button
           type="button"
           onClick={onAllQuestions}
-          className="font-medium text-lime-700 underline underline-offset-2 hover:text-lime-800"
+          className="rounded text-sm font-semibold text-[#3F6F06] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
         >
-          All questions
+          See all questions in Question analysis →
         </button>
-      </p>
+      </div>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         {ARMS.map((a) => (
           <MostMissedCard key={a.key} arm={a.key} d={data[a.key]} />
         ))}
       </div>
 
-      <h3 className="mt-10 text-lg font-semibold text-stone-900">Score distribution</h3>
-      <p className="mt-1 text-sm text-stone-600">
-        Share of each arm&apos;s completers per score band, out of {max}.
-      </p>
-      <div className={`${CARD} mt-3 grid gap-8 p-6 md:grid-cols-2`}>
-        <DistributionPanel title="Pre-test" bands={bands} data={data} which="scorePre" />
-        <DistributionPanel title="Post-test" bands={bands} data={data} which="scorePost" />
+      <div className="mt-6">
+        <ChartCard title="Score distribution" subtitle={`Share of each arm's completers per score band, out of ${max}.`}>
+          <div className="grid gap-8 md:grid-cols-2">
+            <DistributionPanel title="Pre-test" bands={bands} data={data} which="scorePre" />
+            <DistributionPanel title="Post-test" bands={bands} data={data} which="scorePost" />
+          </div>
+        </ChartCard>
       </div>
     </>
   );
@@ -806,7 +1141,7 @@ function MiniDumbbell({ arm, pre, post }: { arm: Arm; pre: number; post: number 
 
 function ArmCell({ arm, item }: { arm: Arm; item: ItemStat | undefined }) {
   if (!item || item.preAccuracy == null || item.postAccuracy == null) {
-    return <span className="text-[15px] text-stone-400">—</span>;
+    return <span className="text-[15px] text-[#5F6672]">—</span>;
   }
   return (
     <div className="pr-2">
@@ -2213,7 +2548,7 @@ function GroupLabel({ first, children }: { first?: boolean; children: ReactNode 
 const itemFor = (s: SurveyItemSummary[] | undefined, id: string) => s?.find((i) => i.id === id);
 
 function AttitudeCell({ arm, pre, post }: { arm: Arm; pre?: number | null; post?: number | null }) {
-  if (pre == null || post == null) return <span className="text-stone-400">—</span>;
+  if (pre == null || post == null) return <span className="text-[#5F6672]">—</span>;
   const color = armMeta(arm).color;
   const lo = Math.min(pre, post);
   const hi = Math.max(pre, post);
