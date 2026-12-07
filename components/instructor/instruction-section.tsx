@@ -13,7 +13,7 @@ import {
 } from "@/components/instructor/study-dashboard";
 import { ChevronDownIcon, Cross2Icon, DownloadIcon, MagnifyingGlassIcon } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
-import { ChartCard, MetricCard, SegmentedControl, Swatch } from "@/components/instructor/dashboard-ui";
+import { ChartCard, MetricCard, SegmentedControl, Swatch, accuracyCell } from "@/components/instructor/dashboard-ui";
 import { LESSON_SHORT_NAMES } from "@/lib/lessons/short-names";
 import {
   CATEGORY_LABELS,
@@ -500,14 +500,6 @@ function AiStudentTiles({ students }: { students: InstructionAnalysis["agent"]["
 
 type MatrixView = "all" | "placement" | "status";
 
-/** Sequential cell colour for a share right first: light (hard) → dark (easy). */
-function cellStyle(v: number | null) {
-  if (v == null) return { background: "#F5F5F3", color: "#5F6672" };
-  const light = [232, 240, 236];
-  const dark = [47, 98, 77];
-  const mix = light.map((c, i) => Math.round(c + (dark[i] - c) * v));
-  return { background: `rgb(${mix.join(",")})`, color: v > 0.55 ? "#FFFFFF" : "#202124" };
-}
 
 /** Criterion × AI student: share of grading decisions right on the first try. */
 function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: string[] }) {
@@ -566,7 +558,7 @@ function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: strin
                     key={s}
                     title={`${s} · ${plainMath(label)}: ${v == null ? "no decisions" : `${pct(v)} right first`} (${n} ${n === 1 ? "decision" : "decisions"})`}
                     className="rounded-md py-2 text-center text-[13px] font-semibold"
-                    style={cellStyle(v)}
+                    style={accuracyCell(v)}
                   >
                     {v == null ? "—" : pct(v)}
                   </span>

@@ -282,3 +282,15 @@ export function SegmentedControl<T extends string>({
 export function EmptyState({ children = "No completers yet" }: { children?: ReactNode }) {
   return <p className={`text-sm ${MUTED}`}>{children}</p>;
 }
+
+/**
+ * Sequential cell colour for an accuracy share (0–1): light = hard, dark =
+ * easy. Used by the difficulty matrix and the question heatmap.
+ */
+export function accuracyCell(v: number | null): { background: string; color: string } {
+  if (v == null) return { background: "#F5F5F3", color: "#5F6672" };
+  const light = [232, 240, 236];
+  const dark = [47, 98, 77];
+  const mix = light.map((c, i) => Math.round(c + (dark[i] - c) * v));
+  return { background: `rgb(${mix.join(",")})`, color: v > 0.55 ? "#FFFFFF" : "#202124" };
+}

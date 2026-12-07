@@ -28,6 +28,7 @@ import MathDisplay from "@/components/math-display";
 import {
   ARMS,
   ArmName,
+  accuracyCell,
   ArmTag,
   CARD,
   ChartCard,
@@ -489,6 +490,8 @@ type ArmData = {
   completers: number;
   /** Completers whose pre- and post-test are both fully graded (the averages' n). */
   scored?: number;
+  /** Each of those completers' pre and post totals. */
+  scores?: { id: string; pre: number; post: number }[];
   insights: Insights;
   /** Average pre / post totals over completers with both tests, or null. */
   avgPre: number | null;
@@ -856,7 +859,7 @@ function SkillsCard({ data }: { data: Record<Arm, ArmData> }) {
   const anyData = rows.some((r) => ARMS.some((a) => r.byArm[a.key]));
   return (
     <ChartCard
-      title="Performance by skill"
+      title="Skill-level performance"
       subtitle={
         view === "prepost"
           ? "Share of points earned on each skill's questions, pre-test and post-test."
@@ -902,74 +905,6 @@ function SkillsCard({ data }: { data: Record<Arm, ArmData> }) {
         </>
       )}
     </ChartCard>
-  );
-}
-
-/** The (up to) three lowest-scoring post-test questions for one arm. */
-function mostMissed(d: ArmData) {
-  return d.completers > 0
-    ? [...d.insights.items]
-        // Only questions actually missed: one everyone got fully right
-        // (100%) isn't listed, so the card can show fewer than three.
-        .filter((it) => it.postN > 0 && it.postAccuracy != null && it.postAccuracy < 1)
-        .sort(
-          (a, b) =>
-            a.postAccuracy! - b.postAccuracy! || a.itemId.localeCompare(b.itemId, undefined, { numeric: true })
-        )
-        .slice(0, 3)
-    : [];
-}
-
-function MostMissedCard({ arm, d }: { arm: Arm; d: ArmData }) {
-  const color = armMeta(arm).color;
-  const items = mostMissed(d);
-  return (
-    <div className={`${CARD} p-5 sm:p-6`}>
-      <div className="flex items-center justify-between gap-2">
-        <ArmName arm={arm} />
-        {d.completers > 0 && (
-          <span className={`text-sm ${MUTED}`}>
-            {items.length} {items.length === 1 ? "question" : "questions"}
-          </span>
-        )}
-      </div>
-      <ol className="mt-4 space-y-4">
-        {d.completers === 0 ? (
-          <Empty />
-        ) : items.length === 0 ? (
-          <EmptyState>No questions missed</EmptyState>
-        ) : (
-          items.map((it) => {
-            const { name } = parseItemLabel(it.label);
-            return (
-              <li key={it.itemId}>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-[15px] text-[#202124]">
-                      <span className="font-semibold">Q{it.itemId}</span> {name}
-                    </p>
-                    <p className={`mt-0.5 text-[13px] ${MUTED}`}>
-                      {GOAL_LABELS[it.goal]} ·{" "}
-                      <span className="whitespace-nowrap">{`${it.postN} ${it.postN === 1 ? "response" : "responses"}`}</span>
-                    </p>
-                  </div>
-                  <p className="shrink-0 text-right">
-                    <span className="text-xl font-semibold text-[#202124]">{pctText(it.postAccuracy!)}</span>
-                    <span className={`block text-[12px] ${MUTED}`}>correct</span>
-                  </p>
-                </div>
-                <div className="mt-2 h-1.5 rounded-full bg-[#EDEEF0]" aria-hidden>
-                  <div
-                    className="h-1.5 rounded-full"
-                    style={{ width: `max(6px, ${it.postAccuracy! * 100}%)`, background: color }}
-                  />
-                </div>
-              </li>
-            );
-          })
-        )}
-      </ol>
-    </div>
   );
 }
 
@@ -1034,6 +969,383 @@ function DistributionPanel({
   );
 }
 
+/* ----- score distributions: change, banded pre vs. post, paired -- */
+
+type DistView = "change" | "bands" | "paired";
+
+/** Each completer's post − pre, as a bar per change value and arm. */
+function ScoreChangeChart({ data, max }: { data: Record<Arm, ArmData>; max: number }) {
+  const step = Math.max(1, Math.round(max / 3));
+  const lim = step * 3 >= max ? step * 3 : max;
+  const ticks = [-3, -2, -1, 0, 1, 2, 3].map((k) => k * step);
+  const at = (v: number) => `${50 + (v / lim) * 50}%`;
+  const counts = new Map<string, number>();
+  for (const a of ARMS)
+    for (const s of data[a.key].scores ?? []) {
+      const k = `${a.key}|${s.post - s.pre}`;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+  const most = Math.max(1, ...counts.values());
+  return (
+    <div>
+      <div className="relative mx-4 h-44 border-b border-[#C9CCD1]">
+        <span aria-hidden className="absolute inset-y-0 border-l border-dashed border-[#5F6672]" style={{ left: "50%" }} />
+        {[...counts.entries()].map(([k, n]) => {
+          const [arm, v] = k.split("|");
+          const meta = armMeta(arm as Arm);
+          const dx = arm === "agent" ? -9 : 9;
+          return (
+            <div
+              key={k}
+              title={`${meta.label}: ${n} ${n === 1 ? "person" : "people"} changed by ${signed(Number(v))} points`}
+              className="absolute bottom-0 flex w-4 -translate-x-1/2 flex-col items-center"
+              style={{ left: `calc(${at(Number(v))} + ${dx}px)`, height: `${(n / most) * 85}%` }}
+            >
+              <span className="-mt-5 text-[12px] font-semibold text-[#202124]">{n}</span>
+              <span className="w-full flex-1 rounded-t-sm" style={{ background: meta.color }} />
+            </div>
+          );
+        })}
+      </div>
+      <div className="relative mx-4 mt-1 h-4 text-[12px] text-[#5F6672]">
+        {ticks.map((t) => (
+          <span key={t} className="absolute -translate-x-1/2" style={{ left: at(t) }}>
+            {t === 0 ? "0" : signed(t)}
+          </span>
+        ))}
+      </div>
+      <p className="mt-2 text-center text-[12px] text-[#5F6672]">Change in total score, post − pre (points, out of {max})</p>
+    </div>
+  );
+}
+
+/** One line per completer, pre-test (hollow) to post-test (filled), on the 0–max scale. */
+function PairedScoresChart({ data, max }: { data: Record<Arm, ArmData>; max: number }) {
+  const rows = ARMS.flatMap((a) => (data[a.key].scores ?? []).map((s) => ({ ...s, arm: a.key })));
+  const at = (v: number) => `${(v / max) * 100}%`;
+  // Thirds when they're whole numbers (0, 7, 14, 21), else quarters.
+  const parts = max % 3 === 0 ? 3 : 4;
+  const ticks = Array.from({ length: parts + 1 }, (_, i) => Math.round((i / parts) * max));
+  return (
+    <div>
+      <div className="space-y-1.5">
+        {rows.map((r) => {
+          const meta = armMeta(r.arm);
+          const same = r.pre === r.post;
+          return (
+            <div key={r.id} className="grid grid-cols-[96px_minmax(0,1fr)_88px] items-center gap-3">
+              <span className="truncate font-mono text-[12px] text-[#5F6672]" title={r.id}>
+                {r.id.length > 12 ? `${r.id.slice(0, 4)}…${r.id.slice(-4)}` : r.id}
+              </span>
+              <div className="relative mx-2 h-6">
+                {ticks.map((t) => (
+                  <span key={t} aria-hidden className="absolute inset-y-0 w-px bg-[#EDEEF0]" style={{ left: at(t) }} />
+                ))}
+                <span
+                  aria-hidden
+                  className="absolute top-1/2 h-0.5 -translate-y-1/2"
+                  style={{ left: at(Math.min(r.pre, r.post)), width: `${(Math.abs(r.post - r.pre) / max) * 100}%`, background: meta.color }}
+                />
+                <span
+                  title={`${meta.label} · pre-test ${r.pre}`}
+                  className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white ${same ? "h-[18px] w-[18px]" : "h-3.5 w-3.5"}`}
+                  style={{ left: at(r.pre), borderColor: meta.color }}
+                />
+                <span
+                  title={`${meta.label} · post-test ${r.post}`}
+                  className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${same ? "h-2 w-2" : "h-3.5 w-3.5"}`}
+                  style={{ left: at(r.post), background: meta.color }}
+                />
+              </div>
+              <span className="text-right text-[13px] text-[#202124]">
+                {`${r.pre} → ${r.post} `}
+                <span className="font-semibold" style={{ color: changeColor(r.post - r.pre) }}>
+                  {`(${signed(r.post - r.pre)})`}
+                </span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 grid grid-cols-[96px_minmax(0,1fr)_88px] gap-3">
+        <span />
+        <div className="relative mx-2 h-4 text-[12px] text-[#5F6672]">
+          {ticks.map((t) => (
+            <span key={t} className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full" style={{ left: at(t) }}>
+              {t}
+            </span>
+          ))}
+        </div>
+        <span />
+      </div>
+    </div>
+  );
+}
+
+function ScoreDistributions({ data, max, bands }: { data: Record<Arm, ArmData>; max: number; bands: string[] }) {
+  const [view, setView] = useState<DistView>("change");
+  const any = ARMS.some((a) => (data[a.key].scores ?? []).length > 0);
+  return (
+    <ChartCard
+      title="Score distributions"
+      subtitle={
+        view === "change"
+          ? "How much each completer's total score moved, per arm."
+          : view === "bands"
+            ? `Share of each arm's completers per score band, out of ${max}.`
+            : "Each completer's pre-test and post-test total, side by side."
+      }
+      actions={
+        <SegmentedControl
+          label="Score view"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "change", label: "Score change" },
+            { value: "bands", label: "Pre vs. post" },
+            { value: "paired", label: "Paired scores" },
+          ]}
+        />
+      }
+    >
+      <div className="mb-4">
+        <Legend>
+          {ARMS.map((a) => (
+            <LegendItem key={a.key} mark={<Swatch arm={a.key} />}>
+              {`${a.label} (n = ${(data[a.key].scores ?? []).length})`}
+            </LegendItem>
+          ))}
+          {view === "paired" && (
+            <>
+              <LegendItem mark={<span className="h-3 w-3 rounded-full border-2 border-[#5F6672] bg-white" />}>Pre-test</LegendItem>
+              <LegendItem mark={<span className="h-3 w-3 rounded-full bg-[#5F6672]" />}>Post-test</LegendItem>
+            </>
+          )}
+        </Legend>
+      </div>
+      {!any ? (
+        <Empty />
+      ) : view === "change" ? (
+        <ScoreChangeChart data={data} max={max} />
+      ) : view === "bands" ? (
+        <div className="grid gap-8 md:grid-cols-2">
+          <DistributionPanel title="Pre-test" bands={bands} data={data} which="scorePre" />
+          <DistributionPanel title="Post-test" bands={bands} data={data} which="scorePost" />
+        </div>
+      ) : (
+        <PairedScoresChart data={data} max={max} />
+      )}
+    </ChartCard>
+  );
+}
+
+/* ----- question-level analysis: overview, all questions, heatmap -- */
+
+type QView = "overview" | "all" | "heatmap";
+type QRank = "post" | "pre" | "drop" | "gain" | "gap";
+
+const Q_RANKS: { value: QRank; label: string; note: string }[] = [
+  { value: "post", label: "Lowest post-test scores", note: "% of points on the post-test" },
+  { value: "pre", label: "Lowest pre-test scores", note: "% of points on the pre-test" },
+  { value: "drop", label: "Biggest drop, pre → post", note: "change in percentage points" },
+  { value: "gain", label: "Biggest gain, pre → post", note: "change in percentage points" },
+  { value: "gap", label: "Biggest gap between arms (post-test)", note: "% of points on the post-test" },
+];
+
+function QuestionAnalysis({ data, onAllQuestions }: { data: Record<Arm, ArmData>; onAllQuestions: () => void }) {
+  const [view, setView] = useState<QView>("overview");
+  const [rank, setRank] = useState<QRank>("post");
+  const items = (data.agent.insights.items.length ? data.agent : data.lesson).insights.items;
+  const stat = (arm: Arm, id: string) =>
+    data[arm].completers > 0 ? data[arm].insights.items.find((i) => i.itemId === id) : undefined;
+  const name = (it: ItemStat) => {
+    const { id, name } = parseItemLabel(it.label);
+    return { id, name };
+  };
+  const change = (s?: ItemStat) =>
+    s?.preAccuracy != null && s.postAccuracy != null ? Math.round((s.postAccuracy - s.preAccuracy) * 1000) / 10 : null;
+  /** The value each arm shows in the overview, and the number the questions are ranked by. */
+  const metric = (arm: Arm, id: string): number | null => {
+    const s = stat(arm, id);
+    if (rank === "pre") return s?.preAccuracy ?? null;
+    if (rank === "drop" || rank === "gain") return change(s);
+    return s?.postAccuracy ?? null;
+  };
+  const score = (id: string): number | null => {
+    const v = ARMS.map((a) => metric(a.key, id)).filter((x): x is number => x != null);
+    if (!v.length) return null;
+    if (rank === "gap") return v.length === 2 ? -Math.abs(v[0] - v[1]) : null;
+    if (rank === "gain") return -Math.max(...v);
+    return Math.min(...v);
+  };
+  const ranked = items
+    .map((it) => ({ it, s: score(it.itemId) }))
+    .filter((x) => x.s != null && (rank !== "drop" || x.s < 0) && (rank !== "gain" || x.s < 0))
+    .sort((a, b) => a.s! - b.s! || a.it.itemId.localeCompare(b.it.itemId, undefined, { numeric: true }))
+    .slice(0, 5)
+    .map((x) => x.it);
+  const fmt = (v: number | null) =>
+    v == null ? "—" : rank === "drop" || rank === "gain" ? `${signed(v)} pp` : pctText(v);
+  const color = (v: number | null) =>
+    v == null ? "#5F6672" : rank === "drop" || rank === "gain" ? changeColor(v) : "#202124";
+  const prePost = (s?: ItemStat) =>
+    s?.preAccuracy == null && s?.postAccuracy == null
+      ? "—"
+      : `${s?.preAccuracy == null ? "—" : pctText(s.preAccuracy)} → ${s?.postAccuracy == null ? "—" : pctText(s.postAccuracy)}`;
+  const nameCell = (it: ItemStat) => {
+    const { id, name: n } = name(it);
+    return (
+      <span className="min-w-0">
+        <span className="block truncate text-[#202124]">
+          <span className="font-semibold">{id}</span> {n}
+        </span>
+        <span className="block text-[12px] text-[#5F6672]">{GOAL_LABELS[it.goal]}</span>
+      </span>
+    );
+  };
+
+  return (
+    <ChartCard
+      title="Question-level analysis"
+      subtitle="Share of points per question. The pre- and post-test are parallel versions (A and B), so a question's pre and post are matching items, not the same one."
+      actions={
+        <SegmentedControl
+          label="Question view"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "overview", label: "Overview" },
+            { value: "all", label: "All questions" },
+            { value: "heatmap", label: "Heatmap" },
+          ]}
+        />
+      }
+    >
+      {items.length === 0 ? (
+        <Empty />
+      ) : view === "overview" ? (
+        <>
+          <label className="relative block">
+            <span className="sr-only">Rank questions by</span>
+            <select
+              value={rank}
+              onChange={(e) => setRank(e.target.value as QRank)}
+              className="h-10 w-full appearance-none rounded-lg border border-[#E2E4E7] bg-white pl-3 pr-9 text-sm font-medium text-[#202124] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+            >
+              {Q_RANKS.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6672]" />
+          </label>
+          <div className="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-[#E2E4E7] pb-2 text-[12px] font-semibold text-[#5F6672]">
+            <span>Question · {Q_RANKS.find((r) => r.value === rank)!.note}</span>
+            {ARMS.map((a) => (
+              <span key={a.key} className="inline-flex items-center justify-end gap-1.5">
+                <Swatch arm={a.key} />
+                {a.label}
+              </span>
+            ))}
+          </div>
+          {ranked.length === 0 ? (
+            <p className="py-3 text-sm text-[#5F6672]">
+              {rank === "drop" ? "No question dropped." : rank === "gain" ? "No question improved." : "No answers yet."}
+            </p>
+          ) : (
+            ranked.map((it) => (
+              <div
+                key={it.itemId}
+                className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 border-b border-[#EDEEF0] py-2.5 text-[13px] last:border-b-0"
+              >
+                {nameCell(it)}
+                {ARMS.map((a) => {
+                  const v = metric(a.key, it.itemId);
+                  return (
+                    <span key={a.key} className="text-right font-semibold" style={{ color: color(v) }}>
+                      {fmt(v)}
+                    </span>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </>
+      ) : view === "all" ? (
+        <div className="overflow-x-auto">
+          <div className="min-w-[480px]">
+            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-[#E2E4E7] pb-2 text-[12px] font-semibold text-[#5F6672]">
+              <span>Question</span>
+              {ARMS.map((a) => (
+                <span key={a.key} className="inline-flex items-center justify-end gap-1.5">
+                  <Swatch arm={a.key} />
+                  {`${a.label}, pre → post`}
+                </span>
+              ))}
+            </div>
+            {items.map((it) => (
+              <div
+                key={it.itemId}
+                className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 border-b border-[#EDEEF0] py-2.5 text-[13px] last:border-b-0"
+              >
+                {nameCell(it)}
+                {ARMS.map((a) => (
+                  <span key={a.key} className="text-right text-[#202124]">
+                    {prePost(stat(a.key, it.itemId))}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <div className="min-w-[520px]">
+            <div className="grid grid-cols-[minmax(140px,2fr)_repeat(4,minmax(64px,1fr))] gap-1.5 pb-1.5 text-center text-[12px] font-semibold text-[#5F6672]">
+              <span className="text-left">Question</span>
+              {ARMS.flatMap((a) => [`${a.label} pre`, `${a.label} post`]).map((h) => (
+                <span key={h}>{h}</span>
+              ))}
+            </div>
+            {items.map((it) => (
+              <div key={it.itemId} className="grid grid-cols-[minmax(140px,2fr)_repeat(4,minmax(64px,1fr))] items-center gap-1.5 py-0.5">
+                <span className="truncate text-[13px] text-[#202124]" title={it.label}>
+                  <span className="font-semibold">{name(it).id}</span> {name(it).name}
+                </span>
+                {ARMS.flatMap((a) => {
+                  const s = stat(a.key, it.itemId);
+                  return [s?.preAccuracy ?? null, s?.postAccuracy ?? null].map((v, i) => (
+                    <span
+                      key={`${a.key}-${i}`}
+                      className="rounded-md py-2 text-center text-[13px] font-semibold"
+                      style={accuracyCell(v)}
+                      title={`${a.label} ${i ? "post" : "pre"}-test: ${v == null ? "no answers" : pctText(v)}`}
+                    >
+                      {v == null ? "—" : pctText(v)}
+                    </span>
+                  ));
+                })}
+              </div>
+            ))}
+            <p className="mt-3 text-[12px] text-[#5F6672]">Share of points earned. Darker = easier; lighter = harder.</p>
+          </div>
+        </div>
+      )}
+      <div className="mt-4 border-t border-[#EDEEF0] pt-3">
+        <button
+          type="button"
+          onClick={onAllQuestions}
+          className="flex w-full items-center justify-between rounded text-sm font-semibold text-[#3F6F06] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+        >
+          {`Explore all ${items.length} questions in Question analysis`}
+          <span aria-hidden>→</span>
+        </button>
+      </div>
+    </ChartCard>
+  );
+}
+
 export function StudentPerformance({
   data,
   max,
@@ -1060,37 +1372,15 @@ export function StudentPerformance({
       </div>
 
       <div className="mt-6">
-        <SkillsCard data={data} />
-      </div>
-
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <div>
-          <h3 className="text-[17px] font-semibold text-[#202124]">Most-missed post-test questions</h3>
-          <p className={`mt-0.5 text-sm ${MUTED}`}>
-            Up to 3 per arm, lowest % correct first. Questions everyone got fully right aren&rsquo;t listed.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onAllQuestions}
-          className="rounded text-sm font-semibold text-[#3F6F06] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
-        >
-          See all questions in Question analysis →
-        </button>
-      </div>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
-        {ARMS.map((a) => (
-          <MostMissedCard key={a.key} arm={a.key} d={data[a.key]} />
-        ))}
+        <ScoreDistributions data={data} max={max} bands={bands} />
       </div>
 
       <div className="mt-6">
-        <ChartCard title="Score distribution" subtitle={`Share of each arm's completers per score band, out of ${max}.`}>
-          <div className="grid gap-8 md:grid-cols-2">
-            <DistributionPanel title="Pre-test" bands={bands} data={data} which="scorePre" />
-            <DistributionPanel title="Post-test" bands={bands} data={data} which="scorePost" />
-          </div>
-        </ChartCard>
+        <SkillsCard data={data} />
+      </div>
+
+      <div className="mt-6">
+        <QuestionAnalysis data={data} onAllQuestions={onAllQuestions} />
       </div>
     </>
   );

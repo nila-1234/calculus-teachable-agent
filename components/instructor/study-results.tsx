@@ -406,6 +406,11 @@ export default function StudyResults({
             {
               completers: flow.completers,
               scored: pairs.length,
+              scores: pairs.map((r) => ({
+                id: String(r.subject_id),
+                pre: r.pre_points as number,
+                post: r.post_points as number,
+              })),
               insights: summary.armViews[key].insights,
               avgPre: mean("pre_points"),
               avgPost: mean("post_points"),
