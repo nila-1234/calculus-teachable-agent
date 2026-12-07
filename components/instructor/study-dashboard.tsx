@@ -3815,7 +3815,7 @@ export type ChatData = {
 type Explanation = NonNullable<ChatData["explanations"]>[number];
 
 /** The rows of "What they wrote": insufficient explanations only, with clearer names. */
-const INSUFFICIENT_TYPES: { key: Explanation["replyType"]; label: string; rule: string; onlyIfAny?: boolean }[] = [
+export const INSUFFICIENT_TYPES: { key: Explanation["replyType"]; label: string; rule: string; onlyIfAny?: boolean }[] = [
   { key: "didnt-know", label: "Said they didn't know or guessed", rule: "“not sure”, “no idea”, “guess”, “don’t know”…" },
   { key: "assumed-correct", label: "Assumed the AI student was right", rule: "“I assume…”, “answered correctly”, “the correct answer”…" },
   { key: "reasoning", label: "Attempted to explain, but insufficiently", rule: "gave a reason the AI judged incomplete or off-target" },
@@ -3928,7 +3928,7 @@ function ExplanationsTables({ rows }: { rows: Explanation[] }) {
 }
 
 /** One participant's transcript as plain text, for download. */
-function transcriptText(person: TranscriptPerson): string {
+export function transcriptText(person: TranscriptPerson): string {
   const who: Record<ConvTurn["speaker"], string> = {
     participant: "Participant",
     professor: "AI professor",
@@ -3952,7 +3952,7 @@ function transcriptText(person: TranscriptPerson): string {
   return lines.join("\n");
 }
 
-function downloadText(name: string, text: string) {
+export function downloadText(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
