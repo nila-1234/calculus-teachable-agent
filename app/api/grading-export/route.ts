@@ -12,6 +12,7 @@ import { buildFlowSummary } from "@/lib/tests/flow";
 import { buildEventSheet, fullFlowSubjects } from "@/lib/tests/export";
 import { dropExcluded, exclusionFor, EXCLUSIONS, EXCLUSION_LABELS } from "@/lib/tests/exclusions";
 import { buildAiPerformance } from "@/lib/tests/ai-performance";
+import { buildPosttestEffort } from "@/lib/tests/posttest-effort";
 import { buildChatAnalysis } from "@/lib/tests/chat-analysis";
 import { applyCodes, buildStep1Analysis, CATEGORY_LABELS } from "@/lib/tests/question-analysis";
 import { readCodes } from "@/lib/tests/question-codes";
@@ -312,6 +313,7 @@ function studyExtras(
   }
   const completers = fullFlowSubjects(allDocs);
   const screeningOutcomes = buildScreeningOutcomes(allDocs);
+  const stoppedIds = new Set(screeningOutcomes.people.filter((p) => p.stop).map((p) => p.subjectId));
   const forArm =(arm: string) => allDocs.filter((d) => d.subject_id && arms.get(d.subject_id) === arm);
   const count = (arm?: string) => [...completers].filter((s) => !arm || arms.get(s) === arm).length;
   return {
@@ -328,11 +330,8 @@ function studyExtras(
       completed: completers.has(e.id),
     })),
     // Same stopped set as the AI-use flags (flaggedSheet below).
-    aiPerformance: buildAiPerformance(
-      allDocs,
-      allGraded,
-      new Set(screeningOutcomes.people.filter((p) => p.stop).map((p) => p.subjectId))
-    ),
+    aiPerformance: buildAiPerformance(allDocs, allGraded, stoppedIds),
+    posttestEffort: buildPosttestEffort(allDocs, stoppedIds),
     chat,
     instruction: buildInstructionAnalysis({ docs: analysisDocs, flow, step1, chat, chatCodes: codes.chat }),
   };

@@ -15,6 +15,7 @@ import { CheckCircledIcon, ChevronDownIcon, Cross2Icon, DownloadIcon, Magnifying
 import MathDisplay from "@/components/math-display";
 import { ChartCard, INPUT, MetricCard, SegmentedControl, Select, ShortId, Swatch, accuracyCell } from "@/components/instructor/dashboard-ui";
 import { LESSON_SHORT_NAMES } from "@/lib/lessons/short-names";
+import scenario5 from "@/public/data/scenarios/5/module.json";
 import {
   CATEGORY_LABELS,
   plainMath,
@@ -336,6 +337,17 @@ function AiStudentTiles({ students }: { students: InstructionAnalysis["agent"]["
 type MatrixView = "all" | "placement" | "status";
 
 
+/**
+ * Which criteria each AI student's answer fails (from the scenario's answer
+ * key): there the right call is "Fail". Keyed by the student's name.
+ */
+const EXPECTED_FAIL: Record<string, Set<string>> = Object.fromEntries(
+  (scenario5.finalAiAnswers as { label: string; rubricFit: Record<string, { pass: boolean }> }[]).map((a) => [
+    a.label,
+    new Set(Object.entries(a.rubricFit).filter(([, v]) => !v.pass).map(([k]) => k)),
+  ])
+);
+
 /** Criterion × AI student: share of grading decisions right on the first try. */
 function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: string[] }) {
   const [view, setView] = useState<MatrixView>("all");
@@ -388,14 +400,20 @@ function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: strin
               </span>
               {students.map((s) => {
                 const { v, n } = cell(s, id);
+                const fails = EXPECTED_FAIL[s]?.has(id);
                 return (
                   <span
                     key={s}
-                    title={`${s} · ${plainMath(label)}: ${v == null ? "no decisions" : `${pct(v)} right first`} (${n} ${n === 1 ? "decision" : "decisions"})`}
-                    className="rounded-md py-2 text-center text-[13px] font-semibold"
+                    title={`${s} · ${plainMath(label)}: ${fails ? "this answer FAILS the criterion · " : ""}${v == null ? "no decisions" : `${pct(v)} right first`} (${n} ${n === 1 ? "decision" : "decisions"})`}
+                    className={`relative rounded-md py-2 text-center text-[13px] font-semibold ${fails ? "outline-dashed outline-2 -outline-offset-2 outline-[#202124]/60" : ""}`}
                     style={accuracyCell(v)}
                   >
                     {v == null ? "—" : pct(v)}
+                    {fails && (
+                      <span className="absolute right-1 top-0.5 text-[10px] font-semibold uppercase tracking-wide opacity-80">
+                        fails
+                      </span>
+                    )}
                   </span>
                 );
               })}
@@ -405,6 +423,7 @@ function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: strin
       </div>
       <p className="mt-3 text-[12px] text-[#5F6672]">
         Step identification: which step of the answer the criterion applies to. Pass/fail: whether the answer meets it.
+        Dashed cells: the AI student&rsquo;s answer fails that criterion, so the right pass/fail call is Fail.
       </p>
     </ChartCard>
   );

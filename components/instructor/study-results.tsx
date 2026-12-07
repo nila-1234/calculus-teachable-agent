@@ -7,12 +7,14 @@ import Button from "@/components/button";
 import { CalendarIcon } from "@radix-ui/react-icons";
 import { MetricCard, SegmentedControl, StatusIndicator } from "@/components/instructor/dashboard-ui";
 import type { Insights } from "@/lib/tests/insights";
+import type { PosttestEffort } from "@/lib/tests/posttest-effort";
 import type { ScreeningQ1aGrade } from "@/lib/tests/screening-q1a";
 import {
   ARMS,
   SectionHeading,
   SideMenu,
   SmallSampleNote,
+  PosttestEffortCard,
   StudentPerformance,
   DataQuality,
   SurveysOverview,
@@ -91,6 +93,7 @@ type Summary = {
   };
   exclusions?: ExcludedRow[];
   aiPerformance?: AiPerfData;
+  posttestEffort?: PosttestEffort;
   chat?: ChatData;
   /** What each arm did during instruction (lib/tests/instruction-analysis). */
   instruction?: InstructionAnalysis;
@@ -642,6 +645,7 @@ export default function StudyResults({
                   ) : (
                     <p className="mt-3 text-sm text-[#5F6672]">No screening data yet.</p>
                   )}
+                  {summary.posttestEffort && <PosttestEffortCard data={summary.posttestEffort} />}
                 </section>
 
                 {/* ============================== Participants */}
@@ -703,6 +707,7 @@ export default function StudyResults({
                   />
                   <SurveysOverview
                     filter={filters.surveys}
+                    counts={{ agent: perArm.agent.completers, lesson: perArm.lesson.completers }}
                     data={
                       Object.fromEntries(
                         ARMS.map(({ key }) => {

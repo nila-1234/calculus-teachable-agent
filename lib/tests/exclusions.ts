@@ -3,10 +3,11 @@ import type { LogDoc } from "./report";
 /**
  * Participants left out of the study analysis, with why.
  *
- * Their data is never deleted: every event stays in Firestore, and the
- * dashboard can show them again ("Show excluded"), list them under Data
- * quality, and keep them in participants.csv with `excluded` /
- * `exclusion_reason` columns. They are only left out of the default figures.
+ * Their data is never deleted: every event stays in Firestore, the dashboard
+ * lists them under Data quality › Excluded and in AI usage monitoring, and
+ * participants.csv keeps them with `excluded` / `exclusion_reason` columns
+ * (the API's ?excluded=1 still puts them back into the figures). There are no
+ * automatic thresholds: each case is reviewed and approved by the team.
  *
  * Kept in code rather than the database so every change is reviewed in a pull
  * request and costs no reads. Each entry was approved by the research team

@@ -24,6 +24,8 @@ import {
   MagnifyingGlassIcon,
 } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
+import { FORCED_CONDITION } from "@/lib/condition";
+import type { PosttestEffort } from "@/lib/tests/posttest-effort";
 import {
   ARMS,
   ArmName,
@@ -141,6 +143,7 @@ export const NAV: { group: string; items: NavNode[] }[] = [
           { id: "left-the-study", label: "Left the study" },
           { id: "excluded", label: "Excluded" },
           { id: "ai-flags", label: "AI-use flags" },
+          { id: "posttest-effort", label: "Post-test effort" },
         ],
       },
       { id: "participants", label: "Participants", icon: PersonIcon },
@@ -2609,6 +2612,32 @@ export function DataQuality({
       </div>
 
       {/* ------------------------------------ Screened out at the screener */}
+      {/* ------------------------------------------- arm balance */}
+      {(() => {
+        const agent = eligible.filter((p) => p.arm === "agent").length;
+        const control = eligible.filter((p) => p.arm === "lesson").length;
+        const n = agent + control;
+        const counts = `Assigned so far: Agent ${agent} · Control ${control}.`;
+        if (FORCED_CONDITION) {
+          return (
+            <div className="mt-4">
+              <Notice tone="warning" title={`Arm assignment is forced to ${armLabel(FORCED_CONDITION)}`}>
+                {`Every new participant goes to the ${armLabel(FORCED_CONDITION)} arm (team setting FORCE_CONDITION in lib/condition.ts and app/api/assign/route.ts), so the arms will not balance until it is set back to null. ${counts}`}
+              </Notice>
+            </div>
+          );
+        }
+        // Random assignment: say so, and warn on a lopsided split once there are enough people.
+        const lopsided = n >= 10 && Math.min(agent, control) / n < 0.35;
+        return (
+          <div className="mt-4">
+            <Notice tone={lopsided ? "warning" : "info"} title={lopsided ? "Arms look unbalanced" : "Arm balance"}>
+              {`${counts} Assignment is random, so the arms should be roughly equal.${lopsided ? " Check the assignment setting." : ""}`}
+            </Notice>
+          </div>
+        );
+      })()}
+
       {/* ------------------------------------------- Participant screening */}
       {/* One block for the three screen-out stages (2026-12-07 mockup). The
           anchors screened-out / stopped-at-pretest / left-the-study stay on
@@ -3262,9 +3291,12 @@ export function SurveysOverview({
   postOpen,
   onTogglePre,
   onTogglePost,
+  counts,
 }: {
   data: Record<Arm, ArmSurveys>;
   filter: Arm | null;
+  /** Completers per arm (the survey medians' n). */
+  counts?: Record<Arm, number>;
   preOpen: boolean;
   postOpen: boolean;
   onTogglePre: () => void;
@@ -3288,7 +3320,9 @@ export function SurveysOverview({
   return (
     <>
       <p className="mt-1 text-sm text-[#5F6672]">
-        Ratings on a 1–7 scale, shown as medians. Completers only.
+        {`Ratings on a 1–7 scale, shown as medians. Completers only${
+          counts ? `: ${arms.map((a) => `${armLabel(a)} n = ${counts[a]}`).join(" · ")}` : ""
+        }.${counts && arms.some((a) => counts[a] > 0 && counts[a] < 5) ? " With so few people, a median is close to a single answer." : ""}`}
       </p>
 
       {!anyArm ? (
@@ -3707,6 +3741,11 @@ export function ExcludedList({ rows, shown }: { rows: ExcludedRow[]; shown: bool
           ? "They are included in the figures on this page right now."
           : "They are left out of every figure on this page except this list and AI usage monitoring."}
       </p>
+      <div className="mt-3">
+        <Notice title="How exclusions are decided">
+          {`There are no automatic thresholds: the research team reviews each case and approves it, and the evidence is written in the Evidence column. Timed out: far longer than the study allows (for example hours in one sitting). Minimal effort: very fast tests with near-empty explanations. Clear AI use: substantial text pasted from outside the page, across several answers.`}
+        </Notice>
+      </div>
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-[#5F6672]">Nobody is excluded.</p>
       ) : (
@@ -4454,5 +4493,58 @@ export function ChatLogsSection({
       </p>
       <TranscriptDownloads people={transcripts} />
     </>
+  );
+}
+
+/* ------------------------------------------------------ post-test effort -- */
+
+/**
+ * Data quality: the pre-test's minimal-effort rule applied to the post-test,
+ * as a flag for review (nothing is excluded automatically).
+ */
+export function PosttestEffortCard({ data }: { data: PosttestEffort }) {
+  return (
+    <div id="posttest-effort" className="mt-10 scroll-mt-6">
+      <h3 className="text-[20px] font-semibold text-[#202124]">Post-test effort</h3>
+      <p className="mt-0.5 text-sm text-[#5F6672]">
+        {`Completers whose post-test took under ${data.maxMinutes} minutes AND whose three written explanations averaged under ${data.minAvgChars} characters: the pre-test's minimal-effort rule, applied after instruction. A flag to review, not an exclusion; a rushed post-test would otherwise read as a drop in learning.`}
+      </p>
+      {data.flagged.length === 0 ? (
+        <p className="mt-3 text-sm text-[#5F6672]">{`None of ${data.checked} completers flagged.`}</p>
+      ) : (
+        <div className={`${CARD} mt-4 overflow-x-auto`}>
+          <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#FAFAF8] text-[12px] text-[#5F6672]">
+                <th className="px-5 py-2.5 font-semibold">Participant</th>
+                <th className="px-3 py-2.5 font-semibold">Arm</th>
+                <th className="px-3 py-2.5 text-right font-semibold">Post-test time</th>
+                <th className="px-5 py-2.5 text-right font-semibold">Explanations (avg chars)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.flagged.map((r) => (
+                <tr key={r.subjectId} className="border-t border-[#EDEEF0]">
+                  <td className="px-5 py-3">
+                    <ShortId id={r.subjectId} />
+                    {r.excluded && (
+                      <span className="ml-2 text-[12px] text-[#5F6672]">{`already excluded · ${EXCLUDED_LABEL[r.excluded] ?? r.excluded}`}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3">
+                    <ArmTag arm={r.arm} />
+                  </td>
+                  <td className="px-3 py-3 text-right text-[#202124]">{r.minutes == null ? "—" : `${r.minutes.toFixed(1)} min`}</td>
+                  <td className="px-5 py-3 text-right text-[#202124]">{Math.round(r.avgChars)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="border-t border-[#EDEEF0] px-5 py-2.5 text-[12px] text-[#5F6672]">
+            {`${data.flagged.length} of ${data.checked} completers flagged.`}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

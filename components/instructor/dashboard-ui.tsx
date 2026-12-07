@@ -338,7 +338,7 @@ export function Select<T extends string>({
 /** A participant ID, shortened to "5cbc…3471" with the full ID on hover. */
 export function ShortId({ id, className = "" }: { id: string; className?: string }) {
   return (
-    <span className={`font-mono text-[13px] text-[#202124] ${className}`} title={id}>
+    <span className={`whitespace-nowrap font-mono text-[13px] text-[#202124] ${className}`} title={id}>
       {id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id}
     </span>
   );

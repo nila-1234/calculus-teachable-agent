@@ -33,6 +33,9 @@ export type Condition = (typeof CONDITIONS)[number];
  */
 const FORCE_CONDITION: Condition | null = "agent";
 
+/** Read-only, for the dashboard's arm-balance check. */
+export const FORCED_CONDITION: Condition | null = FORCE_CONDITION;
+
 /** Lets the instructor preview a specific arm: ?cond=lesson */
 const CONDITION_PARAM = "cond";
 
