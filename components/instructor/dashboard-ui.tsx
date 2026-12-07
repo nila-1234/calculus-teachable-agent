@@ -202,7 +202,7 @@ export function StatusIndicator({
       <span aria-hidden className={`h-2 w-2 rounded-full ${error ? "bg-[#B91C1C]" : "bg-[#5B9D08]"}`} />
       <span>
         <span className="font-medium text-[#202124]">{live ? "Live" : "Loaded"}</span>
-        {updatedAt && ` · updated ${updatedAt}`}
+        {updatedAt && <span title="Last updated">{` · ${updatedAt}`}</span>}
         {refreshing && " · updating…"}
         {error && (
           <span className="text-[#B91C1C]" title={error}>

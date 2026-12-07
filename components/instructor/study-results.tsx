@@ -5,7 +5,7 @@ import { Figtree } from "next/font/google";
 import AppHeader from "@/components/app-header";
 import Button from "@/components/button";
 import { CalendarIcon } from "@radix-ui/react-icons";
-import { MetricCard, StatusIndicator } from "@/components/instructor/dashboard-ui";
+import { MetricCard, SegmentedControl, StatusIndicator } from "@/components/instructor/dashboard-ui";
 import type { Insights } from "@/lib/tests/insights";
 import type { ScreeningQ1aGrade } from "@/lib/tests/screening-q1a";
 import {
@@ -492,40 +492,34 @@ export default function StudyResults({
             {summary && perArm && allView && (
               <>
                 {cohort && (
-                  // Data window: the start date and the pilot switch, which changes every number below.
-                  <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-[#E2E4E7] bg-white px-4 py-3">
-                    <p className="flex items-center gap-2 text-sm text-[#5F6672]">
-                      <CalendarIcon className="h-4 w-4 shrink-0" />
-                      Data collected since{" "}
-                      <span className="font-semibold text-[#202124]">
-                        {summary.studyStart ? formatSince(summary.studyStart) : since}
-                      </span>
-                    </p>
-                    {/* A switch, not a checkbox, so pilot data isn't turned on by a stray click. */}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={includePilot}
-                      onClick={() => setIncludePilot((on) => !on)}
-                      title="Also show the pilot's participants (screened from Nov 23), e.g. to demonstrate a populated dashboard"
-                      className="group inline-flex items-center gap-3 rounded-full text-sm font-medium text-[#202124] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B9D08]"
-                    >
-                      <span
-                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                          includePilot ? "bg-lime-600" : "bg-stone-300 group-hover:bg-stone-400"
-                        }`}
-                      >
-                        <span
-                          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                            includePilot ? "translate-x-[22px]" : "translate-x-0.5"
-                          }`}
+                  // Which data every figure uses: the main study, or the pilot too.
+                  <div className="mt-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 rounded-xl border border-[#E2E4E7] bg-white px-5 py-4">
+                    <div>
+                      <p className="text-[15px] font-semibold text-[#202124]">Study dataset</p>
+                      <div className="mt-2">
+                        <SegmentedControl
+                          label="Study dataset"
+                          value={includePilot ? "pilot" : "main"}
+                          onChange={(v) => setIncludePilot(v === "pilot")}
+                          options={[
+                            { value: "main", label: "Main study only" },
+                            { value: "pilot", label: "Include pilot" },
+                          ]}
                         />
-                      </span>
-                      Include pilot data (from Nov 23)
-                    </button>
-                    <span className="text-[13px] text-[#5F6672]">
-                      {includePilot ? "Pilot participants are included in every figure." : "Applies to every figure on this page."}
-                    </span>
+                      </div>
+                      <p className="mt-2 text-[13px] text-[#5F6672]">
+                        {includePilot
+                          ? "Pilot participants (from Nov 23) are included in every figure on this page."
+                          : "Dataset selection applies to all dashboard figures."}
+                      </p>
+                    </div>
+                    <div className="text-left sm:text-right">
+                      <p className="text-[13px] text-[#5F6672]">Data collected since</p>
+                      <p className="mt-1 flex items-center gap-2 text-[17px] font-semibold text-[#202124] sm:justify-end">
+                        <CalendarIcon className="h-4 w-4 shrink-0 text-[#5F6672]" />
+                        {summary.studyStart ? formatSince(summary.studyStart) : since}
+                      </p>
+                    </div>
                   </div>
                 )}
 
