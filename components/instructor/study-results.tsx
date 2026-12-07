@@ -25,7 +25,7 @@ import {
   ExcludedList,
   AiPerformanceSection,
   type ExcludedRow,
-  type AiPerfRow,
+  type AiPerfData,
   type ChatData,
   type TranscriptPerson,
   type Arm,
@@ -90,7 +90,7 @@ type Summary = {
     aiCheck: { all: FlowSummary["aiCheck"]; agent: FlowSummary["aiCheck"]; lesson: FlowSummary["aiCheck"] };
   };
   exclusions?: ExcludedRow[];
-  aiPerformance?: AiPerfRow[];
+  aiPerformance?: AiPerfData;
   chat?: ChatData;
   /** What each arm did during instruction (lib/tests/instruction-analysis). */
   instruction?: InstructionAnalysis;
@@ -644,11 +644,11 @@ export default function StudyResults({
                   )}
                 </section>
 
-                {/* ============================== AI use vs performance */}
+                {/* ============================== AI use after the pre-test */}
                 {summary.aiPerformance && (
                   <section id="ai-performance" className="mt-14 scroll-mt-6">
-                    <SectionHeading id="ai-performance" title="AI use vs performance" />
-                    <AiPerformanceSection rows={summary.aiPerformance} />
+                    <SectionHeading id="ai-performance" title="AI use after the pre-test" />
+                    <AiPerformanceSection data={summary.aiPerformance} />
                   </section>
                 )}
 

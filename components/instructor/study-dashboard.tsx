@@ -25,6 +25,7 @@ import {
   type ItemStat,
 } from "@/lib/tests/insights";
 import { TYPING_TOLERANCE, instructionFlags, type AiCheck } from "@/lib/tests/ai-check";
+import type { AiMinutes, AiPerformance, AiPerformanceRow } from "@/lib/tests/ai-performance";
 import {
   STOP_LABELS,
   type ScreeningOutcomes,
@@ -134,7 +135,7 @@ export const MENU: MenuItem[] = [
   { id: "left-the-study", label: "Left the study", sub: true },
   { id: "excluded", label: "Excluded", sub: true },
   { id: "ai-flags", label: "AI-use flags", sub: true },
-  { id: "ai-performance", label: "AI use vs performance" },
+  { id: "ai-performance", label: "AI use after the pre-test" },
   { id: "instruction", label: "Instruction" },
   { id: "instr-glance", label: "At a glance", sub: true },
   { id: "instr-agent", label: "Agent arm", sub: true },
@@ -2042,8 +2043,8 @@ export function DataQuality({
           outside of the page (so people can copy and paste things from the problem
           statement and their own work). Answers from before Dec 4 can&rsquo;t tell where a
           paste came from, so they use the earlier rule (more than one paste, or more
-          characters than keys pressed). AI evidence in the pre- and post-tests is under AI use
-          vs performance.
+          characters than keys pressed). AI use in the post-test is under AI use after the
+          pre-test.
         </p>
         <div className="mt-1">
           <CsvLink href={flaggedHref}>Download flagged answers (CSV)</CsvLink>
@@ -2887,23 +2888,10 @@ export function ExcludedList({ rows, shown }: { rows: ExcludedRow[]; shown: bool
   );
 }
 
-/* ------------------------------------------------- AI use vs performance -- */
+/* ------------------------------------------- AI use after the pre-test -- */
 
-export type AiPerfRow = {
-  subjectId: string;
-  arm: string | null;
-  excluded: string | null;
-  pre: number | null;
-  post: number | null;
-  max: number | null;
-  gain: number | null;
-  testAnswersWithPaste: number;
-  testPastedChars: number;
-  instructionAnswersWithPaste: number;
-  pastedThenDeleted: number;
-  chatShortFlags: number;
-  totalPastedChars: number;
-};
+export type AiPerfData = AiPerformance;
+export type AiPerfRow = AiPerformanceRow;
 
 const EXCLUDED_LABEL: Record<string, string> = {
   "timed-out": "Timed out",
@@ -2911,122 +2899,189 @@ const EXCLUDED_LABEL: Record<string, string> = {
   "ai-use": "Clear AI use",
 };
 
+const TIME_ROWS: { key: keyof AiMinutes; label: string }[] = [
+  { key: "pretest", label: "Pre-test" },
+  { key: "instruction", label: "Instruction" },
+  { key: "posttest", label: "Post-test" },
+  { key: "total", label: "Total" },
+];
+
+const fmtMin = (m: number) => `${m < 10 ? m.toFixed(1) : Math.round(m)} min`;
+
+/** Where one participant used AI, grouped as Instruction / Post-test. */
+function WhereCell({ where }: { where: AiPerfRow["where"] }) {
+  const groups = (["instruction", "posttest"] as const)
+    .map((s) => ({ s, items: where.filter((w) => w.section === s) }))
+    .filter((g) => g.items.length);
+  return (
+    <div className="space-y-1.5">
+      {groups.map((g) => (
+        <div key={g.s}>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6b6b63]">
+            {g.s === "instruction" ? "Instruction" : "Post-test"}
+          </span>
+          {g.items.map((w) => (
+            <span key={`${w.step}::${w.qid}`} className="block text-[13px] text-stone-800">
+              {whereAnswered(w.step, w.qid)}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
- * AI use next to performance, for every completer — excluded ones included and
- * marked, since they are the point of the comparison.
+ * Time per phase: one dot per AI user (arm colour, hover for ID and minutes)
+ * and a tick per arm for the median of completers who used no AI.
  */
-export function AiPerformanceSection({ rows }: { rows: AiPerfRow[] }) {
+function AiTimeChart({ rows, baseline }: AiPerfData) {
+  const arms = ARMS.filter((a) => rows.some((r) => r.arm === a.key) || baseline[a.key]);
+  const values = [
+    ...rows.flatMap((r) => TIME_ROWS.map((t) => r.minutes[t.key])),
+    ...Object.values(baseline).flatMap((b) => TIME_ROWS.map((t) => b[t.key])),
+  ].filter((v): v is number => v != null);
+  if (!values.length) return null;
+  // Round the scale up to a tidy step so the ticks land on whole numbers.
+  const step = Math.max(...values) > 60 ? 15 : Math.max(...values) > 20 ? 10 : 5;
+  const max = Math.max(step, Math.ceil(Math.max(...values) / step) * step);
+  const pos = (m: number) => `${(m / max) * 100}%`;
+  const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
+
+  return (
+    <div className={`${CARD} mt-4 px-5 py-4`}>
+      <h4 className="text-[15px] font-semibold text-stone-900">Time</h4>
+      <p className="mt-0.5 text-[13px] text-[#5e5e57]">
+        Each dot is one person above. The tick is the median of the same arm&rsquo;s completers who
+        didn&rsquo;t use AI
+        {arms.map((a) => ` (${a.label}: n = ${baseline[a.key]?.n ?? 0})`).join("")}.
+      </p>
+      <div className="mt-4 space-y-3">
+        {TIME_ROWS.map((t) => (
+          <div key={t.key} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3">
+            <span className="text-[13px] text-stone-900">{t.label}</span>
+            <div className="relative h-5">
+              <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#e1e1dc]" />
+              {arms.map((a) => {
+                const m = baseline[a.key]?.[t.key];
+                return m == null ? null : (
+                  <span
+                    key={`tick-${a.key}`}
+                    title={`${a.label} median, no AI: ${fmtMin(m)}`}
+                    className="absolute top-1/2 h-5 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-sm"
+                    style={{ left: pos(m), background: a.color, opacity: 0.55 }}
+                  />
+                );
+              })}
+              {rows.map((r) => {
+                const m = r.minutes[t.key];
+                const meta = ARMS.find((a) => a.key === r.arm);
+                return m == null ? null : (
+                  <span
+                    key={r.subjectId}
+                    title={`${r.subjectId} (${meta?.label ?? "no arm"}): ${fmtMin(m)}`}
+                    className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
+                    style={{ left: pos(m), background: meta?.color ?? "#8a8a82" }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-[96px_minmax(0,1fr)] gap-3">
+        <span />
+        <div className="relative h-4 text-[11px] text-[#6b6b63]">
+          {ticks.map((m) => (
+            <span
+              key={m}
+              className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full"
+              style={{ left: pos(m) }}
+            >
+              {m}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="mt-1 text-right text-[11px] text-[#6b6b63]">minutes</p>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[#5e5e57]">
+        {arms.map((a) => (
+          <span key={a.key} className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: a.color }} />
+            {a.label}, used AI
+            <span className="ml-2 inline-block h-3 w-[3px] rounded-sm" style={{ background: a.color, opacity: 0.55 }} />
+            {a.label} median, no AI
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Participants who used AI after the pre-test (instruction or post-test), by
+ * the AI-use flags rule; excluded people are shown here, marked.
+ */
+export function AiPerformanceSection({ data }: { data: AiPerfData }) {
+  const { rows } = data;
   return (
     <>
       <p className="mt-1 text-sm text-[#5e5e57]">
-        Every completer, including excluded ones (marked). Only text pasted from outside the page
-        counts as evidence (copying the problem statement or their own work is allowed; answers
-        before Dec 4 count every paste). Pasted text that stayed in an answer is evidence; pastes
-        that were deleted again are listed separately.
+        Completers who used AI in the instruction or the post-test, by the same rule as AI-use
+        flags (a paste from outside the page; answers before Dec 4 use the earlier rule). The
+        pre-test isn&rsquo;t included, since using AI there ends the study. Excluded participants are
+        shown here, marked; this is the only section that shows them.
       </p>
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-[#5e5e57]">No completers yet</p>
+        <p className="mt-4 text-sm text-[#5e5e57]">No one has used AI after the pre-test.</p>
       ) : (
         <>
           <div className={`${CARD} mt-4 overflow-x-auto`}>
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                  <th rowSpan={2} className="px-5 py-2.5 text-left align-bottom font-semibold">
-                    Participant
-                  </th>
-                  <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom font-semibold">
-                    Arm
-                  </th>
-                  <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom font-semibold">
-                    Pre → post
-                  </th>
-                  <th
-                    colSpan={2}
-                    className="border-b border-[#e1e1dc] px-3 pb-1.5 pt-2.5 text-center font-semibold"
-                  >
-                    Answers still holding pasted text
-                  </th>
-                  <th
-                    rowSpan={2}
-                    title="Pasted into, then the pasted text was likely removed: the final answer fits the keys typed. Not counted as evidence."
-                    className="px-3 py-2.5 text-right align-bottom font-semibold"
-                  >
-                    Pastes deleted
-                  </th>
-                  <th
-                    rowSpan={2}
-                    title="Chat replies with 2+ more characters than keys and no paste. The tracker can miss the last key, so treat these with care."
-                    className="px-5 py-2.5 text-right align-bottom font-semibold"
-                  >
-                    Chat flags*
-                  </th>
-                </tr>
-                <tr className="bg-[#fafaf8] text-[12px] text-[#5e5e57]">
-                  <th className="px-3 pb-2.5 pt-1.5 text-right font-semibold">Tests</th>
-                  <th className="px-3 pb-2.5 pt-1.5 text-right font-semibold">Instruction</th>
+                  <th className="px-5 py-2.5 text-left font-semibold">Participant</th>
+                  <th className="px-3 py-2.5 text-left font-semibold">Arm</th>
+                  <th className="px-3 py-2.5 text-left font-semibold">Pre → post</th>
+                  <th className="px-5 py-2.5 text-left font-semibold">Where they used AI</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
-                  // Zeros fade so the real signals stand out.
-                  const n = (v: number, extra?: string) =>
-                    v === 0 ? (
-                      <span className="text-[#b9b9b2]">–</span>
-                    ) : (
-                      // The number alone on its line, so it lines up with the
-                      // column; any detail goes on a small line underneath.
-                      <>
-                        <span className="font-semibold text-stone-900">{v}</span>
-                        {extra && (
-                          <span className="block whitespace-nowrap text-[12px] text-[#6b6b63]">{extra}</span>
-                        )}
-                      </>
-                    );
-                  return (
-                    <tr key={r.subjectId} className="border-t border-[#ecece8] align-top">
-                      <td className="px-5 py-3">
-                        <span className="font-mono text-[13px] text-stone-900">{r.subjectId}</span>
-                        {r.excluded && (
-                          <span className="mt-1 block text-[12px] text-[#6b6b63]">
-                            Excluded · {EXCLUDED_LABEL[r.excluded] ?? r.excluded}
+                {rows.map((r) => (
+                  <tr key={r.subjectId} className="border-t border-[#ecece8] align-top">
+                    <td className="px-5 py-3">
+                      <span className="font-mono text-[13px] text-stone-900">{r.subjectId}</span>
+                      {r.excluded && (
+                        <span className="mt-1 block text-[12px] text-[#6b6b63]">
+                          Excluded · {EXCLUDED_LABEL[r.excluded] ?? r.excluded}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <ArmTag arm={r.arm} />
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-stone-800">
+                      {r.pre != null && r.post != null ? (
+                        <>
+                          {r.pre} → {r.post}
+                          <span className="text-[#6b6b63]"> / {r.max}</span>
+                          <span className="ml-1.5 font-bold text-stone-900">
+                            {r.gain === 0 ? "0" : `${r.gain! > 0 ? "+" : "−"}${Math.abs(r.gain!)}`}
                           </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3">
-                        <ArmTag arm={r.arm} />
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-stone-800">
-                        {r.pre != null && r.post != null ? (
-                          <>
-                            {r.pre} → {r.post}
-                            <span className="text-[#6b6b63]"> / {r.max}</span>
-                            <span className="ml-1.5 font-bold text-stone-900">
-                              {r.gain === 0 ? "0" : `${r.gain! > 0 ? "+" : "−"}${Math.abs(r.gain!)}`}
-                            </span>
-                          </>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        {n(r.testAnswersWithPaste, r.testPastedChars > 0 ? `${r.testPastedChars.toLocaleString()} chars` : undefined)}
-                      </td>
-                      <td className="px-3 py-3 text-right">{n(r.instructionAnswersWithPaste)}</td>
-                      <td className="px-3 py-3 text-right">{n(r.pastedThenDeleted)}</td>
-                      <td className="px-5 py-3 text-right">{n(r.chatShortFlags)}</td>
-                    </tr>
-                  );
-                })}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-5 py-3">
+                      <WhereCell where={r.where} />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[12px] text-[#5e5e57]">
-            * Chat flags: chat replies with text that wasn&rsquo;t typed, keypad-entered or pasted
-            (more than 3 characters; before Dec 4, at least two more characters than keys pressed,
-            which the tracker could miss in quickly sent replies, so treat those with care). “–”
-            means none.
-          </p>
+          <AiTimeChart {...data} />
         </>
       )}
     </>

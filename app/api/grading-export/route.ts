@@ -311,12 +311,13 @@ function studyExtras(
     if (typeof c === "string" && d.subject_id) arms.set(d.subject_id, c);
   }
   const completers = fullFlowSubjects(allDocs);
-  const forArm = (arm: string) => allDocs.filter((d) => d.subject_id && arms.get(d.subject_id) === arm);
+  const screeningOutcomes = buildScreeningOutcomes(allDocs);
+  const forArm =(arm: string) => allDocs.filter((d) => d.subject_id && arms.get(d.subject_id) === arm);
   const count = (arm?: string) => [...completers].filter((s) => !arm || arms.get(s) === arm).length;
   return {
     showExcluded,
     dataQuality: {
-      screeningOutcomes: buildScreeningOutcomes(allDocs),
+      screeningOutcomes,
       completers: { total: count(), agent: count("agent"), lesson: count("lesson") },
       aiCheck: { all: buildAiCheck(allDocs), agent: buildAiCheck(forArm("agent")), lesson: buildAiCheck(forArm("lesson")) },
     },
@@ -326,7 +327,12 @@ function studyExtras(
       arm: arms.get(e.id) ?? null,
       completed: completers.has(e.id),
     })),
-    aiPerformance: buildAiPerformance(allDocs, allGraded),
+    // Same stopped set as the AI-use flags (flaggedSheet below).
+    aiPerformance: buildAiPerformance(
+      allDocs,
+      allGraded,
+      new Set(screeningOutcomes.people.filter((p) => p.stop).map((p) => p.subjectId))
+    ),
     chat,
     instruction: buildInstructionAnalysis({ docs: analysisDocs, flow, step1, chat, chatCodes: codes.chat }),
   };

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LogDoc } from "./report";
 import { dropExcluded, EXCLUSIONS, exclusionFor } from "./exclusions";
-import { buildAiPerformance } from "./ai-performance";
 import { buildChatAnalysis } from "./chat-analysis";
 
 const ev = (subject_id: string, event: string, scenario_id: string, data: Record<string, unknown> = {}, timestamp = "2026-11-24T10:00:00.000Z") =>
@@ -25,28 +24,6 @@ test("excluded participants are dropped from the analysis, nobody else", () => {
   assert.deepEqual(dropExcluded(docs).map((d) => d.subject_id), ["KEEP"]);
   assert.equal(exclusionFor(excluded)?.category, EXCLUSIONS[0].category);
   assert.equal(exclusionFor("KEEP"), null);
-});
-
-test("AI evidence counts only pasted text that stayed in the answer", () => {
-  const ks = (id: string, qid: string, step: string, data: Record<string, unknown>) =>
-    ev(id, "keystroke_log", step, { qid, ...data });
-  const docs = [
-    ...fullRun("P", "agent"),
-    // Kept: 120 pasted characters, final answer far longer than what was typed.
-    ks("P", "pretest:2.2", "pretest", { keypresses: 5, pastes: 1, pasted_chars: 120, text: "x".repeat(118) }),
-    // Deleted again: 186 pasted, but a 7-character typed answer is all that's left.
-    ks("P", "question:1:explanation", "5", { keypresses: 30, pastes: 2, pasted_chars: 186, text: "y - x 2" }),
-    // Chat reply missing its last key (tracker bug): tolerated, not a flag.
-    ks("P", "discussion:Prof:crit#1", "5", { keypresses: 1, pastes: 0, text: "ok" }),
-    // Chat reply with far more characters than keys and no paste: counted.
-    ks("P", "discussion:Prof:crit#2", "5", { keypresses: 2, pastes: 0, text: "the derivative is here" }),
-  ];
-  const [row] = buildAiPerformance(docs, []);
-  assert.equal(row.testAnswersWithPaste, 1);
-  assert.equal(row.testPastedChars, 120);
-  assert.equal(row.pastedThenDeleted, 1);
-  assert.equal(row.chatShortFlags, 1);
-  assert.equal(row.totalPastedChars, 306);
 });
 
 test("chat analysis: moves, judgments, replies and the explanation record", () => {

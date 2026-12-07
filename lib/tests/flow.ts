@@ -291,7 +291,7 @@ function answersOf(doc: LogDoc | null): Record<string, unknown> {
  * One participant's total time: wall clock from entering the pre-survey to
  * submitting the post-survey (screening and consent not included).
  */
-function totalMinOf(l: LogDoc[]): number | null {
+export function totalMinOf(l: LogDoc[]): number | null {
   const start = l
     .filter(
       (d) =>
