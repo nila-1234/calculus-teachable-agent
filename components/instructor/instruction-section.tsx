@@ -1130,7 +1130,7 @@ function ParticipantExplorer({
   const rows = chat.engagement.filter((e) => e.subjectId.toLowerCase().includes(query.trim().toLowerCase()));
   const grid = "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_24px] items-center gap-3";
   return (
-    <ChartCard title="Participant explorer" subtitle="Agent arm · Step 3 · Apply Rubric activity, one participant at a time.">
+    <ChartCard title="Participant explorer" subtitle="Agent arm · Step 3 · grading the AI students, one participant at a time.">
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search participant</span>

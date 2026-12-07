@@ -92,6 +92,7 @@ test("AI use after the pre-test: instruction or post-test, by the AI-use flags r
   assert.deepEqual(rows.map((r) => r.subjectId), [excluded, "INSTR", "POST"].sort());
   const byId = new Map(rows.map((r) => [r.subjectId, r]));
   assert.deepEqual(byId.get("INSTR")!.where.map((w) => w.section), ["instruction"]);
+  assert.equal(byId.get("INSTR")!.where[0].oldRule, false, "new logs are flagged by the outside-paste rule");
   assert.deepEqual(byId.get("POST")!.where.map((w) => w.section), ["posttest"]);
   assert.deepEqual(byId.get(excluded)!.where.map((w) => w.section), ["instruction", "posttest"]);
   assert.equal(byId.get(excluded)!.excluded, EXCLUSIONS[0].category);

@@ -23,7 +23,13 @@ import { totalMinOf } from "./flow";
 
 export type AiUseSection = "instruction" | "posttest";
 
-export type AiUseAnswer = { section: AiUseSection; step: string; qid: string };
+export type AiUseAnswer = {
+  section: AiUseSection;
+  step: string;
+  qid: string;
+  /** Logged before Dec 4: flagged by the earlier rule (2+ pastes or more characters than keys), not an outside paste. */
+  oldRule: boolean;
+};
 
 export type AiMinutes = {
   pretest: number | null;
@@ -103,7 +109,10 @@ export function buildAiPerformance(
   for (const a of keystrokeAnswers(docs)) {
     const section = sectionOf(a.step);
     if ((section !== "instruction" && section !== "posttest") || !isAiFlag(a)) continue;
-    flagged.set(a.subjectId, [...(flagged.get(a.subjectId) ?? []), { section, step: a.step, qid: a.qid }]);
+    flagged.set(a.subjectId, [
+      ...(flagged.get(a.subjectId) ?? []),
+      { section, step: a.step, qid: a.qid, oldRule: a.outsidePastes == null },
+    ]);
   }
 
   const result = (subjectId: string, testId: string) =>

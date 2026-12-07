@@ -90,9 +90,9 @@ export function SmallSampleNote({ counts }: { counts: Record<Arm, number> }) {
   const people = (n: number) => `${n} ${n === 1 ? "completer" : "completers"}`;
   return (
     <Notice tone="warning" title="Preliminary results">
-      {`So far there ${counts.agent + counts.lesson === 1 ? "is" : "are"} ${people(counts.agent)} in the Agent arm and ${people(
+      {`So far: ${people(counts.agent)} in the Agent arm and ${people(
         counts.lesson
-      )} in the Control arm. With fewer than ${MIN_COMPLETERS} per arm, these numbers describe only these participants: they shouldn’t be generalized or read as effects of the instruction.`}
+      )} in the Control arm, counting only those included in the analysis. With fewer than ${MIN_COMPLETERS} per arm, these numbers describe only these participants: they shouldn’t be generalized or read as effects of the instruction.`}
     </Notice>
   );
 }
@@ -2237,7 +2237,7 @@ const plainMath = (s: string) => s.replace(/\\[()]/g, "").replace(/\s+/g, " ").t
 /**
  * Where an answer was given, in plain words, from the keystroke tracker's
  * answer id: "Pre-test Q2.1 (explanation)", "Post-survey · What did you
- * learn", "Apply Rubric chat with Prof. Phoenix · <criterion> (reply 2)".
+ * learn", "Step 3 chat with Prof. Phoenix (AI tutor) · <criterion> (reply 2)".
  */
 export function whereAnswered(step: string, qid: string): string {
   const [base, seg] = qid.split("#");
@@ -2255,9 +2255,10 @@ export function whereAnswered(step: string, qid: string): string {
   if (head === "screening") return rest[0] === "q1a" ? "Screening Q5" : `Screening · ${rest[0]}`;
   if (head === "discussion") {
     const [speaker, ...criterion] = rest;
-    return `Apply Rubric chat with ${speaker} · ${plainMath(criterion.join(":"))}${reply}`;
+    const who = speaker === "Prof. Phoenix" ? "Prof. Phoenix (AI tutor)" : `AI student ${speaker}`;
+    return `Step 3 chat with ${who} · ${plainMath(criterion.join(":"))}${reply}`;
   }
-  if (head === "question") return `Create the question · part ${rest[0]} ${rest[1] ?? ""}`.trim();
+  if (head === "question") return `Step 1 · write the question, part ${rest[0]} ${rest[1] ?? ""}`.trim();
   if (step.startsWith("lesson-")) return `Lesson ${step.slice(7)} · ${plainMath(rest.join(":") || head)}`;
   return plainMath([step, base].filter(Boolean).join(" · "));
 }
@@ -3009,13 +3010,7 @@ export function DataQuality({
       <div id="ai-flags" className="mt-10 scroll-mt-6">
         <h3 className="text-lg font-semibold text-stone-900">AI-use flags</h3>
         <p className="mt-0.5 text-sm text-[#5e5e57]">
-          Participants who finished the study that showed AI usage in the instruction
-          section. An answer is flagged for AI use if there is a paste that comes from
-          outside of the page (so people can copy and paste things from the problem
-          statement and their own work). Answers from before Dec 4 can&rsquo;t tell where a
-          paste came from, so they use the earlier rule (more than one paste, or more
-          characters than keys pressed). AI use in the post-test is under AI usage
-          monitoring.
+          {`Completers included in the analysis who showed AI use in the instruction. An answer is flagged for a paste from outside the page (copying the problem statement or their own work is fine). Answers from before Dec 4 can’t tell where a paste came from, so they use the earlier rule (more than one paste, or more characters than keys pressed). Excluded participants and AI use in the post-test are under AI usage monitoring.`}
         </p>
         <div className="mt-1">
           <CsvLink href={flaggedHref}>Download flagged answers (CSV)</CsvLink>
@@ -3651,7 +3646,8 @@ export function ParticipantsList({ people }: { people: ParticipantRow[] }) {
   return (
     <>
       <p className="mt-1 text-sm text-[#5e5e57]">
-        Everyone who finished the study. Open a participant to see their answers.
+        Completers included in the analysis (excluded participants are listed under Data quality). Open a participant to
+        see their answers.
       </p>
       <label className="relative mt-4 block max-w-[360px]">
         <span className="sr-only">Search by participant ID</span>
@@ -3818,7 +3814,7 @@ export function ExcludedList({ rows, shown }: { rows: ExcludedRow[]; shown: bool
         Their data is kept, and they still count in the funnel above and in the exports.{" "}
         {shown
           ? "They are included in the figures on this page right now."
-          : "They are left out of every other figure on this page."}
+          : "They are left out of every figure on this page except this list and AI usage monitoring."}
       </p>
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-[#5e5e57]">Nobody is excluded.</p>
@@ -3894,6 +3890,7 @@ function WhereCell({ where }: { where: AiPerfRow["where"] }) {
           {g.items.map((w) => (
             <span key={`${w.step}::${w.qid}`} className="block text-[13px] text-stone-800">
               {whereAnswered(w.step, w.qid)}
+              {w.oldRule && <span className="ml-1.5 text-[12px] text-[#5F6672]">(old rule)</span>}
             </span>
           ))}
         </div>
@@ -4009,6 +4006,7 @@ const median = (v: number[]) => {
 /** Flagged vs. unflagged completers within one arm: total time and score change. */
 function ArmComparisonCard({ arm, data }: { arm: Arm; data: AiPerfData }) {
   const flagged = data.rows.filter((r) => r.arm === arm);
+  const oldOnly = flagged.filter((r) => !r.excluded && r.where.every((w) => w.oldRule)).length;
   const base = data.baseline[arm];
   const unflaggedN = base?.n ?? 0;
   const ok = flagged.length > 0 && unflaggedN > 0;
@@ -4026,7 +4024,7 @@ function ArmComparisonCard({ arm, data }: { arm: Arm; data: AiPerfData }) {
     <div className={`${CARD} p-5`}>
       <ArmName arm={arm} />
       <p className={`mt-1 text-[13px] ${MUTED}`}>
-        {`${flagged.length} flagged · ${unflaggedN} unflagged`}
+        {`${flagged.length} flagged${oldOnly ? ` (${oldOnly} on the old rule only)` : ""} · ${unflaggedN} unflagged`}
       </p>
       {ok ? (
         <div className="mt-3">
@@ -4112,6 +4110,14 @@ function AuditLog({ rows }: { rows: AiPerfRow[] }) {
                     <span className="text-right font-semibold text-[#202124]">{r.where.length}</span>
                     <span className={r.excluded ? "font-medium text-[#B91C1C]" : "text-[#3C4043]"}>
                       {r.excluded ? `Excluded · ${EXCLUDED_LABEL[r.excluded] ?? r.excluded}` : "Retained"}
+                      {!r.excluded && r.where.every((w) => w.oldRule) && (
+                        <span
+                          className="ml-1.5 whitespace-nowrap rounded-full bg-[#EEEEEB] px-2 py-0.5 text-[11px] font-medium text-[#3C4043]"
+                          title="Flagged only by the earlier rule (before Dec 4: more than one paste, or more characters than keys). Possible AI use, not confirmed."
+                        >
+                          possible · old rule
+                        </span>
+                      )}
                     </span>
                     <ChevronDownIcon
                       className={`h-4 w-4 justify-self-end text-[#5F6672] transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -4158,7 +4164,8 @@ function AuditLog({ rows }: { rows: AiPerfRow[] }) {
       </div>
       <p className={`mt-3 text-[12px] ${MUTED}`}>
         * Flags: answers in the instruction or the post-test with a paste from outside the page (answers before Dec 4:
-        the earlier rule). Excluded participants appear only in this section.
+        the earlier rule, marked &ldquo;old rule&rdquo;). Excluded participants appear only here and under Data quality ›
+        Excluded.
       </p>
     </ChartCard>
   );
@@ -4173,6 +4180,8 @@ export function AiPerformanceSection({ data }: { data: AiPerfData }) {
   const { rows } = data;
   const [phasesOpen, setPhasesOpen] = useState(false);
   const excludedN = rows.filter((r) => r.excluded).length;
+  // Flagged only by the pre-Dec-4 rule: weaker evidence, shown as "possible".
+  const oldOnly = rows.filter((r) => !r.excluded && r.where.every((w) => w.oldRule)).length;
   const stages = (["instruction", "posttest"] as const).map((s) => ({
     label: s === "instruction" ? "Instruction" : "Post-test",
     n: rows.filter((r) => r.where.some((w) => w.section === s)).length,
@@ -4180,12 +4189,16 @@ export function AiPerformanceSection({ data }: { data: AiPerfData }) {
   return (
     <>
       <p className={`mt-1 text-[15px] ${MUTED}`}>
-        Completers who used AI after the pre-test, where it happened, and how their time and scores compare. Using AI in
-        the pre-test ends the study, so it isn&rsquo;t counted here.
+        Completers who used AI after the pre-test, where it happened, and how their time and scores compare. From Dec 4,
+        using AI in the pre-test ends the study, so it isn&rsquo;t counted here.
       </p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        <MetricCard label="Flagged" value={rows.length} sub="completers" />
+        <MetricCard
+          label="Flagged"
+          value={rows.length}
+          sub={oldOnly ? `completers · ${oldOnly} possible (old rule only)` : "completers"}
+        />
         <MetricCard label="Retained" value={rows.length - excludedN} sub="still in the analysis" />
         <MetricCard label="Excluded" value={excludedN} sub="left out of the analysis" />
       </div>

@@ -507,7 +507,7 @@ export default function StudyResults({
                       </div>
                       <p className="mt-2 text-[13px] text-[#5F6672]">
                         {includePilot
-                          ? "Pilot participants (from Nov 23) are included in every figure on this page."
+                          ? "Pilot participants (from Nov 23) are included in every figure. Runs before Dec 4 had no pre-test gate and an earlier AI-use rule, so some would be stopped under today’s rules."
                           : "Dataset selection applies to all dashboard figures."}
                       </p>
                     </div>
@@ -524,18 +524,18 @@ export default function StudyResults({
                 {/* Study completion summary: completers in the analysis, per arm. */}
                 <div className="mt-4 grid gap-4 sm:grid-cols-3">
                   <MetricCard
-                    label="Study completers"
+                    label="Completers in the analysis"
                     value={perArm.agent.completers + perArm.lesson.completers}
                     sub={(() => {
                       const all = summary.dataQuality?.completers.total;
                       const inAnalysis = perArm.agent.completers + perArm.lesson.completers;
                       return all != null && all > inAnalysis
-                        ? `in the analysis · ${all - inAnalysis} more excluded`
-                        : "in the analysis";
+                        ? `of ${all} who finished the study · ${all - inAnalysis} excluded`
+                        : "everyone who finished the study";
                     })()}
                   />
                   {ARMS.map((a) => (
-                    <MetricCard key={a.key} arm={a.key} label={a.label} value={perArm[a.key].completers} sub="completers" />
+                    <MetricCard key={a.key} arm={a.key} label={a.label} value={perArm[a.key].completers} sub="in the analysis" />
                   ))}
                 </div>
 
