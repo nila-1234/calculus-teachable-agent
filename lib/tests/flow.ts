@@ -1739,20 +1739,15 @@ export function buildFlowSummary(docs: LogDoc[]): FlowSummary {
       .filter((v) => v > 0);
     return { medianMin: median(vals), n: vals.length };
   };
-  // LearnVia total = Lesson 1 + Lesson 2, each timed from opening to finishing
-  // (see lessonTimesOf — the lesson's self-reported timer could double count).
+  // A lesson-arm completer's lesson time: Lesson 1 + Lesson 2, each timed
+  // from opening to finishing (see lessonTimesOf — the lesson's self-reported
+  // timer could double count).
   const lessonTotalMinOf = (l: LogDoc[]): number | null => {
     const secs = lessonTimesOf(l)
       .map((t) => t.seconds)
       .filter((s): s is number => s != null);
     return secs.length ? secs.reduce((a, b) => a + b, 0) / 60 : null;
   };
-  const lessonTotalsMin = completerLists
-    .filter((l) => armOf(l) === "lesson")
-    .map((l) => {
-      return lessonTotalMinOf(l);
-    })
-    .filter((v): v is number => v != null);
 
   // Each lesson on its own, from its own completion event.
   const perLessonMin = (label: string) => {
@@ -1807,8 +1802,10 @@ export function buildFlowSummary(docs: LogDoc[]): FlowSummary {
     {
       key: "lesson",
       label: "LearnVia lesson — total (both lessons)",
-      medianMin: median(lessonTotalsMin),
-      n: lessonTotalsMin.length,
+      // Same measure as the agent total and the Instruction section (time in
+      // the instruction phase), so the dashboard shows one figure per arm;
+      // the two lessons below keep their own open-to-finish timings.
+      ...medPhase("scenarios", (x) => x.arm === "lesson"),
     },
     ...Object.values(LESSON_LABELS).map((label) => ({
       key: `lesson_${label}`,

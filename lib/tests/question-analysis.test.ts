@@ -80,3 +80,31 @@ test("stored codes fill in categories by each try's key", () => {
 test("plainMath turns the scenario's LaTeX into readable text", () => {
   assert.equal(plainMath("\\(A(x)=x^{2}\\)"), "A(x)=x²");
 });
+
+test("a slow AI reply stays with its own try, not the next one", () => {
+  // The pilot case: try 2's feedback was logged after try 3 was submitted.
+  const withChoice = (id: string, part: string, choice: string, explanation: string, feedback: string, s: number) =>
+    ev(id, "ai_exchange", "5", {
+      route: "question-feedback",
+      request: { responses: [{ partId: part, selectedChoiceId: choice, explanation }] },
+      response: { feedbackByPart: { [part]: feedback } },
+    }, s);
+  const run = [
+    ...fullRun("S"),
+    submit("S", "1", "f2", false, 10),
+    withChoice("S", "1", "f2", "x times y", "About x·y.", 12),
+    submit("S", "1", "f3", false, 20),
+    submit("S", "1", "f4", false, 25),
+    withChoice("S", "1", "f3", "", "About 2x+y.", 27),
+    withChoice("S", "1", "f4", "", "About x².", 30),
+  ];
+  const tries = buildStep1Analysis(run).attempts.filter((x) => x.subjectId === "S");
+  assert.deepEqual(
+    tries.map((x) => [x.choiceId, x.feedback]),
+    [
+      ["f2", "About x·y."],
+      ["f3", "About 2x+y."],
+      ["f4", "About x²."],
+    ]
+  );
+});

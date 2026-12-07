@@ -123,20 +123,27 @@ export function attemptKey(subjectId: string, partId: string, attempt: number, e
   return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
 }
 
-/** The explanation and feedback sent with one submit, from its ai_exchange. */
-function exchangeFor(list: LogDoc[], partId: string, from: string, until: string | null) {
-  const d = list.find(
-    (x) =>
-      x.event === "ai_exchange" &&
-      x.data?.route === "question-feedback" &&
-      ts(x) >= from &&
-      (until == null || ts(x) < until) &&
-      Array.isArray((x.data?.request as Record<string, unknown> | undefined)?.responses) &&
-      ((x.data!.request as { responses: Record<string, unknown>[] }).responses ?? []).some(
-        (r) => String(r.partId) === partId
-      )
-  );
+/**
+ * The explanation and feedback sent with one submit, from its ai_exchange.
+ *
+ * Matched on the part AND the option picked, first unused exchange logged at or
+ * after the submit. An exchange is logged when the AI answers, so a slow reply
+ * can land after the participant's next submit: matching by time window alone
+ * gave one try the previous try's feedback (found 2026-12-07).
+ */
+function exchangeFor(list: LogDoc[], partId: string, choiceId: string, from: string, used: Set<LogDoc>) {
+  const responseFor = (x: LogDoc) =>
+    ((x.data?.request as { responses?: Record<string, unknown>[] } | undefined)?.responses ?? []).find(
+      (r) => String(r.partId) === partId
+    );
+  const d = list.find((x) => {
+    if (used.has(x) || x.event !== "ai_exchange" || x.data?.route !== "question-feedback" || ts(x) < from) return false;
+    const r = responseFor(x);
+    // Older logs may not carry the choice id; then any exchange for the part matches.
+    return !!r && (r.selectedChoiceId == null || String(r.selectedChoiceId) === choiceId);
+  });
   if (!d) return null;
+  used.add(d);
   const req = d.data!.request as { responses: Record<string, unknown>[] };
   const r = req.responses.find((x) => String(x.partId) === partId)!;
   const fb = ((d.data?.response ?? {}) as Record<string, unknown>).feedbackByPart as
@@ -169,7 +176,8 @@ export function buildStep1Analysis(docs: LogDoc[]): Step1Analysis {
     const list = [...raw].sort((a, b) => ts(a).localeCompare(ts(b)) || (a.seq ?? 0) - (b.seq ?? 0));
     const submits = list.filter((d) => d.event === "question_part_submitted");
     const tries = new Map<string, number>();
-    submits.forEach((s, i) => {
+    const used = new Set<LogDoc>();
+    submits.forEach((s) => {
       const partId = String(s.data?.part_id ?? "");
       const part = PARTS.find((p) => p.id === partId);
       const choiceId = String(s.data?.selected_choice_id ?? "");
@@ -177,8 +185,7 @@ export function buildStep1Analysis(docs: LogDoc[]): Step1Analysis {
       const attempt = (tries.get(partId) ?? 0) + 1;
       tries.set(partId, attempt);
 
-      const next = submits[i + 1] ? ts(submits[i + 1]) : null;
-      const exchange = exchangeFor(list, partId, ts(s), next);
+      const exchange = exchangeFor(list, partId, choiceId, ts(s), used);
       const blur = [...list]
         .reverse()
         .find((x) => x.event === "question_explanation_blur" && String(x.data?.part_id) === partId && ts(x) <= ts(s));
