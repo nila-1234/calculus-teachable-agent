@@ -104,6 +104,11 @@ export type PreviewPhase = {
   path: string;
   /** Differs by test version: the preview offers Version A and Version B (?form=). */
   versions?: boolean;
+  /**
+   * A shortcut card only: the page is already a stop inside another phase
+   * (e.g. the tutorial inside Instructions), so Previous / Next skip it.
+   */
+  cardOnly?: boolean;
 };
 
 /**
@@ -154,6 +159,14 @@ export const PREVIEW_PHASES: PreviewPhase[] = [
     description:
       "One of the two instruction arms: the teachable-agent scenario. Fully interactive here, including the AI conversation.",
     path: "/scenarios",
+  },
+  {
+    id: "tutorial",
+    label: "Tutorial",
+    description:
+      "The worked example at the start of Step 3 (agent arm): Prof. Phoenix grades two steps of Sam's answer with the participant before they grade Alex.",
+    path: "/5/worked-example",
+    cardOnly: true,
   },
   {
     id: "lessons",
@@ -221,6 +234,7 @@ export function previewStops(scenarioId: string | number): PreviewStop[] {
   const stops: PreviewStop[] = [];
 
   for (const phase of PREVIEW_PHASES) {
+    if (phase.cardOnly) continue;
     stops.push({ label: phase.label, path: phase.path });
 
     if (phase.id === "instructions") {
