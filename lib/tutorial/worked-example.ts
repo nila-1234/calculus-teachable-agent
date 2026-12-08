@@ -5,7 +5,7 @@
  * /instructor/worked-example previews it on its own.
  *
  * Everything a participant reads is in this file, so the example can be swapped
- * by editing text only. Math goes in \( … \); **bold** marks key words (not math).
+ * by editing text only. Math goes in \( … \); **bold** marks math vocabulary (derivative, critical point…), not instructions.
  *
  * Design (team meeting, Nov 2026): one error up front, correct logic after it —
  * grade each step on its own, assuming the previous step is right. The function
@@ -23,32 +23,34 @@ export type WorkedStep = {
   status: "pass" | "fail";
 };
 
-/** One scripted beat: the professor speaks, then the participant does `action`. */
+/**
+ * One scripted beat. As in the grading page's chat, two voices appear:
+ * the professor (`professor`, `explain`, `hint` — blue bubbles) and the system
+ * (`instruction`, `correct`, and the example's `wrongPlace` / `wrongMark` —
+ * small notes saying what to do next or whether the click was right).
+ */
 export type WorkedBeat =
   | {
       kind: "say";
-      /** The professor's line. */
+      /** The professor's talk. */
       professor: string;
+      /** System: what to do next. */
+      instruction: string;
       /** Step highlighted while this beat is shown (0-based), if any. */
       step?: number;
     }
   | {
-      kind: "place";
+      kind: "place" | "mark";
       step: number;
-      professor: string;
-      /** System feedback under the step when the right criterion is chosen. */
+      /** The professor's talk before the action, if any. */
+      professor?: string;
+      /** System: what to do now. */
+      instruction: string;
+      /** System: confirmation after the right click. */
       correct: string;
-      /** The professor's explanation after a right choice (chat), if any. */
+      /** The professor's explanation after the right click, if any. */
       explain?: string;
-      /** The professor's hint after a wrong choice (chat). */
-      hint: string;
-    }
-  | {
-      kind: "mark";
-      step: number;
-      professor: string;
-      correct: string;
-      explain?: string;
+      /** The professor's hint after a wrong click. */
       hint: string;
     };
 
@@ -67,6 +69,7 @@ export type WorkedExample = {
   wrongMark: string;
   /** Closing line, before the participant moves on to Alex. */
   outro: string;
+  finishInstruction: string;
 };
 
 export const WORKED_EXAMPLE: WorkedExample = {
@@ -98,47 +101,54 @@ export const WORKED_EXAMPLE: WorkedExample = {
     {
       kind: "say",
       professor:
-        "Sam answered this question in two steps. We'll grade them **one step at a time**: first decide **which rubric criterion** each step is about, then whether the step **meets** it.",
+        "Sam answered this question in two steps. Let's grade them together, one step at a time: for each step, decide which **rubric criterion** it shows, then whether the step meets that criterion.",
+      instruction: "Click Next to start with step 1.",
     },
     {
       kind: "place",
       step: 0,
-      professor: "Look at step 1. **Which criterion** does it apply to? Choose it in the dropdown under the step.",
-      correct: "Placement confirmed.",
-      hint: "Not quite. Step 1 is where Sam takes the derivative of \\(f(x)\\). Which criterion is about that?",
+      instruction: "Choose the criterion that step 1 shows, in the dropdown under the step.",
+      correct: "Placement confirmed. Click Next.",
+      explain: "Yes — step 1 is where Sam takes the **derivative**.",
+      hint: "Not quite. In step 1, Sam takes the **derivative** of \\(f(x)\\). Which criterion is about that?",
     },
     {
       kind: "mark",
       step: 0,
-      professor: "Now, does step 1 **meet** that criterion? Click Pass or Fail.",
-      correct: "Call confirmed — step 1 fails this criterion.",
+      instruction: "Does step 1 meet the criterion? Click Pass or Fail.",
+      correct: "Call confirmed. Click Next.",
       explain:
-        "Step 1 **fails**. The derivative of \\(x^3\\) is \\(3x^2\\), but the derivative of \\(-12x\\) is \\(-12\\), not \\(-12x\\). The **correct derivative** is \\(f'(x) = 3x^2 - 12\\).",
-      hint: "Check **each term**. What is the derivative of \\(-12x\\)? Compare it with what Sam wrote.",
+        "Step 1 fails. The **derivative** of \\(x^3\\) is \\(3x^2\\), but the **derivative** of \\(-12x\\) is \\(-12\\), not \\(-12x\\). The correct **derivative** is \\(f'(x) = 3x^2 - 12\\).",
+      hint: "Check each term. What is the **derivative** of \\(-12x\\)? Compare it with what Sam wrote.",
     },
     {
       kind: "place",
       step: 1,
-      professor: "Step 2. Which criterion does it apply to?",
-      correct: "Placement confirmed.",
-      hint: "Not quite. Step 2 sets the derivative equal to zero and solves it. Which criterion is about that?",
+      instruction: "Choose the criterion that step 2 shows, in the dropdown under the step.",
+      correct: "Placement confirmed. Click Next.",
+      explain:
+        "Yes — step 2 sets the **derivative** equal to zero and solves for \\(x\\) to find the **critical value**.",
+      hint: "Not quite. Step 2 sets the **derivative** equal to zero and solves it. Which criterion is about that?",
     },
     {
       kind: "mark",
       step: 1,
       professor:
-        "Does step 2 meet it? Careful: **grade this step on its own**. **Assume the step before it is right**, and check only whether **this step's work** is correct.",
-      correct: "Call confirmed — step 2 passes this criterion.",
+        "Careful with this one: grade this step on its own. Assume the step before it is right, and check only whether this step's work is correct.",
+      instruction: "Does step 2 meet the criterion? Click Pass or Fail.",
+      correct: "Call confirmed. Click Finish.",
       explain:
-        "Step 2 **passes**. Because of the mistake in step 1, these aren't the true **critical points** (with \\(f'(x) = 3x^2 - 12\\) they would be \\(x = \\pm 2\\)). But step 2 **correctly solves the equation Sam had from step 1**: \\(3x^2 - 12x = 0\\) does give \\(x = 0\\) or \\(x = 4\\). The mistake was **already counted in step 1**, so we **don't count it again** here.",
+        "Step 2 passes. Because of the mistake in step 1, these aren't the true **critical points** (with \\(f'(x) = 3x^2 - 12\\) they would be \\(x = \\pm 2\\)). But step 2 correctly solves the equation Sam had from step 1: \\(3x^2 - 12x = 0\\) does give \\(x = 0\\) or \\(x = 4\\). The mistake was already counted in step 1, so we don't count it again here.",
       hint:
-        "Look **only at step 2**. Starting from **the equation Sam had**, \\(3x^2 - 12x = 0\\), are \\(x = 0\\) and \\(x = 4\\) the correct solutions? **Don't count the mistake from step 1 again.**",
+        "Look only at step 2. Starting from the equation Sam had, \\(3x^2 - 12x = 0\\), are \\(x = 0\\) and \\(x = 4\\) the correct solutions? Don't count the mistake from step 1 again.",
     },
   ],
-  wrongPlace: "That isn't the criterion for this step.",
-  wrongMark: "That call was wrong.",
+  wrongPlace: "That isn't the criterion for this step. Choose again.",
+  wrongMark: "That call was wrong. Try again.",
+  /** System: what to do at the end. */
+  finishInstruction: "Click Continue to grading to grade Alex's answer.",
   outro:
-    "That's how you'll grade: **one step at a time**, judging **each step on its own**. Next, you'll grade Alex's answer the same way. As you go, Alex or I may **ask you to explain** why you placed or marked a step — so be ready to say what you saw in the student's work.",
+    "That's how you'll grade: one step at a time, judging each step on its own. Next, you'll grade Alex's answer the same way. As you go, Alex or I may ask you to explain why you placed or marked a step — so be ready to say what you saw in the student's work.",
 };
 
 /** The page intro above the worked example, in the grading page's story. */

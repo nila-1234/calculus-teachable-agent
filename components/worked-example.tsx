@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
+import {
+  ArrowRightIcon,
+  CheckCircledIcon,
+  CheckIcon,
+  Cross2Icon,
+  CrossCircledIcon,
+} from "@radix-ui/react-icons";
 import Button from "@/components/button";
 import MathDisplay from "@/components/math-display";
 import type { WorkedBeat, WorkedExample } from "@/lib/tutorial/worked-example";
@@ -18,7 +24,16 @@ import { logEvent } from "@/lib/logger";
  * logEvent drops everything, so the demo itself records nothing.
  */
 
-type Turn = { who: "professor" | "you"; text: string; ok?: boolean };
+/** A chat line: the professor's talk, or a system note (what to do / right / wrong). */
+type Turn =
+  | { who: "professor"; text: string }
+  | { who: "system"; text: string; tone: "info" | "ok" | "err" };
+
+/** The opening lines of a beat: the professor's talk (if any), then the instruction. */
+const beatTurns = (beat: WorkedBeat): Turn[] => [
+  ...(beat.professor ? [{ who: "professor" as const, text: beat.professor }] : []),
+  { who: "system" as const, text: beat.instruction, tone: "info" as const },
+];
 
 /** Every option can be clicked; a wrong pick gets the professor's hint and a retry. */
 export default function WorkedExampleDemo({
@@ -41,9 +56,7 @@ export default function WorkedExampleDemo({
   const [marked, setMarked] = useState<Record<number, "pass" | "fail">>({});
   // System feedback under each step (like the grading page's inline notes).
   const [notes, setNotes] = useState<Record<number, { ok: boolean; text: string }>>({});
-  const [turns, setTurns] = useState<Turn[]>(
-    beats[0] ? [{ who: "professor", text: beats[0].professor }] : []
-  );
+  const [turns, setTurns] = useState<Turn[]>(beats[0] ? beatTurns(beats[0]) : []);
 
   useEffect(() => {
     logEvent("worked_example_started", LOG_SCENARIO, { student: example.studentName });
@@ -66,11 +79,30 @@ export default function WorkedExampleDemo({
     setBeatIndex(i);
     if (i < beats.length) {
       setBeatDone(beats[i].kind === "say");
-      setTurns((t) => [...t, { who: "professor", text: beats[i].professor }]);
+      setTurns((t) => [...t, ...beatTurns(beats[i])]);
     } else {
-      setTurns((t) => [...t, { who: "professor", text: example.outro }]);
+      setTurns((t) => [
+        ...t,
+        { who: "professor", text: example.outro },
+        {
+          who: "system",
+          text: onFinish ? example.finishInstruction : "Click Restart to go through it again.",
+          tone: "info",
+        },
+      ]);
       logEvent("worked_example_completed", LOG_SCENARIO, { student: example.studentName });
     }
+  };
+
+  /** The professor's explanation or hint, then the system note (in the chat and under the step). */
+  const feedback = (step: number, ok: boolean, note: string, say?: string) => {
+    setNotes((n) => ({ ...n, [step]: { ok, text: note } }));
+    // As in the grading chat: the professor speaks first, then the system note.
+    setTurns((t) => [
+      ...t,
+      ...(say ? [{ who: "professor" as const, text: say }] : []),
+      { who: "system", text: note, tone: ok ? "ok" : "err" },
+    ]);
   };
 
   const choose = (step: number, criterionId: string) => {
@@ -84,9 +116,7 @@ export default function WorkedExampleDemo({
       expected: steps[step].criterionId,
       correct: ok,
     });
-    setNotes((n) => ({ ...n, [step]: { ok, text: ok ? beat.correct : example.wrongPlace } }));
-    const say = ok ? beat.explain : beat.hint;
-    if (say) setTurns((t) => [...t, { who: "professor", text: say, ok }]);
+    feedback(step, ok, ok ? beat.correct : example.wrongPlace, ok ? beat.explain : beat.hint);
     if (ok) {
       setPlaced((p) => ({ ...p, [step]: criterionId }));
       setBeatDone(true);
@@ -104,9 +134,7 @@ export default function WorkedExampleDemo({
       expected: steps[step].status,
       correct: ok,
     });
-    setNotes((n) => ({ ...n, [step]: { ok, text: ok ? beat.correct : example.wrongMark } }));
-    const say = ok ? beat.explain : beat.hint;
-    if (say) setTurns((t) => [...t, { who: "professor", text: say, ok }]);
+    feedback(step, ok, ok ? beat.correct : example.wrongMark, ok ? beat.explain : beat.hint);
     if (ok) {
       setMarked((m) => ({ ...m, [step]: status }));
       setBeatDone(true);
@@ -120,7 +148,7 @@ export default function WorkedExampleDemo({
     setPlaced({});
     setMarked({});
     setNotes({});
-    setTurns(beats[0] ? [{ who: "professor", text: beats[0].professor }] : []);
+    setTurns(beats[0] ? beatTurns(beats[0]) : []);
   };
 
   return (
@@ -206,7 +234,10 @@ export default function WorkedExampleDemo({
                     ) : (
                       <Cross2Icon className="shrink-0 text-red-700" />
                     )}
-                    <span className="font-semibold">{notes[i].text}</span>
+                    {/* The confirmation only — what to do next is said in the chat. */}
+                    <span className="font-semibold">
+                      {notes[i].text.replace(/\s*(Click|Choose|Try) .*$/, "")}
+                    </span>
                   </div>
                 )}
               </li>
@@ -231,25 +262,39 @@ export default function WorkedExampleDemo({
         </div>
 
         <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
-          {turns.map((t, i) => (
-            <div
-              key={i}
-              className={`flex flex-col ${t.who === "you" ? "items-end" : "items-start"}`}
-            >
-              <span className="mb-1 px-1 text-[11px] font-semibold text-stone-500">
-                {t.who === "you" ? "You" : example.professorName}
-              </span>
+          {turns.map((t, i) =>
+            t.who === "professor" ? (
+              <div key={i} className="flex flex-col items-start">
+                <span className="mb-1 px-1 text-[11px] font-semibold text-stone-500">
+                  {example.professorName}
+                </span>
+                <div className="max-w-[85%] rounded-xl rounded-tl-none bg-sky-50 px-3.5 py-2.5 text-sm leading-6 text-sky-900">
+                  <MathDisplay text={t.text} emphasis />
+                </div>
+              </div>
+            ) : (
+              // System note, styled like the grading chat's "Placement confirmed…" line.
               <div
-                className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-6 ${
-                  t.who === "you"
-                    ? "rounded-tr-none bg-lime-600 text-white"
-                    : "rounded-tl-none bg-sky-50 text-sky-900"
+                key={i}
+                className={`flex items-start gap-1.5 px-1 text-xs font-medium ${
+                  t.tone === "ok"
+                    ? "text-green-700"
+                    : t.tone === "err"
+                      ? "text-red-700"
+                      : "text-stone-500"
                 }`}
               >
-                <MathDisplay text={t.text} emphasis={t.who === "professor"} />
+                {t.tone === "ok" ? (
+                  <CheckCircledIcon className="mt-0.5 shrink-0" />
+                ) : t.tone === "err" ? (
+                  <CrossCircledIcon className="mt-0.5 shrink-0" />
+                ) : (
+                  <ArrowRightIcon className="mt-0.5 shrink-0" />
+                )}
+                <span>{t.text}</span>
               </div>
-            </div>
-          ))}
+            )
+          )}
         </div>
 
         <div className="flex justify-end gap-2 border-t border-stone-200 p-3">
