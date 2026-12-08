@@ -212,12 +212,12 @@ function referenceIssues(documents: PipelineDocuments): ValidationIssue[] {
     const stepCount = Array.isArray(answer?.steps) ? answer.steps.length : 0;
     Object.entries(fit).forEach(([criterionId, value]) => {
       const step = asObject(value)?.step;
+      // null: no step addresses the criterion.
       if (
-        !Number.isInteger(step) ||
-        Number(step) < 1 ||
-        Number(step) > stepCount
+        step !== null &&
+        (!Number.isInteger(step) || Number(step) < 1 || Number(step) > stepCount)
       ) {
-        issues.push(issue(`/08/answerGradings/${gradingIndex}/rubricFit/${criterionId}/step`, `Step reference must be between 1 and ${stepCount}.`));
+        issues.push(issue(`/08/answerGradings/${gradingIndex}/rubricFit/${criterionId}/step`, `Step reference must be between 1 and ${stepCount}, or null for no step.`));
       }
     });
   });
@@ -246,12 +246,12 @@ function referenceIssues(documents: PipelineDocuments): ValidationIssue[] {
       }
       Object.entries(fit).forEach(([criterionId, value]) => {
         const step = asObject(value)?.step;
+        // null: no step addresses the criterion.
         if (
-          !Number.isInteger(step) ||
-          Number(step) < 1 ||
-          Number(step) > steps.length
+          step !== null &&
+          (!Number.isInteger(step) || Number(step) < 1 || Number(step) > steps.length)
         ) {
-          issues.push(issue(`/09/finalAiAnswers/${answerIndex}/rubricFit/${criterionId}/step`, `Step reference must be between 1 and ${steps.length}.`));
+          issues.push(issue(`/09/finalAiAnswers/${answerIndex}/rubricFit/${criterionId}/step`, `Step reference must be between 1 and ${steps.length}, or null for no step.`));
         }
       });
     });

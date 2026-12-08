@@ -361,6 +361,53 @@ test("moves are scored from the answer key without the grading reply", () => {
   assert.ok(lines.some((l) => /Are you sure "Correctly computes the derivative" belongs on step 3\?/.test(l)));
 });
 
+// ---- Criteria no step addresses: placing one is wrong, leaving it is "unselected" ----
+test("no-step criteria: wrong when placed, unselected when left, old moves keep their step", () => {
+  const K = (event: string, data: Record<string, unknown>) => ev(event, "5", data);
+  const placed = (stepIndex: number, extra: Record<string, unknown> = {}) =>
+    K("grade_lines_criterion_graded", {
+      answer_id: "answer-b",
+      criterion_id: "requirement-check",
+      phase: "placement",
+      placement: { criterionId: "requirement-check", stepIndex, status: null },
+      ...extra,
+    });
+  const graded = [
+    // Bea's key has no step for it now.
+    placed(3),
+    // Logged before the key changed, when step 4 was right.
+    {
+      ...placed(3),
+      data: { ...placed(3).data, criterion_id: "maximum-justification", expected_step: 4 },
+    },
+    K("grade_lines_criterion_unselected", {
+      answer_id: "answer-b",
+      answer_title: "Bea",
+      criterion_id: "dimensions-area",
+      criterion_label: "From the critical value of x, correctly computes y and the area A",
+      judgement: "unselected",
+      expected_step: null,
+      expected_status: "fail",
+    }),
+    K("grade_lines_completed", {}),
+  ];
+  const flow = buildFlowSummary([...docs.slice(0, 4), ...graded, ...docs.slice(-3)]);
+  const a = flow.participants[0].instruction.agentTasks.find((x) => x.task === "Apply Rubric")!;
+  const lines = a.items.flatMap((i) => i.turns.map((t) => t.text));
+  assert.ok(
+    lines.some((l) => /can be met" onto step 4 — wrong \(no step addresses it\)\./.test(l)),
+    lines.join("\n")
+  );
+  assert.ok(lines.some((l) => /onto step 4 — correct\./.test(l)), lines.join("\n"));
+  assert.ok(
+    lines.includes("Left it unselected after the last step, so it was marked FAIL (no step addresses it)."),
+    lines.join("\n")
+  );
+  const unselectedItem = a.items.find((i) => i.turns.some((t) => /Left it unselected/.test(t.text)))!;
+  assert.match(unselectedItem.title, /^Bea · "From the critical value/);
+  assert.equal(unselectedItem.turns.find((t) => /Left it unselected/.test(t.text))!.correct, null);
+});
+
 // ---- LearnVia hints: whether a question has one, and whether it was opened ----
 test("lesson hints: has-a-hint vs opened, and untouched questions still listed", async () => {
   const { getLesson } = await import("@/lib/lessons/definitions");

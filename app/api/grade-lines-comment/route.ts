@@ -15,7 +15,7 @@ type GradeLinesCommentRequestBody = {
   expectedStatus?: "pass" | "fail" | null;
   statusCorrect?: boolean;
   placedStep?: number | null;
-  expectedStep?: number;
+  expectedStep?: number | null;
   stepCorrect?: boolean;
   // Who is speaking, and which mistakes their bubble owns. A criterion can draw both a
   // professor and a student bubble, so each one only addresses the errors assigned to it.

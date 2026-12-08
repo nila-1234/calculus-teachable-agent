@@ -17,7 +17,8 @@ type PlacementExplainRequestBody = {
   criterionLabel?: string;
   placedStep?: number | null;
   stepText?: string;
-  expectedStep?: number;
+  // null: no step of the answer addresses the criterion.
+  expectedStep?: number | null;
   expectedStepText?: string;
   // Pass/fail only: what the TA marked and what it should be.
   userStatus?: "pass" | "fail" | null;
@@ -44,7 +45,9 @@ function buildPlacementInstructions(body: PlacementExplainRequestBody): string {
     case "reveal":
       return correct
         ? `The TA placed it on step ${placedStep ?? "?"}, which was actually correct, but they second-guessed it and are out of attempts. Tell them their original placement on step ${expectedStep ?? "?"} was right, briefly explain why, and ask them to drag it back there.`
-        : `The TA is out of attempts. Tell them this criterion belongs on step ${expectedStep ?? "?"}, briefly explain why the criterion applies there, and ask them to drag it there.`;
+        : expectedStep == null
+          ? `The TA is out of attempts. Tell them no step of this answer addresses this criterion, briefly explain why, and ask them to drag it back to the list and leave it unselected.`
+          : `The TA is out of attempts. Tell them this criterion belongs on step ${expectedStep}, briefly explain why the criterion applies there, and ask them to drag it there.`;
     default:
       return "Reply briefly.";
   }
@@ -98,7 +101,9 @@ function buildFallback(body: PlacementExplainRequestBody): string {
     case "reveal":
       return correct
         ? `Your original placement was right — "${label}" belongs on step ${expectedStep ?? "?"}. Drag it back there.`
-        : `"${label}" belongs on step ${expectedStep ?? "?"}. Drag it there.`;
+        : expectedStep == null
+          ? `No step of this answer addresses "${label}". Drag it back to the list.`
+          : `"${label}" belongs on step ${expectedStep}. Drag it there.`;
     default:
       return "Okay.";
   }

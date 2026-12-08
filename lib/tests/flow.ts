@@ -924,7 +924,8 @@ function agentPartsOf(list: LogDoc[]): AgentPartScore[] {
 type GradeItem = {
   criterion: string;
   placedStep: number | null;
-  expectedStep: number;
+  // null: no step of the answer addresses the criterion (it should be left unselected).
+  expectedStep: number | null;
   stepCorrect: boolean;
   status: "pass" | "fail" | null;
   expectedStatus: "pass" | "fail" | null;
@@ -966,8 +967,13 @@ function keyVerdict(d: LogDoc): GradeVerdict | null {
   const schema = getScenario(Number(d.scenario_id))?.schema;
   const answer = schema?.FINAL_AI_ANSWERS.find((a) => a.id === answerId);
   const fit = answer?.rubricFit?.[criterionId];
-  const expectedStep =
-    fit?.step ?? (typeof data.expected_step === "number" ? data.expected_step : null);
+  // The step logged with the move is what the TA was graded against at the time, so it wins
+  // over the current key (Bea's key changed: three criteria moved from step 4 to no step).
+  // A null step in the key is a real answer ("no step"), not a missing one. A logged null is
+  // ambiguous (older moves logged null when the key had no entry), so it defers to the key.
+  const loggedStep = typeof data.expected_step === "number" ? data.expected_step : null;
+  const expectedStep = loggedStep ?? (fit ? fit.step : null);
+  const hasExpectedStep = loggedStep != null || fit != null;
   const expectedStatus: "pass" | "fail" | null = fit
     ? fit.pass
       ? "pass"
@@ -975,7 +981,7 @@ function keyVerdict(d: LogDoc): GradeVerdict | null {
     : data.expected_status === "pass" || data.expected_status === "fail"
       ? data.expected_status
       : null;
-  if (placedStep == null || expectedStep == null) return null;
+  if (placedStep == null || !hasExpectedStep) return null;
 
   return {
     at: d.timestamp ?? "",
@@ -1102,7 +1108,9 @@ function describeMove(phase: "placement" | "status", item: GradeItem): ConvTurn 
       correct: item.stepCorrect,
       text: item.stepCorrect
         ? `Dragged "${item.criterion}" onto step ${item.placedStep ?? "?"} — correct.`
-        : `Dragged "${item.criterion}" onto step ${item.placedStep ?? "?"} — wrong (it belongs on step ${item.expectedStep}).`,
+        : `Dragged "${item.criterion}" onto step ${item.placedStep ?? "?"} — wrong (${
+            item.expectedStep == null ? "no step addresses it" : `it belongs on step ${item.expectedStep}`
+          }).`,
     };
   }
   return {
@@ -1589,6 +1597,29 @@ function applyRubricTaskOf(list: LogDoc[]): { task: AgentTask | null; exact: boo
           phase === "status"
             ? `Marked step ${step} as ${UP((p.status as string) ?? null)} (no answer key found for this item).`
             : `Dragged it onto step ${step} (no answer key found for this item).`,
+      });
+      continue;
+    }
+
+    // Step by step: still unplaced after the last step, so failed automatically. Recorded as
+    // the judgement "unselected", not scored as a move.
+    if (d.event === "grade_lines_criterion_unselected") {
+      const key = `${data.answer_id}::${data.criterion_id}::placement`;
+      const it = itemFor(key, current.get(key), "placement");
+      if (!current.get(key) && it.turns.length === 0) {
+        it.title = `${String(data.answer_title ?? data.answer_id ?? "Answer")} · "${String(
+          data.criterion_label ?? data.criterion_id ?? ""
+        )}" — which step`;
+      }
+      it.turns.push({
+        speaker: "participant",
+        kind: "action",
+        correct: null,
+        text: `Left it unselected after the last step, so it was marked FAIL (${
+          typeof data.expected_step === "number"
+            ? `the key puts it on step ${data.expected_step}`
+            : "no step addresses it"
+        }).`,
       });
       continue;
     }

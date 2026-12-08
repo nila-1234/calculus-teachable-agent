@@ -19,7 +19,8 @@ type FeedbackDiagnoseRequestBody = {
   criterionLabel?: string;
   placedStep?: number | null;
   placedStepText?: string;
-  expectedStep?: number;
+  // null: no step of the answer addresses the criterion.
+  expectedStep?: number | null;
   expectedStepText?: string;
   expectedStatus?: "pass" | "fail" | null;
   // Ground-truth reasoning from the answer key.
@@ -29,13 +30,19 @@ type FeedbackDiagnoseRequestBody = {
   taMessage?: string;
 };
 
+// Where the criterion actually goes, for a wrong placement.
+const belongsOn = (body: FeedbackDiagnoseRequestBody) =>
+  body.expectedStep == null
+    ? "no step of the solution addresses this criterion, so it should be left unselected"
+    : `it belongs on step ${body.expectedStep} ("${body.expectedStepText ?? ""}")`;
+
 function describeAction(body: FeedbackDiagnoseRequestBody): string {
   const label = body.criterionLabel ?? "this criterion";
   const placed = `step ${body.placedStep ?? "?"} ("${body.placedStepText ?? ""}")`;
   if (body.action === "placement") {
     return body.correct
       ? `The TA placed the criterion "${label}" on ${placed}. That is correct.`
-      : `The TA placed the criterion "${label}" on ${placed}. That is wrong: it belongs on step ${body.expectedStep ?? "?"} ("${body.expectedStepText ?? ""}").`;
+      : `The TA placed the criterion "${label}" on ${placed}. That is wrong: ${belongsOn(body)}.`;
   }
   const marked = (body.action ?? "?").toUpperCase();
   return body.correct

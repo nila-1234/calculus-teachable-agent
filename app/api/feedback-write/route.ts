@@ -26,7 +26,8 @@ type FeedbackWriteRequestBody = {
   criterionLabel?: string;
   placedStep?: number | null;
   placedStepText?: string;
-  expectedStep?: number;
+  // null: no step of the answer addresses the criterion.
+  expectedStep?: number | null;
   expectedStepText?: string;
   // Labels of the rubric criteria whose answer-key step is placedStep (none, one or several):
   // what criterion association feedback names as applicable.
@@ -42,6 +43,14 @@ const upper = (status: string | null | undefined) => (status ?? "?").toUpperCase
 
 // Used when the LLM is unavailable: a plain line built from the answer key, so the TA
 // still gets the substance of the feedback.
+// Where the criterion actually goes, said to the TA after a wrong placement.
+function belongsOn(body: FeedbackWriteRequestBody): string {
+  const label = `"${body.criterionLabel ?? "this criterion"}"`;
+  return body.expectedStep == null
+    ? `No step of ${body.studentName ?? "the student"}'s work addresses ${label}, so leave it unselected.`
+    : `${label} belongs on step ${body.expectedStep}.`;
+}
+
 function buildFallback(body: FeedbackWriteRequestBody): string {
   const label = `"${body.criterionLabel ?? "this criterion"}"`;
   const group = body.scenario?.[0];
@@ -74,7 +83,7 @@ function buildFallback(body: FeedbackWriteRequestBody): string {
     case "ecf_recognized":
       return `Good observation! ${body.studentName ?? "The student"} carries an earlier error forward here.\n\nHowever, the result is still wrong for the original problem: ${reason}\n\n${verdict("fail")}`;
     case "insufficient_2nd":
-      if (group === "1") return `${applicable}\n\n${label} belongs on step ${body.expectedStep ?? "?"}.`;
+      if (group === "1") return `${applicable}\n\n${belongsOn(body)}`;
       return `Step ${step} should be marked ${body.expectedStatus === "pass" ? "Pass" : "Fail"}.\n\n${reason}`;
     default:
       return reason || "Okay.";
@@ -88,7 +97,11 @@ function describeContext(body: FeedbackWriteRequestBody): string {
     const onStep = body.placedStepCriteria?.length
       ? `The rubric criteria that apply to step ${body.placedStep ?? "?"}: ${body.placedStepCriteria.map((c) => `"${c}"`).join(", ")}.`
       : `No rubric criterion applies to step ${body.placedStep ?? "?"}.`;
-    return `The TA selected the criterion "${label}" for ${placed}. "${label}" belongs on step ${body.expectedStep ?? "?"} ("${body.expectedStepText ?? ""}"). ${onStep}`;
+    const where =
+      body.expectedStep == null
+        ? `No step of the solution addresses "${label}"; it should be left unselected.`
+        : `"${label}" belongs on step ${body.expectedStep} ("${body.expectedStepText ?? ""}").`;
+    return `The TA selected the criterion "${label}" for ${placed}. ${where} ${onStep}`;
   }
   return `The criterion "${label}" is on ${placed}. The TA marked it ${upper(body.userStatus)}; the correct mark is ${upper(body.expectedStatus)}.`;
 }
@@ -114,10 +127,14 @@ Rules:
 - Output only the finished message, with no square brackets left.`;
   }
 
-  // 1b Insufficient points the TA at the right criterion without naming it.
+  // 1b Insufficient points the TA at the right criterion without naming it. A step may have
+  // none (e.g. Bea's last step), and then there is no criterion to look for.
+  const stepHasCriterion = (body.placedStepCriteria?.length ?? 0) > 0;
   const noReveal =
     body.scenario === "1b" && body.feedbackType === "insufficient"
-      ? "\n- Don't quote the label of the criterion that applies, and don't say which step the selected criterion belongs on: describe the mathematical action so the TA can find it."
+      ? stepHasCriterion
+        ? "\n- Don't quote the label of the criterion that applies, and don't say which step the selected criterion belongs on: describe the mathematical action so the TA can find it."
+        : `\n- No rubric criterion applies to step ${body.placedStep ?? "?"} ("${body.placedStepText ?? ""}"). Describe only what that step itself does, not what earlier steps do. Replace the last sentence ("Look for a criterion that evaluates ...") with "Check whether any rubric criterion evaluates [what the step does]." so the TA isn't sent looking for a criterion that isn't there, and don't say outright that none applies.`
       : "";
   // 1b Sufficient ends by naming the applicable criterion, which a step may not have.
   const noCriterion =
@@ -148,7 +165,8 @@ ${
 Rules:
 - Keep every word outside the square brackets exactly as written.
 - Replace each bracketed part with content grounded in the solution and the answer key above. Don't invent math facts.
-- Some bracketed parts are instructions (e.g. "[Address any identifiable misconception in the TA's explanation.]", "[If an error is carried forward, ...]"). Follow them using the TA's message and the answer key; if they don't apply, drop them entirely, along with the blank line around them.
+- Speak to the TA directly as "you" (e.g. "Your explanation ..."), never as "the TA".
+- Some bracketed parts are instructions (e.g. "[Address any identifiable misconception in the TA's explanation.]", "[If an error is carried forward, ...]"). Follow them using the TA's message and the answer key; if they don't apply, drop them entirely, along with the blank line around them (never write that there is nothing to address).
 - Keep the template's line breaks. Inside a bracketed part you may use short "- " bullet lines or a worked line of math on its own line, as the example does. Write math as plain text (e.g. A′(x) = 100 − 4x), not LaTeX.
 - An error carried forward (ECF) is when a step's own procedure is correct but starts from a wrong earlier result. When the answer key shows one, say which earlier step the error comes from and that this step's procedure is otherwise correct.
 - [criterion] is the rubric criterion "${body.criterionLabel ?? ""}"; phrase it to fit the sentence.${noReveal}${noCriterion}

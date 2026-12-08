@@ -41,7 +41,8 @@ export type FeedbackNode = keyof typeof bank.mermaid_nodes;
 // Figma templates call the student "Alex", but each answer has its own (Alex, Bea, ...).
 export type FeedbackContext = {
   placedStep: number | null;
-  expectedStep: number;
+  // null: no step addresses the criterion.
+  expectedStep: number | null;
   studentName?: string;
 };
 
@@ -113,7 +114,7 @@ export function getTemplatedFeedback(
     // Criterion association: the step the criterion was put on.
     X: placed,
     // Placement: where the criterion belongs. Pass / fail: the step being marked.
-    Y: isPlacement ? String(ctx.expectedStep) : placed,
+    Y: isPlacement ? String(ctx.expectedStep ?? "?") : placed,
   };
   // phrases.criterion is a verb phrase ("computes the derivative"). It fits the probes, which
   // code fills completely. Other templates use [criterion] as a noun ("meets [criterion]"),

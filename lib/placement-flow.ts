@@ -160,7 +160,8 @@ export function quickReplyLabel(text: string): ReplyLabel | null {
   return PLACEMENT_QUICK_REPLIES.find((reply) => reply.text === text)?.label ?? null;
 }
 
-type LineContext = { criterionLabel: string; placedStep: number | null; expectedStep: number };
+// expectedStep null: no step addresses the criterion, so it belongs back in the bank.
+type LineContext = { criterionLabel: string; placedStep: number | null; expectedStep: number | null };
 
 // The question is always phrased the same way, so "yes" always means "I'm keeping it".
 export function placementLine(line: PlacementLineId, ctx: LineContext): string {
@@ -181,6 +182,8 @@ export function placementLine(line: PlacementLineId, ctx: LineContext): string {
     case "revealedPlaced":
       return "That's the one — good.";
     case "revealedWrongStep":
-      return `That's step ${step} — drag it to step ${ctx.expectedStep}.`;
+      return ctx.expectedStep == null
+        ? `That's step ${step} — no step of this answer addresses it, so drag it back to the list.`
+        : `That's step ${step} — drag it to step ${ctx.expectedStep}.`;
   }
 }

@@ -7,7 +7,8 @@ type RubricRow = {
 
 type RubricFitItem = {
   pass: boolean;
-  step: number;
+  // null: no step addresses the criterion, so any placement is wrong.
+  step: number | null;
   feedback: string;
 };
 

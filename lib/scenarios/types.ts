@@ -27,7 +27,9 @@ export type FinalAiAnswer = {
   id: string;
   label: string;
   steps: string[];
-  rubricFit: Record<string, { pass: boolean; step: number; feedback: string }>;
+  // step: the 1-based step the criterion is judged on, or null when no step of the answer
+  // addresses it (always pass: false). A null criterion is meant to be left unselected.
+  rubricFit: Record<string, { pass: boolean; step: number | null; feedback: string }>;
 };
 
 export type QuestionSchema = {
