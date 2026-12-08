@@ -5,9 +5,24 @@ import { InlineMath, BlockMath } from "react-katex";
 type MathDisplayProps = {
   text: string;
   className?: string;
+  /** Render **word** as bold. Only for authored text, never participants' answers. */
+  emphasis?: boolean;
 };
 
-function parseMath(text: string) {
+/** Splits plain text on **…** into normal and bold runs. */
+function withEmphasis(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/).map((piece, j) =>
+    /^\*\*[^*]+\*\*$/.test(piece) ? (
+      <strong key={j} className="font-bold">
+        {piece.slice(2, -2)}
+      </strong>
+    ) : (
+      piece
+    )
+  );
+}
+
+function parseMath(text: string, emphasis = false) {
   // Match both inline \( ... \) and block \[ ... \]
   const regex = /(\\\[.*?\\\]|\\\(.*?\\\))/g;
 
@@ -45,6 +60,8 @@ function parseMath(text: string) {
               className="mx-0.5 inline-block border-b-2 border-current align-baseline"
               style={{ width: `${Math.max(piece.length * 0.6, 3)}em` }}
             />
+          ) : emphasis ? (
+            <span key={j}>{withEmphasis(piece)}</span>
           ) : (
             piece
           )
@@ -57,10 +74,11 @@ function parseMath(text: string) {
 export default function MathDisplay({
   text,
   className = "",
+  emphasis = false,
 }: MathDisplayProps) {
   return (
     <div className={`space-y-1 ${className || "text-sm text-slate-800"}`}>
-      {parseMath(text)}
+      {parseMath(text, emphasis)}
     </div>
   );
 }

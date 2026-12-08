@@ -1,6 +1,7 @@
 import AppHeader from "@/components/app-header";
 import StepIntro from "@/components/step-intro";
 import WorkedExampleDemo from "@/components/worked-example";
+import DefinitionButton from "@/components/definition-button";
 import { WORKED_EXAMPLE, WORKED_EXAMPLE_INTRO } from "@/lib/tutorial/worked-example";
 
 /**
@@ -21,6 +22,7 @@ export default function WorkedExamplePage() {
         <div className="mt-6">
           <WorkedExampleDemo example={WORKED_EXAMPLE} />
         </div>
+        <DefinitionButton />
       </div>
     </main>
   );
