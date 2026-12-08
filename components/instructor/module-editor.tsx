@@ -343,15 +343,19 @@ export default function ModuleEditor({ module, onChange }: ModuleEditorProps) {
                   </div>
                   <label className="block space-y-1.5">
                     <span className="text-xs font-semibold text-stone-600">
-                      Evidence step
+                      Evidence step (blank if no step addresses it)
                     </span>
                     <input
                       type="number"
                       min={1}
                       max={Math.max(answer.steps.length, 1)}
                       className={inputClass}
-                      value={fit.step}
+                      value={fit.step ?? ""}
                       onChange={(event) => {
+                        if (event.target.value === "") {
+                          updateFit(answerIndex, criterionId, { ...fit, step: null, pass: false });
+                          return;
+                        }
                         const step = Number.parseInt(event.target.value, 10);
                         if (step >= 1 && step <= answer.steps.length) {
                           updateFit(answerIndex, criterionId, { ...fit, step });

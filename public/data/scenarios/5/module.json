@@ -177,17 +177,17 @@
         },
         "dimensions-area": {
           "pass": false,
-          "step": 4,
+          "step": null,
           "feedback": "The work stops at x = 25 and never finds y or the area A."
         },
         "maximum-justification": {
           "pass": false,
-          "step": 4,
+          "step": null,
           "feedback": "There is no explanation that the critical point is a maximum."
         },
         "requirement-check": {
           "pass": false,
-          "step": 4,
+          "step": null,
           "feedback": "The area is never computed or compared against the 1,500 m² requirement."
         }
       }

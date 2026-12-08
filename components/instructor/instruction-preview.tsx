@@ -114,7 +114,7 @@ function Grading({ criterionId, fit }: { criterionId: string; fit: RubricFitItem
         />
       </div>
       <p className="mt-2 text-xs font-semibold text-stone-500">
-        Evidence step: {fit.step}
+        Evidence step: {fit.step ?? "none (not addressed)"}
       </p>
       {fit.feedback ? (
         <MathDisplay text={fit.feedback} className="mt-2 text-sm text-stone-700" />

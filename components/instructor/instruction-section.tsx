@@ -1572,8 +1572,8 @@ export function InstructionSection({
         <RubricSummary rubric={agent.rubric} />
 
         <StepHeading id="instr-step3" title="Step 3 · Grade the AI students">
-          For each AI student&rsquo;s answer, participants decide, criterion by criterion, which step it applies to and
-          whether it passes.
+          For each AI student&rsquo;s answer, participants go step by step, deciding which criteria apply to each
+          step and whether it passes. Criteria no step addresses are left unselected and marked Fail.
         </StepHeading>
         {agent.aiStudents.some((x) => x.decisions) ? (
           <div className="space-y-4">

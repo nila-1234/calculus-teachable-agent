@@ -59,6 +59,11 @@ type FlowItems = Record<string, Record<string, StepCriterionFeedback>>;
 // two it's about, rather than by criterionId alone.
 const commentKey = (criterionId: string, kind: CommentKind) => `${criterionId}::${kind}`;
 
+// A step's text by its 1-based number; empty when there is no such step (e.g. a criterion no
+// step addresses).
+const stepTextOf = (answer: FinalAiAnswer, step: number | null) =>
+  step != null ? answer.steps[step - 1] ?? "" : "";
+
 /**
  * The Apply Rubric activity: drag each rubric criterion onto the step of an AI
  * student's answer it applies to, mark it pass/fail, and discuss each call with
@@ -85,16 +90,13 @@ export default function GradeLinesActivity({
   // Defaults to 3, the study's flow; ?discussionMode=2 still runs the pilot's flow.
   const discussionMode = parseInt(searchParams.get("discussionMode") || "3", 10);
   const templatedFeedback = discussionMode === 3;
-  // How the TA walks the rubric: 1 = criterion by criterion (each item in rubric order is
-  // dragged to its step), 2 = step by step (each step of the answer in turn, dragging on
-  // whichever items apply to it — none, one or several — then moving on), 3 = step by step,
-  // but the TA picks what applies to each step from a dropdown instead of dragging.
-  // Defaults to 2.
-  const modeParam = searchParams.get("mode");
-  const gradingMode = modeParam === "1" ? 1 : modeParam === "3" ? 3 : 2;
-  const stepByStep = gradingMode !== 1;
+  // The TA walks the answer step by step, putting on each step whichever rubric items apply
+  // to it (none, one or several), then moving on. 2 = by dragging (the default), 3 = by
+  // choosing from a dropdown. The old criterion-by-criterion mode (1) is gone; ?mode=1 now
+  // gets the default.
+  const gradingMode = searchParams.get("mode") === "3" ? 3 : 2;
   const dropdown = gradingMode === 3;
-  // Step-by-step mode only, keyed by answerId: the 0-based step being worked on, how many
+  // Keyed by answerId: the 0-based step being worked on, how many
   // times the TA has tried to move past each step, and the professor's nudge after moving
   // on too early (cleared as soon as something is placed, or the step is passed).
   const [activeSteps, setActiveSteps] = useState<Record<string, number>>({});
@@ -115,6 +117,10 @@ export default function GradeLinesActivity({
     [RUBRIC_OPTIONS]
   );
   const [placements, setPlacements] = useState<StepPlacementsState>({});
+  // An answer is done once every criterion is marked Pass/Fail or was left unselected.
+  const allJudged = (feedback: Record<string, StepCriterionFeedback>) =>
+    rubric.length > 0 &&
+    rubric.every((c) => feedback[c.id]?.status != null || feedback[c.id]?.unselected === true);
   const [reviewStates, setReviewStates] = useState<StepReviewState>({});
   // Keyed by answerId -> criterionId: true while that criterion's placement or status
   // check is in flight.
@@ -266,8 +272,8 @@ export default function GradeLinesActivity({
       [answerId]: { ...prev[answerId], [key]: [{ speaker, text: "", pending: true }] },
     }));
 
-    const stepText = item.placedStep != null ? answer.steps[item.placedStep - 1] ?? "" : "";
-    const expectedStepText = answer.steps[item.expectedStep - 1] ?? "";
+    const stepText = stepTextOf(answer, item.placedStep);
+    const expectedStepText = stepTextOf(answer, item.expectedStep);
 
     fetchNudgeComment(
       answerId,
@@ -370,9 +376,9 @@ export default function GradeLinesActivity({
           question,
           criterionLabel: item.criterion,
           placedStep: item.placedStep,
-          stepText: item.placedStep != null ? answer.steps[item.placedStep - 1] ?? "" : "",
+          stepText: stepTextOf(answer, item.placedStep),
           expectedStep: item.expectedStep,
-          expectedStepText: answer.steps[item.expectedStep - 1] ?? "",
+          expectedStepText: stepTextOf(answer, item.expectedStep),
           userStatus: item.status,
           expectedStatus: item.expectedStatus,
           feedback: item.feedback,
@@ -470,9 +476,9 @@ export default function GradeLinesActivity({
     answerText: answer.steps.join("\n\n"),
     criterionLabel: item.criterion,
     placedStep: item.placedStep,
-    placedStepText: item.placedStep != null ? answer.steps[item.placedStep - 1] ?? "" : "",
+    placedStepText: stepTextOf(answer, item.placedStep),
     expectedStep: item.expectedStep,
-    expectedStepText: answer.steps[item.expectedStep - 1] ?? "",
+    expectedStepText: stepTextOf(answer, item.expectedStep),
     // The criteria whose answer-key step is the one the criterion was put on: what criterion
     // association feedback (1b, 1c) names as applicable there. Often none (e.g. step 1).
     placedStepCriteria: rubric
@@ -847,9 +853,7 @@ export default function GradeLinesActivity({
       setReviewStates((prev) => {
         const prevAnswer = prev[answerId] ?? { submitted: false, feedback: {} };
         const nextFeedback = { ...prevAnswer.feedback, [criterionId]: item };
-        const submitted =
-          rubric.length > 0 && rubric.every((c) => nextFeedback[c.id]?.status != null);
-        return { ...prev, [answerId]: { submitted, feedback: nextFeedback } };
+        return { ...prev, [answerId]: { submitted: allJudged(nextFeedback), feedback: nextFeedback } };
       });
 
       if (phase === "placement") {
@@ -911,7 +915,7 @@ export default function GradeLinesActivity({
       });
     });
 
-    // Step-by-step mode: once the TA acts on the professor's "something still applies"
+    // Once the TA acts on the professor's "something still applies"
     // nudge by placing an item, the nudge has done its job.
     if (Object.keys(next).some((criterionId) => !prevForAnswer[criterionId])) {
       setSkipNotices((prev) => (prev[answerId] ? { ...prev, [answerId]: null } : prev));
@@ -975,7 +979,48 @@ export default function GradeLinesActivity({
     gradeCriterion(answerId, criterionId, placement);
   };
 
-  // Step-by-step mode: the TA says nothing (more) in the rubric applies to the current step.
+  // After the last step: records the criteria the TA never placed as
+  // unselected. Their result is the key's (Fail), with no discussion.
+  const leaveUnselected = (answer: FinalAiAnswer, criteria: RubricCriterion[]) => {
+    const items: Record<string, StepCriterionFeedback> = {};
+    criteria.forEach((criterion) => {
+      const fit = answer.rubricFit?.[criterion.id];
+      const expectedStatus = fit ? (fit.pass ? "pass" : "fail") : null;
+      logEvent("grade_lines_criterion_unselected", scenarioId, {
+        answer_id: answer.id,
+        answer_title: answer.label,
+        criterion_id: criterion.id,
+        criterion_label: criterion.label,
+        grading_mode: gradingMode,
+        judgement: "unselected",
+        expected_step: fit?.step ?? null,
+        expected_status: expectedStatus,
+      });
+      items[criterion.id] = {
+        criterionId: criterion.id,
+        criterion: criterion.label,
+        placedStep: null,
+        expectedStep: fit?.step ?? null,
+        stepCorrect: false,
+        status: null,
+        expectedStatus,
+        statusCorrect: false,
+        correct: false,
+        feedback: fit?.feedback ?? "",
+        unselected: true,
+      };
+    });
+    setReviewStates((prev) => {
+      const prevAnswer = prev[answer.id] ?? { submitted: false, feedback: {} };
+      const nextFeedback = { ...prevAnswer.feedback, ...items };
+      return {
+        ...prev,
+        [answer.id]: { submitted: allJudged(nextFeedback), feedback: nextFeedback },
+      };
+    });
+  };
+
+  // The TA says nothing (more) in the rubric applies to the current step.
   // That's checked against the answer key like any other call: if an item still in the bank
   // belongs on this step, they stay on it and the professor nudges them — generically the
   // first time, naming the item from MAX_PLACEMENT_ATTEMPTS on, mirroring how placement
@@ -1013,6 +1058,13 @@ export default function GradeLinesActivity({
     }));
 
     if (correct) {
+      // Past the last step, whatever is still unplaced was judged not to apply anywhere. Each
+      // step's check above already caught any item that belongs on a step, so these are the
+      // ones the key leaves off every step: failed automatically, and recorded as the TA's
+      // judgement "unselected" (not as a Pass/Fail mark or a placement).
+      if (stepNumber >= answer.steps.length && unplaced.length > 0) {
+        leaveUnselected(answer, unplaced);
+      }
       setActiveSteps((prev) => ({ ...prev, [answerId]: stepIndex + 1 }));
       setSkipNotices((prev) => ({ ...prev, [answerId]: null }));
       return;
@@ -1068,10 +1120,8 @@ export default function GradeLinesActivity({
           paragraphs={[
             "Before applying your rubric to real student answers, test it with sample solutions. You asked AI to role-play as students and generate several responses.",
             dropdown
-              ? "You are the grader here. Go through the answer one step at a time: for each step, choose every rubric criterion that applies to it from the menu — there may be none, one, or several — and you'll immediately find out if that choice is right. Once a criterion is applied, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, choose \"None applies\" to move on to the next step. The AI student or the professor may jump in to comment or challenge any decision as you go."
-              : stepByStep
-              ? "You are the grader here. Go through the answer one step at a time: for each step, drag on every rubric item that applies to it — there may be none, one, or several — and you'll immediately find out if the placement is right. Once an item is placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, move on to the next step. The AI student or the professor may jump in to comment or challenge any decision as you go."
-              : "You are the grader here. Drag a rubric item onto the exact step of the answer it applies to — you'll immediately find out if the placement is right. Once it's placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. The AI student or the professor may jump in to comment or challenge either decision as you go.",
+              ? "You are the grader here. Go through the answer one step at a time: for each step, choose every rubric criterion that applies to it from the menu — there may be none, one, or several — and you'll immediately find out if that choice is right. Once a criterion is applied, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, choose \"None applies\" to move on to the next step. A criterion may not apply to any step: leave it unselected, and it's marked fail when you finish the answer. The AI student or the professor may jump in to comment or challenge any decision as you go."
+              : "You are the grader here. Go through the answer one step at a time: for each step, drag on every rubric item that applies to it — there may be none, one, or several — and you'll immediately find out if the placement is right. Once an item is placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, move on to the next step. A rubric item may not apply to any step: leave it in the list, and it's marked fail when you finish the answer. The AI student or the professor may jump in to comment or challenge any decision as you go.",
           ]}
         />
 
@@ -1095,7 +1145,6 @@ export default function GradeLinesActivity({
           }
           onStatusRemark={handleStatusRemark}
           discussionMode={discussionMode}
-          stepByStep={stepByStep}
           dropdown={dropdown}
           activeSteps={activeSteps}
           skipNotices={skipNotices}

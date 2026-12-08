@@ -85,8 +85,12 @@ export function isModule(value: unknown): value is InstructionModule {
 function normalizeRubricFitItem(
   value: unknown,
   stepCount: number,
-): { pass: boolean; step: number; feedback: string } {
+): { pass: boolean; step: number | null; feedback: string } {
   const item = isRecord(value) ? value : {};
+  // No step addresses the criterion: kept as is.
+  if (item.step === null) {
+    return { pass: false, step: null, feedback: typeof item.feedback === "string" ? item.feedback : "" };
+  }
   const legacyLine = Array.isArray(item.line) ? item.line[0] : item.line;
   const candidateStep =
     typeof item.step === "number" ? item.step : Number(legacyLine);

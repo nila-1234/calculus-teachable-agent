@@ -76,7 +76,8 @@ export type SampleAnswer = { title: string; text: string };
 
 export type RubricFitItem = {
   pass: boolean;
-  step: number;
+  // null: no step of the answer addresses the criterion (always pass: false).
+  step: number | null;
   feedback: string;
 };
 
