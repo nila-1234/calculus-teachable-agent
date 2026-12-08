@@ -264,6 +264,10 @@ test("lesson: each try with time and answer; passed-on-try; lesson times not dou
     L("survey_completed", "pre", 1, { answers: {} }),
     L("test_completed", "pretest", 2, { answers: {} }),
     L("condition_assigned", "instruction", 3, { condition: "lesson" }),
+    // Page views: the instruction phase runs from /lesson/1 (10) to /test/posttest (920).
+    L("step_entered", "lesson-1", 10, { path: "/lesson/1" }),
+    L("step_entered", "lesson-2", 620, { path: "/lesson/2" }),
+    L("step_entered", "posttest", 920, { path: "/test/posttest" }),
     L("lesson_started", "lesson-1", 10),
     L("lesson_item_attempted", "lesson-1", 130, { item_id: q1.id, response: wrong?.id ?? "x", is_correct: false, attempt: 1 }),
     L("lesson_hint_shown", "lesson-1", 140, { item_id: q1.id }),
@@ -285,8 +289,13 @@ test("lesson: each try with time and answer; passed-on-try; lesson times not dou
     instr.lessonTimes.map((t) => [t.lesson, t.seconds]),
     [["Lesson 1", 600], ["Lesson 2", 300]]
   );
-  const total = flow.phases.find((p) => p.key === "lesson")!;
-  assert.equal(total.medianMin, 15, "total = 600 + 300 s, not 600 + 910");
+  // Each lesson from its own open → finish, never the lesson's running timer.
+  const phase = (key: string) => flow.phases.find((p) => p.key === key)!.medianMin;
+  assert.equal(phase("lesson_Lesson 1"), 10);
+  assert.equal(phase("lesson_Lesson 2"), 5, "300 s, not the timer's 910 s");
+  // The total is time in the instruction phase, the same measure as the agent
+  // arm and the Instruction section (910 s, including moving between lessons).
+  assert.equal(phase("lesson"), 15.2);
 
   const item = instr.lesson.find((i) => i.itemId === q1.id)!;
   assert.equal(item.number, 1);

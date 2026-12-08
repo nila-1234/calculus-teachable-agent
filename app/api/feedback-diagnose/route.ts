@@ -6,6 +6,8 @@ import { MODELS } from "@/lib/models";
 // explains their reasoning in reply to a probe, judge whether that explanation is sufficient.
 // The verdict picks the Sufficient or Insufficient template; it never changes whether the
 // criterion moves on or is tried again — the decision tree already knows that.
+// After a wrong PASS (scenario 2b) it also says whether the TA recognized an error carried
+// forward (ECF) but kept the PASS anyway; that picks the ECF Feedback instead.
 
 type FeedbackDiagnoseRequestBody = {
   // "placement", "pass" or "fail": what the TA did.
@@ -41,6 +43,10 @@ function describeAction(body: FeedbackDiagnoseRequestBody): string {
     : `The TA marked ${placed} ${marked} for the criterion "${label}". That is wrong: it should be ${(body.expectedStatus ?? "?").toUpperCase()}.`;
 }
 
+// Scenario 2b: a wrong PASS, 1st attempt. The only place the ECF branch exists.
+const checksEcf = (body: FeedbackDiagnoseRequestBody) =>
+  body.action === "pass" && body.correct === false;
+
 function buildPrompt(body: FeedbackDiagnoseRequestBody): string {
   const standard = body.correct
     ? `The TA's call was correct. Their explanation is SUFFICIENT if it gives a mathematically sound reason, specific to this step and criterion, for why the call is right. It is INSUFFICIENT if it is vague ("it just is", "I think so"), off-topic, contains a misconception, or gives a wrong reason for the right answer.`
@@ -63,8 +69,22 @@ The TA was asked: "${body.probe ?? ""}"
 
 ${standard}
 
+${
+    checksEcf(body)
+      ? `
+Also decide "ecf". An error carried forward (ECF) is when a step's own procedure is done correctly, but it starts from a wrong result of an earlier step, so its result is still wrong. "ecf" is true only if BOTH hold:
+- The answer key shows this step does carry forward an earlier error.
+- The TA's explanation recognizes that (e.g. "the derivative is wrong, but the equation is solved correctly from it") and uses it to keep the PASS.
+"ecf" is false otherwise, including when the TA recognizes the carried-forward error and agrees the step fails (judge that as sufficient or not as usual).
+`
+      : ""
+  }
 Do not reward length or confidence. Judge only the reasoning.
-Answer with ONLY a JSON object: {"sufficient": true} or {"sufficient": false}.`;
+Answer with ONLY a JSON object: ${
+    checksEcf(body)
+      ? `{"sufficient": true|false, "ecf": true|false}`
+      : `{"sufficient": true} or {"sufficient": false}`
+  }.`;
 }
 
 export async function POST(req: Request) {
@@ -72,7 +92,7 @@ export async function POST(req: Request) {
   const reply = body.taMessage?.trim();
 
   // Nothing to judge: an empty reply can't be sufficient.
-  if (!reply) return NextResponse.json({ sufficient: false });
+  if (!reply) return NextResponse.json({ sufficient: false, ecf: false });
 
   try {
     const completion = await client.chat.completions.create({
@@ -87,10 +107,11 @@ export async function POST(req: Request) {
 
     const raw = completion.choices[0]?.message?.content ?? "";
     const match = raw.match(/"sufficient"\s*:\s*(true|false)/);
-    return NextResponse.json({ sufficient: match?.[1] === "true" });
+    const ecf = checksEcf(body) && /"ecf"\s*:\s*true/.test(raw);
+    return NextResponse.json({ sufficient: match?.[1] === "true", ecf });
   } catch (error) {
     // Insufficient is the safe fallback: that message still gives the correct reasoning.
     console.error("feedback-diagnose error, falling back to insufficient:", error);
-    return NextResponse.json({ sufficient: false });
+    return NextResponse.json({ sufficient: false, ecf: false });
   }
 }

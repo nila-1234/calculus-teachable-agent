@@ -1,6 +1,7 @@
 import { getSubjectId } from "@/lib/subject";
 import { isPreviewActive } from "@/lib/preview";
 import { LESSON_SEQUENCE, lessonPath } from "@/lib/lessons/definitions";
+import { STUDY_SCENARIO_ID } from "@/lib/scenarios/utils";
 
 /**
  * Which instruction a participant receives.
@@ -31,6 +32,9 @@ export type Condition = (typeof CONDITIONS)[number];
  * flip both.)
  */
 const FORCE_CONDITION: Condition | null = "agent";
+
+/** Read-only, for the dashboard's arm-balance check. */
+export const FORCED_CONDITION: Condition | null = FORCE_CONDITION;
 
 /** Lets the instructor preview a specific arm: ?cond=lesson */
 const CONDITION_PARAM = "cond";
@@ -207,4 +211,19 @@ export function markLessonComplete(lessonId: string): void {
 /** The next lesson still owed, or null when the sequence is finished. */
 export function nextLesson(): string | null {
   return LESSON_SEQUENCE.find((id) => !isLessonComplete(id)) ?? null;
+}
+
+/**
+ * Whether this participant finished their arm's instruction (this tab): every
+ * lesson for the lesson arm, the Apply Rubric step for the agent arm. Used to
+ * keep the post-test from being opened by URL before instruction is done.
+ */
+export function instructionComplete(): boolean {
+  if (typeof window === "undefined") return false;
+  if (getCondition() === "lesson") return nextLesson() === null;
+  try {
+    return sessionStorage.getItem(`scenario:${STUDY_SCENARIO_ID}:rubricCompleted`) === "true";
+  } catch {
+    return false;
+  }
 }

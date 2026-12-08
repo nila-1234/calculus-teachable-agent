@@ -51,6 +51,12 @@ export type TypingSignals = {
   pastedChars: number;
   pasteCount: number;
   droppedChars: number;
+  /**
+   * Pastes/drops of more than 3 characters from outside the page, and their
+   * length (lib/page-clipboard). Missing on records from before 2026-12-04.
+   */
+  outsidePasteCount?: number;
+  outsidePastedChars?: number;
   keystrokes: number;
   /** Characters inserted with the on-screen math keypad (no keystrokes). */
   keypadChars?: number;

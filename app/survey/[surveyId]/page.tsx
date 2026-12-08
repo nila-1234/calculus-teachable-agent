@@ -35,6 +35,7 @@ import {
   recordScreeningOutcome,
   type CeilingCheck,
 } from "@/lib/surveys/eligibility";
+import { finishSitting } from "@/lib/sitting";
 
 function SurveyPageContent() {
   const router = useRouter();
@@ -214,6 +215,8 @@ function SurveyPageContent() {
     }
 
     if (!preview) markSurveyCompleted(survey.id);
+    // The post-survey ends the one sitting (lib/sitting): coming back is fine now.
+    if (!preview && survey.id === "post") finishSitting();
     logEvent("survey_completed", survey.id, { answers });
     setScreen("complete");
   };

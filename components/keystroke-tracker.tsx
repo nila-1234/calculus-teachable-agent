@@ -2,13 +2,15 @@
 
 import { useEffect } from "react";
 import { logEvent } from "@/lib/logger";
+import { loadFieldTyping, saveFieldTyping } from "@/lib/keystroke-store";
+import { isFromPage, isLongPaste, recordPageCopy, selectedText } from "@/lib/page-clipboard";
 
 /**
  * Keystroke tracking for every text answer, modelled on the Oak Lab
  * keystroke-tracker (Asher & Gold; github.com/the-oak-lab/keystroke-tracker).
  * Instead of judging what an answer says, it records how it was entered:
  *
- *   qid, keypresses (key-up events), pastes, copies, keystroke_order, text
+ *   qid, keypresses (key-down events), pastes, copies, keystroke_order, text
  *
  * plus what this app needs on top: cuts and drops, how much text was pasted or
  * dropped in, characters inserted with the on-screen math keypad (which has no
@@ -16,15 +18,26 @@ import { logEvent } from "@/lib/logger";
  * participant leaves the box or the page (latest one wins); a chat message is
  * its own answer, sent when it's submitted.
  *
- * The flags (more than one paste; more characters than keys pressed) are
- * computed in the analysis, not here — see lib/tests/ai-check.ts.
+ * Each paste or drop is also classed as from the page or from outside it
+ * (lib/page-clipboard): copies, cuts and drags anywhere on a study page are
+ * remembered for that. Text the browser reports as typed (phone keyboards,
+ * autocorrect) is counted too, so it isn't mistaken for inserted text.
+ *
+ * The flags are computed in the analysis and the pre-test gate, not here —
+ * see lib/tests/ai-check.ts and lib/tests/pretest-gate.ts.
  *
  * Answers are identified by `data-qid` on the field (e.g. "pretest:1b"); a
  * field without one falls back to its page and placeholder. Nothing is logged
  * in instructor preview or tooling (logEvent drops it).
+ *
+ * Pre-test boxes also keep their counts in the browser (lib/keystroke-store)
+ * for the pre-test gate, and pick them back up after a reload.
  */
 
 const MAX_ORDER = 3000;
+
+/** Input types that mean the participant typed (not pasted, dropped or scripted). */
+const TYPED_INPUT = ["insertText", "insertCompositionText", "insertReplacementText"];
 
 type Log = {
   qid: string;
@@ -36,7 +49,12 @@ type Log = {
   drops: number;
   pasted_chars: number;
   dropped_chars: number;
+  /** Pastes/drops of more than 3 characters from outside the page, and their length. */
+  outside_pastes: number;
+  outside_pasted_chars: number;
   keypad_chars: number;
+  /** Characters reported as typed input (insertText, composition, autocorrect). */
+  typed_chars: number;
   keystroke_order: string[];
   text: string;
   first_input_at: number | null;
@@ -87,17 +105,22 @@ export default function KeystrokeTracker() {
       const qid = qidOf(el);
       let log = logs.get(qid);
       if (!log) {
+        // Counts from before a reload, for boxes the store keeps (pre-test).
+        const saved = loadFieldTyping(qid);
         log = {
           qid,
           path: location.pathname,
-          keypresses: 0,
-          pastes: 0,
+          keypresses: saved?.keypresses ?? 0,
+          pastes: saved?.pastes ?? 0,
           copies: 0,
           cuts: 0,
-          drops: 0,
-          pasted_chars: 0,
-          dropped_chars: 0,
-          keypad_chars: 0,
+          drops: saved?.drops ?? 0,
+          pasted_chars: saved?.pastedChars ?? 0,
+          dropped_chars: saved?.droppedChars ?? 0,
+          outside_pastes: saved?.outsidePastes ?? 0,
+          outside_pasted_chars: saved?.outsidePastedChars ?? 0,
+          keypad_chars: saved?.keypadChars ?? 0,
+          typed_chars: saved?.typedChars ?? 0,
           keystroke_order: [],
           text: el.value,
           first_input_at: null,
@@ -109,6 +132,21 @@ export default function KeystrokeTracker() {
       return log;
     };
 
+    /** Keeps the running counts in the browser for the pre-test gate. */
+    const keep = (log: Log) =>
+      saveFieldTyping(log.qid, {
+        keypresses: log.keypresses,
+        pastes: log.pastes,
+        drops: log.drops,
+        pastedChars: log.pasted_chars,
+        droppedChars: log.dropped_chars,
+        keypadChars: log.keypad_chars,
+        outsidePastes: log.outside_pastes,
+        outsidePastedChars: log.outside_pasted_chars,
+        typedChars: log.typed_chars,
+        chars: log.text.length,
+      });
+
     const record = (el: Field, entry: string, patch: (log: Log) => void) => {
       const log = logFor(el);
       patch(log);
@@ -118,6 +156,7 @@ export default function KeystrokeTracker() {
       log.last_input_at = now;
       log.text = el.value;
       dirty.add(log.qid);
+      keep(log);
     };
 
     const send = (log: Log) => {
@@ -137,8 +176,13 @@ export default function KeystrokeTracker() {
     };
     const flushAll = () => [...dirty].forEach(flush);
 
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (!isTextField(e.target)) return;
+    // Counted on key-down (not key-up): a chat message is sent on Enter's
+    // key-down, so a key-up count missed the last key of a quickly sent reply
+    // and gave it to the next message. This listener is on the document in the
+    // capture phase, so it runs before the field's own Enter handler. Held-key
+    // auto-repeats are not extra presses.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isTextField(e.target) || e.repeat) return;
       record(e.target, e.key, (log) => {
         log.keypresses += 1;
       });
@@ -147,21 +191,34 @@ export default function KeystrokeTracker() {
       if (!isTextField(e.target)) return;
       const text = e.clipboardData?.getData("text") ?? "";
       const el = e.target;
+      // Judged now, before the text lands in the box.
+      const outside = isLongPaste(text) && !isFromPage(text);
       // The pasted text lands after this event; record once it has.
       setTimeout(() =>
-        record(el, "paste", (log) => {
+        record(el, outside ? "paste:outside" : "paste", (log) => {
           log.pastes += 1;
           log.pasted_chars += text.length;
+          if (outside) {
+            log.outside_pastes += 1;
+            log.outside_pasted_chars += text.length;
+          }
         })
       );
     };
+    // Anything copied, cut or dragged on a study page may be pasted back in.
+    const rememberSelection = (e: Event) => {
+      if (e.target instanceof Element && isUntracked(e.target)) return;
+      recordPageCopy(selectedText(e.target));
+    };
     const onCopy = (e: ClipboardEvent) => {
+      rememberSelection(e);
       if (!isTextField(e.target)) return;
       record(e.target, "copy", (log) => {
         log.copies += 1;
       });
     };
     const onCut = (e: ClipboardEvent) => {
+      rememberSelection(e);
       if (!isTextField(e.target)) return;
       const el = e.target;
       setTimeout(() =>
@@ -175,10 +232,15 @@ export default function KeystrokeTracker() {
       const text = e.dataTransfer?.getData("text") ?? "";
       if (!text) return;
       const el = e.target;
+      const outside = isLongPaste(text) && !isFromPage(text);
       setTimeout(() =>
-        record(el, "drop", (log) => {
+        record(el, outside ? "drop:outside" : "drop", (log) => {
           log.drops += 1;
           log.dropped_chars += text.length;
+          if (outside) {
+            log.outside_pastes += 1;
+            log.outside_pasted_chars += text.length;
+          }
         })
       );
     };
@@ -195,9 +257,16 @@ export default function KeystrokeTracker() {
     const onInput = (e: Event) => {
       if (!isTextField(e.target)) return;
       const log = logFor(e.target);
+      // Text the browser reports as typed: phone keyboards and input methods
+      // (whose keys don't always show as key presses) and autocorrect.
+      if (e instanceof InputEvent && TYPED_INPUT.includes(e.inputType)) {
+        const data = e.data ?? e.dataTransfer?.getData("text") ?? "";
+        log.typed_chars += data.length;
+      }
       log.text = e.target.value;
       log.last_input_at = Date.now();
       dirty.add(log.qid);
+      keep(log);
     };
     // A chat message: send it as its own answer, then start the next one.
     const onSubmitted = (e: Event) => {
@@ -214,7 +283,10 @@ export default function KeystrokeTracker() {
         drops: 0,
         pasted_chars: 0,
         dropped_chars: 0,
+        outside_pastes: 0,
+        outside_pasted_chars: 0,
         keypad_chars: 0,
+        typed_chars: 0,
         keystroke_order: [],
         text: "",
         first_input_at: null,
@@ -230,11 +302,12 @@ export default function KeystrokeTracker() {
       if (document.visibilityState === "hidden") flushAll();
     };
 
-    document.addEventListener("keyup", onKeyUp, true);
+    document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("paste", onPaste, true);
     document.addEventListener("copy", onCopy, true);
     document.addEventListener("cut", onCut, true);
     document.addEventListener("drop", onDrop, true);
+    document.addEventListener("dragstart", rememberSelection, true);
     document.addEventListener("keypad-insert", onKeypad, true);
     document.addEventListener("input", onInput, true);
     document.addEventListener("answer-submitted", onSubmitted, true);
@@ -243,11 +316,12 @@ export default function KeystrokeTracker() {
     window.addEventListener("pagehide", flushAll);
     return () => {
       flushAll();
-      document.removeEventListener("keyup", onKeyUp, true);
+      document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("paste", onPaste, true);
       document.removeEventListener("copy", onCopy, true);
       document.removeEventListener("cut", onCut, true);
       document.removeEventListener("drop", onDrop, true);
+      document.removeEventListener("dragstart", rememberSelection, true);
       document.removeEventListener("keypad-insert", onKeypad, true);
       document.removeEventListener("input", onInput, true);
       document.removeEventListener("answer-submitted", onSubmitted, true);

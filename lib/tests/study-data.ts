@@ -64,6 +64,62 @@ export async function loadStudyCohort(
   return loadSubjectsLogs(subjects);
 }
 
+/** The events that mark a step finished — what the dashboard's figures change on. */
+export const MILESTONE_EVENTS = [
+  "form_assigned",
+  "screening_completed",
+  "consent_given",
+  "survey_completed",
+  "test_completed",
+  "condition_assigned",
+  "lesson_completed",
+  "grade_lines_completed",
+];
+
+/**
+ * A cheap "has anything changed?" value for the cohort: how many milestone
+ * events have been logged since `start`. A count aggregation, so it costs about
+ * one read per thousand events rather than one per event.
+ */
+export async function cohortFingerprint(start: string): Promise<string> {
+  const snap = await getFirestore()
+    .collection("logs")
+    .where("event", "in", MILESTONE_EVENTS)
+    .where("timestamp", ">=", start)
+    .count()
+    .get();
+  return String(snap.data().count);
+}
+
+/** Loaded cohorts, reused while nothing has changed (see loadStudyCohortCached). */
+const cohortCache = new Map<string, { fingerprint: string; at: number; docs: LogDoc[] }>();
+const CACHE_MAX_AGE_MS = 10 * 60 * 1000;
+
+/**
+ * loadStudyCohort, but served from memory when no step has been finished since
+ * the last load (same milestone fingerprint) and the copy is under 10 minutes
+ * old. On the free Firebase plan every dashboard load and every CSV download
+ * used to re-read the whole cohort; this makes repeat views nearly free.
+ *
+ * Events that are not milestones (e.g. a participant mid-step) can lag by up to
+ * the max age; anything that finishes a step forces a fresh read. The cache is
+ * per server instance, so it is a saving, never a source of truth.
+ */
+export async function loadStudyCohortCached(
+  start: string,
+  options: { includeTeamTests: boolean }
+): Promise<LogDoc[]> {
+  const fingerprint = await cohortFingerprint(start);
+  const key = `${start}|${options.includeTeamTests}`;
+  const hit = cohortCache.get(key);
+  if (hit && hit.fingerprint === fingerprint && Date.now() - hit.at < CACHE_MAX_AGE_MS) {
+    return hit.docs;
+  }
+  const docs = await loadStudyCohort(start, options);
+  cohortCache.set(key, { fingerprint, at: Date.now(), docs });
+  return docs;
+}
+
 /**
  * Grades each submission once and reuses the stored grade after that. A stored
  * grade is used only when it was produced from these exact answers.

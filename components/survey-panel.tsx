@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import OptionRow, { OptionRowState } from "@/components/option-row";
 import MathInputField from "@/components/math-input-field";
+import { isFromPage, isLongPaste } from "@/lib/page-clipboard";
 import {
   parseMulti,
   parseTyping,
@@ -115,6 +116,10 @@ function useTypingSignals(
   const update = (patch: (s: TypingSignals) => void) => {
     if (!enabled) return;
     resume();
+    // Marks the record as using the outside-the-page paste rule (records
+    // without these fields are judged by the old 20-character rule).
+    signals.current.outsidePasteCount ??= 0;
+    signals.current.outsidePastedChars ??= 0;
     patch(signals.current);
     save();
   };
@@ -166,26 +171,42 @@ function useTypingSignals(
         if (event.key === "Backspace" || event.key === "Delete") s.backspaces += 1;
         if (s.firstKeyAt == null) s.firstKeyAt = Date.now();
       }),
-    onPaste: (event: React.ClipboardEvent) =>
+    onPaste: (event: React.ClipboardEvent) => {
+      const text = event.clipboardData.getData("text");
+      // Judged now, before the text lands in the box.
+      const outside = isLongPaste(text) && !isFromPage(text);
       update((s) => {
         s.pasteCount += 1;
-        s.pastedChars += event.clipboardData.getData("text").length;
-      }),
-    onDrop: (event: React.DragEvent) =>
+        s.pastedChars += text.length;
+        if (outside) {
+          s.outsidePasteCount = (s.outsidePasteCount ?? 0) + 1;
+          s.outsidePastedChars = (s.outsidePastedChars ?? 0) + text.length;
+        }
+      });
+    },
+    onDrop: (event: React.DragEvent) => {
+      const text = event.dataTransfer.getData("text");
+      const outside = isLongPaste(text) && !isFromPage(text);
       update((s) => {
-        s.droppedChars += event.dataTransfer.getData("text").length;
-      }),
+        s.droppedChars += text.length;
+        if (outside) {
+          s.outsidePasteCount = (s.outsidePasteCount ?? 0) + 1;
+          s.outsidePastedChars = (s.outsidePastedChars ?? 0) + text.length;
+        }
+      });
+    },
     onInput: (event: React.FormEvent) =>
       update((s) => {
         s.lastInputAt = Date.now();
         // Text the browser reports as typed — counts phone keyboards and input
-        // methods, whose keys don't always show up as key presses.
+        // methods, whose keys don't always show up as key presses, and autocorrect.
         const native = event.nativeEvent as InputEvent;
+        const data = native.data ?? native.dataTransfer?.getData("text") ?? "";
         if (
-          (native.inputType === "insertText" || native.inputType === "insertCompositionText") &&
-          native.data
+          ["insertText", "insertCompositionText", "insertReplacementText"].includes(native.inputType) &&
+          data
         ) {
-          s.typedChars = (s.typedChars ?? 0) + native.data.length;
+          s.typedChars = (s.typedChars ?? 0) + data.length;
         }
       }),
   };

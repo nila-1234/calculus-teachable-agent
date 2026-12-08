@@ -4,16 +4,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Figtree } from "next/font/google";
 import AppHeader from "@/components/app-header";
 import Button from "@/components/button";
+import { CalendarIcon } from "@radix-ui/react-icons";
+import { MetricCard, SegmentedControl, StatusIndicator } from "@/components/instructor/dashboard-ui";
 import type { Insights } from "@/lib/tests/insights";
+import type { PosttestEffort } from "@/lib/tests/posttest-effort";
 import type { ScreeningQ1aGrade } from "@/lib/tests/screening-q1a";
 import {
   ARMS,
-  Collapsible,
   SectionHeading,
   SideMenu,
   SmallSampleNote,
+  PosttestEffortCard,
   StudentPerformance,
-  QuestionList,
   DataQuality,
   SurveysOverview,
   ParticipantsList,
@@ -22,10 +24,18 @@ import {
   type ArmSurveys,
   TimeOverview,
   type ArmTime,
+  ExcludedList,
+  AiPerformanceSection,
+  type ExcludedRow,
+  type AiPerfData,
+  type ChatData,
+  type TranscriptPerson,
   type Arm,
   type ArmData,
 } from "@/components/instructor/study-dashboard";
 import type { FlowSummary } from "@/lib/tests/flow";
+import type { InstructionAnalysis } from "@/lib/tests/instruction-analysis";
+import { InstructionSection } from "@/components/instructor/instruction-section";
 
 /**
  * Instructor results view, shared by /instructor/analysis (everyone) and
@@ -44,7 +54,7 @@ const figtree = Figtree({ subsets: ["latin"] });
 const TOKEN_KEY = "gradingExportToken";
 
 /** Sections that open and close; a menu click opens them. */
-const COLLAPSIBLE = new Set(["question-details", "pre-survey", "post-survey"]);
+const COLLAPSIBLE = new Set(["pre-survey", "post-survey"]);
 
 type SectionFilters = Record<"time" | "quality" | "surveys" | "participants", Arm | null>;
 
@@ -74,6 +84,19 @@ type Summary = {
   armViews: { lesson: ArmView; agent: ArmView };
   /** Screening Q1a, graded but outside every pre/post figure. */
   screeningQ1a?: Q1aRow[];
+  /** Study cohort only (see studyExtras in /api/grading-export). */
+  showExcluded?: boolean;
+  dataQuality?: {
+    screeningOutcomes: FlowSummary["screeningOutcomes"];
+    completers: { total: number; agent: number; lesson: number };
+    aiCheck: { all: FlowSummary["aiCheck"]; agent: FlowSummary["aiCheck"]; lesson: FlowSummary["aiCheck"] };
+  };
+  exclusions?: ExcludedRow[];
+  aiPerformance?: AiPerfData;
+  posttestEffort?: PosttestEffort;
+  chat?: ChatData;
+  /** What each arm did during instruction (lib/tests/instruction-analysis). */
+  instruction?: InstructionAnalysis;
 };
 
 type ArmView = { insights: Insights; flow: FlowSummary };
@@ -105,6 +128,17 @@ const CRIT_LABELS: Record<string, string> = {
 };
 const critLabel = (id: string) => CRIT_LABELS[id] ?? id;
 
+/** The cohort start as the team reads it: Eastern time (the study runs from CMU). */
+function formatSince(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export type StudyResultsProps = {
   title: string;
   intro: string;
@@ -125,9 +159,18 @@ export default function StudyResults({
   since,
 }: StudyResultsProps) {
   // Study dashboard only: also show the team's own test- runs.
-  const [includeTests, setIncludeTests] = useState(false);
+  // Team test runs and excluded participants are always left out (decided
+  // 2026-12-06); their toggles were removed. The API still supports
+  // ?tests=1 / ?excluded=1 for a direct export.
+  const includeTests = false;
+  // Study dashboard only: put excluded participants back into the figures.
+  const showExcluded = false;
+  // Show the pilot's participants too (from Nov 23), e.g. for a demo.
+  const [includePilot, setIncludePilot] = useState(false);
   const cohortParam = cohort
-    ? `&cohort=${cohort}${includeTests ? "&tests=1" : ""}`
+    ? `&cohort=${cohort}${includeTests ? "&tests=1" : ""}${showExcluded ? "&excluded=1" : ""}${
+        includePilot ? "&pilot=1" : ""
+      }`
     : "";
   const [token, setToken] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -257,7 +300,7 @@ export default function StudyResults({
     };
   }, [cohort, loaded, fetchFingerprint, load]);
 
-  // Flipping "Show test runs" reloads with the new filter.
+  // Flipping "Include pilot data" reloads with the new start.
   const firstFilter = useRef(true);
   useEffect(() => {
     if (firstFilter.current) {
@@ -266,9 +309,9 @@ export default function StudyResults({
     }
     if (loadedToken.current) void load(loadedToken.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [includeTests]);
+  }, [includePilot]);
 
-  /** An export's URL (respects "Include test runs" via cohortParam). */
+  /** An export's URL (respects "Include pilot data" via cohortParam). */
   const hrefFor = (format: string, extra = "") =>
     `/api/grading-export?format=${format}&token=${encodeURIComponent(token)}${cohortParam}${extra}`;
 
@@ -363,6 +406,12 @@ export default function StudyResults({
             key,
             {
               completers: flow.completers,
+              scored: pairs.length,
+              scores: pairs.map((r) => ({
+                id: String(r.subject_id),
+                pre: r.pre_points as number,
+                post: r.post_points as number,
+              })),
               insights: summary.armViews[key].insights,
               avgPre: mean("pre_points"),
               avgPost: mean("post_points"),
@@ -380,7 +429,7 @@ export default function StudyResults({
     });
 
   return (
-    <main className={`${figtree.className} flex min-h-screen flex-col bg-[#f4f4f2]`}>
+    <main className={`${figtree.className} flex min-h-screen flex-col bg-[#F5F5F3] tabular-nums text-[#202124]`}>
       <AppHeader />
 
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
@@ -390,27 +439,30 @@ export default function StudyResults({
           </div>
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <h1 className="text-[32px] font-bold leading-tight text-stone-900">{title}</h1>
-              {summary && (
-                <p className="flex items-center gap-2 text-sm text-stone-600">
-                  <span
-                    aria-hidden
-                    className={`h-2 w-2 rounded-full ${refreshError ? "bg-red-500" : "bg-lime-600"}`}
-                  />
-                  {cohort ? "Live · updated" : "Updated"} {updatedAt}
-                  {refreshing && " · updating…"}
-                  {refreshError && (
-                    <span className="text-red-700" title={refreshError}>
-                      · refresh failed
-                    </span>
+            <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div className="min-w-0">
+                <h1 className="text-[30px] font-semibold leading-tight tracking-tight">{title}</h1>
+                <p className="mt-1 text-[15px] text-[#5F6672]">
+                  {intro.replace(
+                    "{since}",
+                    summary?.studyStart ? formatSince(summary.studyStart) : (since ?? "the study start")
                   )}
                 </p>
+              </div>
+              {summary && (
+                <div
+                  className="pt-2"
+                  title={cohort ? "Checks for new data every few seconds while this tab is open. Test scores appear once a participant finishes the study." : undefined}
+                >
+                  <StatusIndicator
+                    live={!!cohort}
+                    updatedAt={updatedAt || null}
+                    refreshing={refreshing}
+                    error={refreshError}
+                  />
+                </div>
               )}
-            </div>
-            <p className="mt-2 text-[15px] leading-6 text-stone-600">
-              {intro.replace("{since}", since ?? "the study start")}
-            </p>
+            </header>
 
             {/* The token is only asked for until results load. */}
             {!summary && (
@@ -424,7 +476,7 @@ export default function StudyResults({
                   }}
                   placeholder="Paste export token"
                   aria-label="Export token"
-                  className="h-11 w-72 rounded-xl border border-[#e1e1dc] bg-white px-3 text-sm text-stone-800 focus:border-lime-600 focus:outline-none"
+                  className="h-11 w-72 rounded-xl border border-[#E2E4E7] bg-white px-3 text-sm text-[#202124] focus:border-lime-600 focus:outline-none"
                 />
                 <Button onClick={() => void load(token)}>
                   {status === "loading" ? "Loading…" : "Load results"}
@@ -433,37 +485,72 @@ export default function StudyResults({
             )}
 
             {error && (
-              <p className="mt-4 rounded-[14px] border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+              <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
                 {error}
               </p>
             )}
 
             {summary && perArm && allView && (
               <>
-                <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-[#e1e1dc] pb-5">
-                  {cohort && (
-                    <label
-                      title="Test runs use participant IDs starting with test-"
-                      className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={includeTests}
-                        onChange={(event) => setIncludeTests(event.target.checked)}
-                        className="h-4 w-4 accent-lime-600"
-                      />
-                      Include test runs
-                    </label>
-                  )}
+                {cohort && (
+                  // Which data every figure uses: the main study, or the pilot too.
+                  <div className="mt-5 grid gap-x-8 gap-y-4 rounded-xl border border-[#E2E4E7] bg-white px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold text-[#202124]">Study dataset</p>
+                      <div className="mt-2">
+                        <SegmentedControl
+                          label="Study dataset"
+                          value={includePilot ? "pilot" : "main"}
+                          onChange={(v) => setIncludePilot(v === "pilot")}
+                          options={[
+                            { value: "main", label: "Main study only" },
+                            { value: "pilot", label: "Include pilot" },
+                          ]}
+                        />
+                      </div>
+                      <p className="mt-2 text-[13px] text-[#5F6672]">
+                        {includePilot
+                          ? "Pilot participants (from Nov 23) are included in every figure. Runs before Dec 4 had no pre-test gate and an earlier AI-use rule, so some would be stopped under today’s rules."
+                          : "Dataset selection applies to all dashboard figures."}
+                      </p>
+                    </div>
+                    <div className="text-left sm:text-right sm:whitespace-nowrap">
+                      <p className="text-[13px] text-[#5F6672]">Data collected since</p>
+                      <p className="mt-1 flex items-center gap-2 text-[17px] font-semibold text-[#202124] sm:justify-end">
+                        <CalendarIcon className="h-4 w-4 shrink-0 text-[#5F6672]" />
+                        {summary.studyStart ? formatSince(summary.studyStart) : since}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Study completion summary: completers in the analysis, per arm. */}
+                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                  <MetricCard
+                    label="Completers in the analysis"
+                    value={perArm.agent.completers + perArm.lesson.completers}
+                    sub={(() => {
+                      const all = summary.dataQuality?.completers.total;
+                      const inAnalysis = perArm.agent.completers + perArm.lesson.completers;
+                      return all != null && all > inAnalysis
+                        ? `of ${all} who finished the study · ${all - inAnalysis} excluded`
+                        : "everyone who finished the study";
+                    })()}
+                  />
+                  {ARMS.map((a) => (
+                    <MetricCard key={a.key} arm={a.key} label={a.label} value={perArm[a.key].completers} sub="in the analysis" />
+                  ))}
                 </div>
 
+                <div className="mt-4">
                 <SmallSampleNote
                   counts={{ agent: perArm.agent.completers, lesson: perArm.lesson.completers }}
                 />
+                </div>
 
                 {!summary.allComplete && (
-                  <div className="mt-4 rounded-[14px] border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-900">
-                    <p className="font-bold">Some submissions are not fully graded.</p>
+                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-900">
+                    <p className="font-semibold">Some submissions are not fully graded.</p>
                     <p className="mt-1">
                       Their totals are partial scores, not low scores — do not treat
                       them as results.
@@ -486,41 +573,16 @@ export default function StudyResults({
                     data={perArm}
                     max={summary.insights.totalMax}
                     bands={summary.insights.scorePre.map((b) => b.label)}
-                    onAllQuestions={() => {
-                      toggleOpen("question-details", true);
-                      requestAnimationFrame(() =>
-                        document
-                          .getElementById("question-details")
-                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                      );
-                    }}
+                    criterionLabel={critLabel}
                   />
 
-                  <div className="mt-8">
-                    <Collapsible
-                      id="question-details"
-                      title="Question details"
-                      meta={`${allView.insights.items.length} questions`}
-                      open={openSections.has("question-details")}
-                      onToggle={() => toggleOpen("question-details")}
-                    >
-                      <QuestionList
-                        items={allView.insights.items}
-                        byArm={{
-                          agent: perArm.agent.completers > 0 ? perArm.agent.insights : null,
-                          lesson: perArm.lesson.completers > 0 ? perArm.lesson.insights : null,
-                        }}
-                        criterionLabel={critLabel}
-                      />
-                    </Collapsible>
-                  </div>
                 </section>
 
                 {/* ============================== Time */}
-                <section id="time" className="mt-14 scroll-mt-6">
+                <section id="time" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                   <SectionHeading
                     id="time"
-                    title="Time"
+                    title="Time analysis"
                     filter={filters.time}
                     onFilter={(a) => setFilters((f) => ({ ...f, time: a }))}
                   />
@@ -549,33 +611,94 @@ export default function StudyResults({
                 </section>
 
                 {/* ============================== Data quality */}
-                <section id="data-quality" className="mt-14 scroll-mt-6">
-                  <SectionHeading
-                    id="data-quality"
-                    title="Data quality"
-                    filter={filters.quality}
-                    onFilter={(a) => setFilters((f) => ({ ...f, quality: a }))}
-                  />
+                <section id="data-quality" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
+                  {/* Always both arms: screening happens before arms are assigned. */}
+                  <SectionHeading id="data-quality" title="Data quality" />
+                  {/* The study dashboard counts everyone here, excluded or not
+                      (summary.dataQuality); other pages fall back to the flow. */}
                   {summary.flow?.screeningOutcomes && qualityView?.flow?.aiCheck ? (
                     <DataQuality
-                      outcomes={summary.flow.screeningOutcomes}
-                      aiCheck={qualityView.flow.aiCheck}
-                      completed={{
-                        total: summary.flow.completers,
-                        agent: summary.armViews.agent.flow.completers,
-                        lesson: summary.armViews.lesson.flow.completers,
-                      }}
+                      outcomes={summary.dataQuality?.screeningOutcomes ?? summary.flow.screeningOutcomes}
+                      aiCheck={
+                        summary.dataQuality
+                          ? summary.dataQuality.aiCheck[filters.quality ?? "all"]
+                          : qualityView.flow.aiCheck
+                      }
+                      completed={
+                        summary.dataQuality?.completers ?? {
+                          total: summary.flow.completers,
+                          agent: summary.armViews.agent.flow.completers,
+                          lesson: summary.armViews.lesson.flow.completers,
+                        }
+                      }
+                      excluded={summary.exclusions}
+                      showExcluded={!!summary.showExcluded}
+                      excludedList={
+                        summary.exclusions && (
+                          <ExcludedList rows={summary.exclusions} shown={!!summary.showExcluded} />
+                        )
+                      }
                       filter={filters.quality}
                       screeningHref={hrefFor("screening")}
                       flaggedHref={hrefFor("answers", "&flagged=1")}
                     />
                   ) : (
-                    <p className="mt-3 text-sm text-stone-500">No screening data yet.</p>
+                    <p className="mt-3 text-sm text-[#5F6672]">No screening data yet.</p>
                   )}
+                  {summary.posttestEffort && <PosttestEffortCard data={summary.posttestEffort} />}
                 </section>
 
+                {/* ============================== Participants */}
+                <section id="participants" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
+                  <SectionHeading
+                    id="participants"
+                    title="Participants"
+                    filter={filters.participants}
+                    onFilter={(a) => setFilters((f) => ({ ...f, participants: a }))}
+                  />
+                  <ParticipantsList people={participantRows} />
+                </section>
+
+                {/* ============================== AI usage after the pre-test */}
+                {summary.aiPerformance && (
+                  <section id="ai-performance" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
+                    <SectionHeading id="ai-performance" title="AI usage monitoring" />
+                    <AiPerformanceSection data={summary.aiPerformance} />
+                  </section>
+                )}
+
+                {/* ============================== Instruction */}
+                {summary.instruction && (
+                  <section id="instruction" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
+                    <SectionHeading id="instruction" title="Instruction" />
+                    <InstructionSection
+                      instruction={summary.instruction}
+                      chat={summary.chat}
+                      transcripts={summary.flow.participants
+                        .filter((p) => p.arm === "agent")
+                        .map(
+                          (p): TranscriptPerson => ({
+                            id: p.subjectId,
+                            tasks: p.instruction.agentTasks.map((t) => ({
+                              task: t.task,
+                              summary: t.summary,
+                              items: t.items.map((it) => ({
+                                title: it.title,
+                                outcome: it.outcome,
+                                turns: it.turns,
+                              })),
+                            })),
+                          })
+                        )}
+                      codeUrl={`/api/instruction-codes?token=${encodeURIComponent(token)}${cohortParam}`}
+                      csvHref={hrefFor("explanations")}
+                      onCoded={() => void load(token, true)}
+                    />
+                  </section>
+                )}
+
                 {/* ============================== Surveys */}
-                <section id="surveys" className="mt-14 scroll-mt-6">
+                <section id="surveys" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                   <SectionHeading
                     id="surveys"
                     title="Surveys"
@@ -584,6 +707,7 @@ export default function StudyResults({
                   />
                   <SurveysOverview
                     filter={filters.surveys}
+                    counts={{ agent: perArm.agent.completers, lesson: perArm.lesson.completers }}
                     data={
                       Object.fromEntries(
                         ARMS.map(({ key }) => {
@@ -602,19 +726,8 @@ export default function StudyResults({
                   />
                 </section>
 
-                {/* ============================== Participants */}
-                <section id="participants" className="mt-14 scroll-mt-6">
-                  <SectionHeading
-                    id="participants"
-                    title="Full flow per participant"
-                    filter={filters.participants}
-                    onFilter={(a) => setFilters((f) => ({ ...f, participants: a }))}
-                  />
-                  <ParticipantsList people={participantRows} />
-                </section>
-
                 {/* ============================== Downloads */}
-                <section id="downloads" className="mt-14 scroll-mt-6">
+                <section id="downloads" className="mt-8 scroll-mt-6 border-t border-[#E2E4E7] pt-8">
                   <SectionHeading id="downloads" title="Downloads" />
                   <DownloadsPanel hrefFor={(f) => hrefFor(f)} generatedAt={summary.generatedAt} />
                 </section>

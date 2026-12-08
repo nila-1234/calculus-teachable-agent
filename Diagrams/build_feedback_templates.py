@@ -1,12 +1,14 @@
 """Build feedback-templates.json from feedback_templates.csv.
 
-feedback_templates.csv is the editable source: one row per template and criterion, with the
-template and example text copied verbatim from the Figma tables on "Page (confirmed flow)".
+feedback_templates.csv is the editable source: one row per template and example criterion,
+with the template and example text copied verbatim from the Figma tables ("Calculus TA Chat
+Flow (25).pdf"). A template with no example (the probes) has one row with criterion_id and
+"Example response" left blank. Templates are multi-line: the app shows the line breaks.
 After editing it, run:
     python3 build_feedback_templates.py
 
 It writes the JSON here and into the app's lib/, which is what the app reads.
-The build fails if a branch is missing a row, or if criteria disagree on a template or speaker.
+The build fails if a template is missing, or if rows disagree on a template or speaker.
 
 CSV columns read: scenario, feedback_type, criterion_id, "Feedback source" (Prof / Alex),
 "Feedback template", "Example response". The other columns are for people reading the CSV.
@@ -57,14 +59,17 @@ SCENARIOS = {
     "3c": {"sample_rate": 1.0, "then": "try_again"},
 }
 
-# Feedback types each branch has (c skips the probe).
-TYPES = {"a": ["probe", "sufficient", "insufficient"], "b": ["probe", "sufficient", "insufficient"], "c": ["insufficient_2nd"]}
+# Feedback types each branch has (c skips the probe). 2b also has the ECF feedback: the TA
+# saw that the step correctly carries an earlier error forward, but kept the wrong PASS.
+BRANCH_TYPES = {"a": ["probe", "sufficient", "insufficient"], "b": ["probe", "sufficient", "insufficient"], "c": ["insufficient_2nd"]}
+TYPES = {sc: BRANCH_TYPES[sc[1]] + (["ecf_recognized"] if sc == "2b" else []) for sc in SCENARIOS}
 
 # Node ids in feedback_flow.mmd → [branch, feedback type].
 MERMAID_NODES = {
     "PA": ["a", "probe"], "SA": ["a", "sufficient"], "IA": ["a", "insufficient"],
     "PB": ["b", "probe"], "SB": ["b", "sufficient"], "IB": ["b", "insufficient"],
     "C": ["c", "insufficient_2nd"],
+    "ECF": ["b", "ecf_recognized"],
 }
 
 # The app's CommentSpeaker values (Figma calls them Prof and Alex).
@@ -87,10 +92,10 @@ def main() -> None:
     errors = []
     for i, row in enumerate(rows, start=2):  # line 1 is the header
         sc, ft = row["scenario"], row["feedback_type"]
-        cid = CSV_CRITERIA.get(row["criterion_id"], row["criterion_id"])
+        cid = CSV_CRITERIA.get(row["criterion_id"], row["criterion_id"]) or None
         who = CSV_SPEAKERS.get(row["Feedback source"], row["Feedback source"])
         where = f"line {i} ({sc}.{ft}.{row['criterion_id']})"
-        if sc not in SCENARIOS or ft not in TYPES[sc[1]] or cid not in CRITERIA or who not in SPEAKERS:
+        if sc not in SCENARIOS or ft not in TYPES[sc] or (cid and cid not in CRITERIA) or who not in SPEAKERS:
             errors.append(f"{where}: unknown scenario, feedback type, criterion or speaker")
             continue
         template = spoken_text(row["Feedback template"])
@@ -102,30 +107,33 @@ def main() -> None:
         })
         if (entry["template"], entry["speaker"]) != (template, who):
             errors.append(f"{where}: template or speaker differs from the other criteria")
+        if not cid:
+            if row["Example response"]:
+                errors.append(f"{where}: an example needs a criterion_id")
+            continue
         if cid in entry["examples"]:
             errors.append(f"{where}: duplicate row")
         entry["examples"][cid] = row["Example response"]
 
     for sc in SCENARIOS:
-        for ft in TYPES[sc[1]]:
-            missing = [cid for cid in CRITERIA if cid not in templates[sc].get(ft, {}).get("examples", {})]
-            if missing:
-                errors.append(f"{sc}.{ft}: no row for {', '.join(missing)}")
+        for ft in TYPES[sc]:
+            if ft not in templates[sc]:
+                errors.append(f"{sc}.{ft}: no row")
     if errors:
         raise SystemExit("Build failed:\n  " + "\n  ".join(errors))
 
     out = {
-        "source": "Figma 'Calculus TA Chat Flow' → feedback_templates.csv → build_feedback_templates.py. Do not edit by hand.",
+        "source": "Figma 'Calculus TA Chat Flow' (25) → feedback_templates.csv → build_feedback_templates.py. Do not edit by hand.",
         "criteria": CRITERIA,
         "scenarios": SCENARIOS,
         "mermaid_nodes": MERMAID_NODES,
-        "templates": {sc: {ft: templates[sc][ft] for ft in TYPES[sc[1]]} for sc in SCENARIOS},
+        "templates": {sc: {ft: templates[sc][ft] for ft in TYPES[sc]} for sc in SCENARIOS},
     }
     text = json.dumps(out, ensure_ascii=False, indent=2) + "\n"
     for path in OUTS:
         path.write_text(text, encoding="utf-8")
     count = sum(len(t) for t in out["templates"].values())
-    print(f"Wrote {', '.join(str(p.relative_to(HERE.parent)) for p in OUTS)}: {count} templates, {len(rows)} examples")
+    print(f"Wrote {', '.join(str(p.relative_to(HERE.parent)) for p in OUTS)}: {count} templates, {len(rows)} rows")
 
 
 if __name__ == "__main__":

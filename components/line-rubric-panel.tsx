@@ -5,10 +5,12 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
+  ChevronDownIcon,
   Cross2Icon,
   DragHandleDots2Icon,
   UpdateIcon,
 } from "@radix-ui/react-icons";
+import { DropdownMenu } from "@radix-ui/themes";
 import MathDisplay from "@/components/math-display";
 import Button from "@/components/button";
 import DiscussionPanel, { DiscussionMessage } from "@/components/discussion-panel";
@@ -87,6 +89,63 @@ const PHASE_PILL: Partial<Record<Phase, { text: string; className: string }>> = 
 
 const DIM = "opacity-40 pointer-events-none";
 
+// Radix menu items are one line tall by default; rubric labels can run to several lines.
+const MENU_ITEM_STYLE: React.CSSProperties = {
+  height: "auto",
+  minHeight: "var(--base-menu-item-height)",
+  paddingTop: 6,
+  paddingBottom: 6,
+  whiteSpace: "normal",
+};
+
+// Grading mode 3: the current step's criterion menu, in place of dragging. Choosing a
+// criterion acts at once, like a drop; the last item is the TA's answer that none applies.
+function CriterionMenu({
+  trigger,
+  items,
+  noneLabel,
+  onChoose,
+  onNone,
+}: {
+  trigger: string;
+  items: { criterion: RubricCriterion; note?: string }[];
+  noneLabel: string;
+  onChoose: (criterionId: string) => void;
+  onNone: () => void;
+}) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger>
+        <button
+          type="button"
+          className="flex w-fit items-center gap-1.5 rounded-lg border-2 border-lime-500 bg-white px-3 py-2 text-xs font-semibold text-lime-800 transition-colors hover:bg-lime-50"
+        >
+          {trigger}
+          <ChevronDownIcon width={13} height={13} />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end" style={{ maxWidth: "min(28rem, 90vw)" }}>
+        {items.map(({ criterion, note }) => (
+          <DropdownMenu.Item
+            key={criterion.id}
+            onSelect={() => onChoose(criterion.id)}
+            style={MENU_ITEM_STYLE}
+          >
+            <span className="flex flex-col gap-0.5">
+              <MathDisplay inline text={criterion.label} />
+              {note ? <span className="text-xs opacity-70">{note}</span> : null}
+            </span>
+          </DropdownMenu.Item>
+        ))}
+        {items.length > 0 ? <DropdownMenu.Separator /> : null}
+        <DropdownMenu.Item onSelect={onNone} style={MENU_ITEM_STYLE}>
+          {noneLabel}
+        </DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
+  );
+}
+
 export type StepPlacement = {
   criterionId: string;
   stepIndex: number;
@@ -153,6 +212,9 @@ type LineRubricPanelProps = {
   // criterion. Only the current step (keyed by answerId, 0-based) takes drops, any bank item
   // can go on it, and the TA moves on with onAdvanceStep once nothing else applies.
   stepByStep?: boolean;
+  // Grading mode 3 (?mode=3): step by step, but criteria are chosen for the current step from
+  // a menu instead of dragged onto it. Nothing is draggable; the bank is just a list.
+  dropdown?: boolean;
   activeSteps?: Record<string, number>;
   skipNotices?: Record<string, SkipNotice | null>;
   onAdvanceStep?: (answerId: string) => void;
@@ -179,6 +241,7 @@ export default function LineRubricPanel({
   onStatusReply,
   onStatusRemark,
   stepByStep = false,
+  dropdown = false,
   activeSteps,
   skipNotices,
   onAdvanceStep,
@@ -315,7 +378,7 @@ export default function LineRubricPanel({
         }
       : stepByStep && phase === "place" && currentStepIndex != null
         ? {
-            text: `Step ${currentStepIndex + 1}: drag on what applies`,
+            text: `Step ${currentStepIndex + 1}: ${dropdown ? "choose" : "drag on"} what applies`,
             className: "bg-lime-100 text-lime-700",
           }
         : PHASE_PILL[phase];
@@ -408,6 +471,16 @@ export default function LineRubricPanel({
   const unassign = (criterionId: string) => {
     const next = { ...currentPlacements };
     delete next[criterionId];
+    updatePlacements(next);
+  };
+
+  // Dropdown mode: after a wrong choice, the TA picks a different criterion for the same step.
+  // One change, so the old one goes back to the list as the new one is checked.
+  const reassign = (fromId: string, toId: string) => {
+    if (currentStepIndex == null) return;
+    const next = { ...currentPlacements };
+    delete next[fromId];
+    next[toId] = { criterionId: toId, stepIndex: currentStepIndex, status: null };
     updatePlacements(next);
   };
 
@@ -510,7 +583,20 @@ export default function LineRubricPanel({
             </div>
           </div>
 
-          {stepByStep ? (
+          {dropdown ? (
+          <p className="mb-4 text-sm text-stone-500">
+            You are grading this student&apos;s work{" "}
+            <span className="font-semibold text-stone-600">one step at a time</span>. For the
+            highlighted step, choose every rubric criterion that applies to it from the menu —
+            there may be none, one, or several. As soon as you choose one, you&apos;ll see
+            whether that&apos;s right; then mark{" "}
+            <span className="font-semibold text-stone-600">Pass</span> if the step satisfies it
+            or <span className="font-semibold text-stone-600">Fail</span> if it does not, and
+            you&apos;ll see whether that call is right too. When nothing else applies, choose{" "}
+            <span className="font-semibold text-stone-600">None applies</span> to move on. The
+            AI student or the professor may comment on or challenge any decision.
+          </p>
+          ) : stepByStep ? (
           <p className="mb-4 text-sm text-stone-500">
             You are grading this student&apos;s work{" "}
             <span className="font-semibold text-stone-600">one step at a time</span>. For the
@@ -558,7 +644,9 @@ export default function LineRubricPanel({
               // on — that step's card makes the drop target obvious without it. And only
               // show it once something is actually being dragged, not just sitting there
               // unplaced in the bank.
-              const showDropHint = stepByStep
+              const showDropHint = dropdown
+                ? false
+                : stepByStep
                 ? isCurrentStep &&
                   phase === "place" &&
                   dragCriterionId != null &&
@@ -664,7 +752,9 @@ export default function LineRubricPanel({
                           return (
                             <div
                               key={criterion.id}
-                              draggable={!isGrading && !lockedByOther && !placementLocked}
+                              draggable={
+                                !dropdown && !isGrading && !lockedByOther && !placementLocked
+                              }
                               onDragStart={handleDragStart(criterion.id)}
                               onDragEnd={handleDragEnd}
                               className={`flex select-none flex-col gap-1.5 rounded-xl px-3.5 py-3 text-xs shadow-sm transition-opacity ${isResolved
@@ -714,6 +804,29 @@ export default function LineRubricPanel({
                                   <Cross2Icon />
                                 </button>
                               </div>
+
+                              {dropdown && isActive && phase === "resolve-placement" ? (
+                                <div className="animate-fade-in-slide flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-stone-200 pt-2.5 text-xs text-stone-600">
+                                  <span className="flex-1">
+                                    <span className="font-semibold">Take another look.</span>{" "}
+                                    Which criterion applies to step {stepIndex + 1}?
+                                  </span>
+                                  <CriterionMenu
+                                    trigger="Choose again"
+                                    items={[
+                                      { criterion, note: "Keep it on this step" },
+                                      ...unassigned.map((other) => ({ criterion: other })),
+                                    ]}
+                                    noneLabel="None of these — remove it"
+                                    onChoose={(chosenId) =>
+                                      chosenId === criterion.id
+                                        ? assignToStep(criterion.id, stepIndex)
+                                        : reassign(criterion.id, chosenId)
+                                    }
+                                    onNone={() => unassign(criterion.id)}
+                                  />
+                                </div>
+                              ) : null}
 
                               {showMarkBlock ? (
                                 <div className="animate-fade-in-slide flex flex-col gap-2 border-t border-stone-200 pt-2.5">
@@ -854,6 +967,26 @@ export default function LineRubricPanel({
                         ) : null}
                         {/* Asked as a question the TA answers, so the UI never asserts
                             for them that nothing applies. */}
+                        {dropdown ? (
+                          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
+                            <span className="flex-1 font-semibold text-stone-700">
+                              {placedHereCount === 0
+                                ? `Which rubric criterion applies to step ${stepIndex + 1}?`
+                                : `Does any other rubric criterion apply to step ${stepIndex + 1}?`}
+                            </span>
+                            <CriterionMenu
+                              trigger={placedHereCount === 0 ? "Choose a criterion" : "Choose another"}
+                              items={unassigned.map((criterion) => ({ criterion }))}
+                              noneLabel={`None ${placedHereCount === 0 ? "" : "other "}applies — ${
+                                stepIndex < steps.length - 1
+                                  ? `go to step ${stepIndex + 2}`
+                                  : "finish this answer"
+                              }`}
+                              onChoose={(criterionId) => assignToStep(criterionId, stepIndex)}
+                              onNone={() => onAdvanceStep?.(currentAnswer.id)}
+                            />
+                          </div>
+                        ) : (
                         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
                           <span className="flex-1">
                             <span className="font-semibold text-stone-700">
@@ -873,6 +1006,7 @@ export default function LineRubricPanel({
                             <ArrowRightIcon width={13} height={13} />
                           </button>
                         </div>
+                        )}
                       </div>
                     ) : null}
                   </div>
@@ -894,12 +1028,14 @@ export default function LineRubricPanel({
               }`}
           >
             <span className="mb-3 block text-xs font-bold uppercase tracking-wider text-stone-400">
-              {stepByStep && currentStepIndex != null && unassigned.length > 0
-                ? `Drag what applies to step ${currentStepIndex + 1}`
-                : "Drag rubrics to the appropriate step"}
+              {dropdown
+                ? "Rubric criteria left to apply"
+                : stepByStep && currentStepIndex != null && unassigned.length > 0
+                  ? `Drag what applies to step ${currentStepIndex + 1}`
+                  : "Drag rubrics to the appropriate step"}
             </span>
 
-            {stepByStep && phase === "resolve-placement" && currentStepIndex != null ? (
+            {stepByStep && !dropdown && phase === "resolve-placement" && currentStepIndex != null ? (
               <p className="mb-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
                 Doesn&apos;t belong on step {currentStepIndex + 1}? Drag it back here. Drop it on
                 the step again to keep it there.
@@ -908,7 +1044,9 @@ export default function LineRubricPanel({
 
             {unassigned.length === 0 ? (
               <p className="text-xs text-stone-400">
-                All rubric items are placed. Drag one back here to unassign it.
+                {dropdown
+                  ? "Every rubric criterion has been applied."
+                  : "All rubric items are placed. Drag one back here to unassign it."}
               </p>
             ) : (
               <div className="flex flex-col gap-2">
@@ -918,6 +1056,17 @@ export default function LineRubricPanel({
                   // apply to the current step, so all are draggable while nothing is in
                   // progress.
                   const isAvailable = stepByStep ? phase === "place" : isActive;
+                  // Dropdown mode: a plain reference list; criteria are chosen from the step.
+                  if (dropdown) {
+                    return (
+                      <div
+                        key={criterion.id}
+                        className="rounded-lg border-2 border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700"
+                      >
+                        <MathDisplay text={criterion.label} />
+                      </div>
+                    );
+                  }
 
                   return (
                     <div
@@ -1012,7 +1161,9 @@ export default function LineRubricPanel({
             openThread.flow.kind === "dragging"
               ? openDiscussion.kind === "status"
                 ? "Close this and mark it again to try again"
-                : stepByStep
+                : dropdown
+                  ? "Close this and choose again from the step's menu"
+                  : stepByStep
                   ? "Close this and drag the item back to the rubric list, or onto the step again to keep it"
                   : "Close this and drag the item to try again"
               : openThread.flow.kind === "resolved"

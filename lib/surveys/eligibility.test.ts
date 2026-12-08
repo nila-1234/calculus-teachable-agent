@@ -153,3 +153,28 @@ test("over the ceiling but failing another check: screened out, no grading neede
   assert.equal(r.needsCeilingCheck, false);
   assert.deepEqual(r.failedItems, ["algebra_check"]);
 });
+
+// ── The outside-the-page paste rule (2026-12-04) ──────────────────────────────
+// Records from the current screener carry outsidePasteCount; the tests above
+// use records without it and so cover the old 20-character rule.
+const now = (patch: Partial<typeof EMPTY_TYPING>) =>
+  withTyping({ outsidePasteCount: 0, outsidePastedChars: 0, firstFocusAt: 1, ...patch });
+
+test("pasting the problem statement or own text into Q5 is fine", () => {
+  const r = evaluateEligibility(now({ keystrokes: 20, pastedChars: 60, pasteCount: 2 }));
+  assert.equal(r.eligible, true, r.reasons.join("; "));
+});
+
+test("an outside paste of 4+ characters into Q5 screens out", () => {
+  const r = evaluateEligibility(
+    now({ keystrokes: 70, pastedChars: 5, pasteCount: 1, outsidePasteCount: 1, outsidePastedChars: 5 })
+  );
+  assert.equal(r.eligible, false);
+  assert.match(r.reasons.join(" "), /5 characters pasted from outside the page/);
+});
+
+test("Q5: more than 3 untyped characters screen out", () => {
+  const len = base[AI_CHECK_ITEM].length;
+  assert.equal(evaluateEligibility(now({ keystrokes: len - 4 })).eligible, false);
+  assert.equal(evaluateEligibility(now({ keystrokes: len - 3 })).eligible, true);
+});

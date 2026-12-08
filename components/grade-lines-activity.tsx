@@ -87,9 +87,13 @@ export default function GradeLinesActivity({
   const templatedFeedback = discussionMode === 3;
   // How the TA walks the rubric: 1 = criterion by criterion (each item in rubric order is
   // dragged to its step), 2 = step by step (each step of the answer in turn, dragging on
-  // whichever items apply to it — none, one or several — then moving on). Defaults to 1.
-  const gradingMode = searchParams.get("mode") === "2" ? 2 : 1;
-  const stepByStep = gradingMode === 2;
+  // whichever items apply to it — none, one or several — then moving on), 3 = step by step,
+  // but the TA picks what applies to each step from a dropdown instead of dragging.
+  // Defaults to 2.
+  const modeParam = searchParams.get("mode");
+  const gradingMode = modeParam === "1" ? 1 : modeParam === "3" ? 3 : 2;
+  const stepByStep = gradingMode !== 1;
+  const dropdown = gradingMode === 3;
   // Step-by-step mode only, keyed by answerId: the 0-based step being worked on, how many
   // times the TA has tried to move past each step, and the professor's nudge after moving
   // on too early (cleared as soon as something is placed, or the step is passed).
@@ -469,6 +473,11 @@ export default function GradeLinesActivity({
     placedStepText: item.placedStep != null ? answer.steps[item.placedStep - 1] ?? "" : "",
     expectedStep: item.expectedStep,
     expectedStepText: answer.steps[item.expectedStep - 1] ?? "",
+    // The criteria whose answer-key step is the one the criterion was put on: what criterion
+    // association feedback (1b, 1c) names as applicable there. Often none (e.g. step 1).
+    placedStepCriteria: rubric
+      .filter((criterion) => answer.rubricFit?.[criterion.id]?.step === item.placedStep)
+      .map((criterion) => criterion.label),
     userStatus: item.status,
     expectedStatus: item.expectedStatus,
     feedback: item.feedback,
@@ -496,6 +505,7 @@ export default function GradeLinesActivity({
           template: fb.text,
           placeholders: fb.llmPlaceholders,
           example: fb.example,
+          exampleFor: fb.exampleFor,
           taMessage,
         }),
       });
@@ -506,8 +516,9 @@ export default function GradeLinesActivity({
     }
   };
 
-  // Mode 3: whether the TA's explanation is sufficient. Insufficient on failure, since that
-  // feedback still gives the correct reasoning.
+  // Mode 3: whether the TA's explanation is sufficient, and (wrong PASS only) whether they saw
+  // an error carried forward but kept the PASS. Insufficient on failure, since that feedback
+  // still gives the correct reasoning.
   const fetchFeedbackDiagnosis = async (
     kind: CommentKind,
     answer: FinalAiAnswer,
@@ -515,7 +526,7 @@ export default function GradeLinesActivity({
     correct: boolean,
     probe: string,
     taMessage: string
-  ): Promise<boolean> => {
+  ): Promise<{ sufficient: boolean; ecf: boolean }> => {
     try {
       const res = await fetch("/api/feedback-diagnose", {
         method: "POST",
@@ -529,9 +540,9 @@ export default function GradeLinesActivity({
         }),
       });
       const data = await res.json();
-      return data.sufficient === true;
+      return { sufficient: data.sufficient === true, ecf: data.ecf === true };
     } catch {
-      return false;
+      return { sufficient: false, ecf: false };
     }
   };
 
@@ -604,16 +615,24 @@ export default function GradeLinesActivity({
     appendFlowMessage(kind, answerId, criterionId, "user", text);
     updateFlowThread(kind, answerId, criterionId, (current) => ({ ...current, pending: true }));
 
-    const sufficient = await fetchFeedbackDiagnosis(kind, answer, item, flow.correct, probe, text);
+    const { sufficient, ecf } = await fetchFeedbackDiagnosis(
+      kind,
+      answer,
+      item,
+      flow.correct,
+      probe,
+      text
+    );
     logEvent("grade_lines_feedback_diagnosis", scenarioId, {
       kind,
       answer_id: answerId,
       criterion_id: criterionId,
       scenario: flow.scenario,
       sufficient,
+      ecf,
     });
 
-    await dispatchFeedback(kind, answerId, criterionId, { type: "EXPLAIN", sufficient }, text);
+    await dispatchFeedback(kind, answerId, criterionId, { type: "EXPLAIN", sufficient, ecf }, text);
   };
 
   const handleFlowReply = async (
@@ -1002,7 +1021,7 @@ export default function GradeLinesActivity({
     const text =
       attempt < MAX_PLACEMENT_ATTEMPTS
         ? `Not so fast — at least one rubric item still applies to step ${stepNumber}. Take another look.`
-        : `"${missing[0].label}" applies to step ${stepNumber} — drag it here.`;
+        : `"${missing[0].label}" applies to step ${stepNumber} — ${dropdown ? "choose it from the menu" : "drag it here"}.`;
     setSkipNotices((prev) => ({ ...prev, [answerId]: { stepIndex, text } }));
   };
 
@@ -1048,7 +1067,9 @@ export default function GradeLinesActivity({
           }
           paragraphs={[
             "Before applying your rubric to real student answers, test it with sample solutions. You asked AI to role-play as students and generate several responses.",
-            stepByStep
+            dropdown
+              ? "You are the grader here. Go through the answer one step at a time: for each step, choose every rubric criterion that applies to it from the menu — there may be none, one, or several — and you'll immediately find out if that choice is right. Once a criterion is applied, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, choose \"None applies\" to move on to the next step. The AI student or the professor may jump in to comment or challenge any decision as you go."
+              : stepByStep
               ? "You are the grader here. Go through the answer one step at a time: for each step, drag on every rubric item that applies to it — there may be none, one, or several — and you'll immediately find out if the placement is right. Once an item is placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, move on to the next step. The AI student or the professor may jump in to comment or challenge any decision as you go."
               : "You are the grader here. Drag a rubric item onto the exact step of the answer it applies to — you'll immediately find out if the placement is right. Once it's placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. The AI student or the professor may jump in to comment or challenge either decision as you go.",
           ]}
@@ -1075,6 +1096,7 @@ export default function GradeLinesActivity({
           onStatusRemark={handleStatusRemark}
           discussionMode={discussionMode}
           stepByStep={stepByStep}
+          dropdown={dropdown}
           activeSteps={activeSteps}
           skipNotices={skipNotices}
           onAdvanceStep={handleAdvanceStep}

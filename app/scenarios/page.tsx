@@ -16,6 +16,7 @@ import {
 } from "@/lib/condition";
 import { logEvent } from "@/lib/logger";
 import { isPreviewActive } from "@/lib/preview";
+import { checkPretestStop } from "@/lib/tests/pretest-gate";
 
 /**
  * The entry to the instruction phase.
@@ -49,8 +50,22 @@ function ScenariosRouterContent() {
     const decide = async () =>
       isPreviewActive() ? previewCondition() : resolveCondition();
 
-    void decide().then((condition) => {
-      if (cancelled) return;
+    void (async () => {
+      // Instruction comes after the pre-test: opened by URL before finishing
+      // it, go back to it (the pre-test sends on to the pre-survey if needed).
+      if (!isPreviewActive() && sessionStorage.getItem("test:pretest:completed") !== "true") {
+        if (!cancelled) router.replace(query ? `/test/pretest?${query}` : "/test/pretest");
+        return null;
+      }
+      // Someone the pre-test gate stopped goes no further, in any browser —
+      // checked before an arm is assigned, so they never take up a slot.
+      if (!isPreviewActive() && (await checkPretestStop())) {
+        if (!cancelled) router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+        return null;
+      }
+      return decide();
+    })().then((condition) => {
+      if (cancelled || condition === null) return;
 
       if (!isPreviewActive()) {
         logEvent("condition_assigned", "instruction", { condition });

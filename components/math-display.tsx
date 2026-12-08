@@ -5,6 +5,12 @@ import { InlineMath, BlockMath } from "react-katex";
 type MathDisplayProps = {
   text: string;
   className?: string;
+  /**
+   * Render inside running text (a <p>, <span> or <button>): the wrapper and any
+   * block math become <span>s, since a <div> there is invalid HTML (React
+   * reports a hydration error).
+   */
+  inline?: boolean;
   /** Render **word** as bold. Only for authored text, never participants' answers. */
   emphasis?: boolean;
 };
@@ -22,7 +28,7 @@ function withEmphasis(text: string) {
   );
 }
 
-function parseMath(text: string, emphasis = false) {
+function parseMath(text: string, inline = false, emphasis = false) {
   // Match both inline \( ... \) and block \[ ... \]
   const regex = /(\\\[.*?\\\]|\\\(.*?\\\))/g;
 
@@ -32,7 +38,9 @@ function parseMath(text: string, emphasis = false) {
     // Block math
     if (part.startsWith("\\[") && part.endsWith("\\]")) {
       const math = part.slice(2, -2).trim();
-      return (
+      return inline ? (
+        <InlineMath key={i} math={math} />
+      ) : (
         <div key={i} className="my-1 overflow-x-auto">
           <BlockMath math={math} />
         </div>
@@ -74,11 +82,13 @@ function parseMath(text: string, emphasis = false) {
 export default function MathDisplay({
   text,
   className = "",
+  inline = false,
   emphasis = false,
 }: MathDisplayProps) {
+  if (inline) return <span className={className}>{parseMath(text, true, emphasis)}</span>;
   return (
     <div className={`space-y-1 ${className || "text-sm text-slate-800"}`}>
-      {parseMath(text, emphasis)}
+      {parseMath(text, false, emphasis)}
     </div>
   );
 }

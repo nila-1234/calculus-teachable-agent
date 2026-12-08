@@ -25,7 +25,22 @@ export function isCohort(value: unknown): value is Cohort {
  * and change it; the STUDY_START environment variable wins if set, so a
  * deployment can move it without a code change. ISO 8601, UTC.
  */
-const STUDY_START_DEFAULT = "2026-11-23T16:00:00Z";
+// Moved 2026-12-06 from the pilot's start (2026-11-23T16:00:00Z) to midnight
+// Eastern on Dec 6, so the December test starts clean: everyone from the pilot
+// (completers, screened out, stopped, excluded) is left out. Their data is kept.
+const STUDY_START_DEFAULT = "2026-12-06T05:00:00Z";
+
+/**
+ * The pilot's start (Nov 23). The dashboard's "Include pilot data" toggle
+ * (?pilot=1) loads from here instead, to show the earlier participants — e.g.
+ * to demonstrate a populated dashboard. Nothing else changes.
+ */
+export const PILOT_START = "2026-11-23T16:00:00.000Z";
+
+/** The cohort start for a request: the pilot's with ?pilot=1, else the study's. */
+export function cohortStart(includePilot: boolean): string {
+  return includePilot ? PILOT_START : studyStart();
+}
 
 export function studyStart(): string {
   const raw = process.env.STUDY_START?.trim() || STUDY_START_DEFAULT;

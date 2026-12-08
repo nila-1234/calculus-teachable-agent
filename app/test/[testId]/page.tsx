@@ -17,6 +17,17 @@ import type { FormId, TestAnswers, TestId, TestItemAnswer } from "@/lib/tests/ty
 const TEST_DESIGN_VERSION = 2;
 import { logEvent } from "@/lib/logger";
 import { PREVIEW_PARAM, isPreviewActive } from "@/lib/preview";
+import { fieldTypingFor } from "@/lib/keystroke-store";
+import {
+  applyScoreCeiling,
+  checkPretestStop,
+  evaluatePretestGate,
+  fetchPretestScore,
+  recordPretestStop,
+  type PretestScore,
+} from "@/lib/tests/pretest-gate";
+import { instructionComplete } from "@/lib/condition";
+import { startSitting } from "@/lib/sitting";
 
 /** Whole seconds from an ISO time until now (called from event handlers). */
 function secondsSince(iso: string): number {
@@ -53,13 +64,23 @@ function TestPageContent() {
 
   // -1 = intro screen, 0..n-1 = question screens, n = complete screen
   const [screenIndex, setScreenIndex] = useState(-1);
+  // Whether the pre-test gate's stop record has been checked (any browser).
+  const [stopChecked, setStopChecked] = useState(false);
+  // The pre-test score check is running ("Checking your answers…").
+  const [checking, setChecking] = useState(false);
   const [answers, setAnswers] = useState<TestAnswers>({});
   // First / last edit per question, and when the current page was shown.
   const editTimes = useRef<Record<string, { first: string; last: string }>>({});
   const screenShownAt = useRef<string | null>(null);
   useEffect(() => {
     screenShownAt.current = screenIndex >= 0 ? new Date().toISOString() : null;
-  }, [screenIndex]);
+    // When the first question was shown, for the pre-test gate's time check.
+    // Kept once, so a reload mid-test doesn't restart the clock.
+    if (screenIndex >= 0 && !preview && testId) {
+      const key = `test:${testId}:startedAt`;
+      if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, new Date().toISOString());
+    }
+  }, [screenIndex, preview, testId]);
 
   // Q1b, Q1c, Q1e, Q1f come in a per-participant random order, stable across reloads.
   // Labels follow what is shown — Q1.1, Q1.2 … in display order, Q2.1 … — never
@@ -107,6 +128,26 @@ function TestPageContent() {
       return;
     }
 
+    // The post-test comes after the pre-test and the instruction. Opened by URL
+    // before those, go back: /scenarios sends on to the next unfinished step.
+    if (test.id === "posttest") {
+      const pretestDone = sessionStorage.getItem("test:pretest:completed") === "true";
+      if (!pretestDone || !instructionComplete()) {
+        const back = pretestDone ? "/scenarios" : "/test/pretest";
+        router.replace(query ? `${back}?${query}` : back);
+        return;
+      }
+    }
+
+    // Someone the pre-test gate stopped can't retake the pre-test or take the
+    // post-test, even from another browser.
+    let cancelled = false;
+    void checkPretestStop().then((stopped) => {
+      if (cancelled) return;
+      if (stopped) router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+      else setStopChecked(true);
+    });
+
     let restored: TestAnswers = {};
     const saved = sessionStorage.getItem(`test:${test.id}:answers`);
     if (saved) {
@@ -120,13 +161,20 @@ function TestPageContent() {
     // browser-back out of the test would drop the participant at the intro and
     // let them walk forward over answers they had already committed — which
     // would defeat removing the Back button.
-    const stored = Number(sessionStorage.getItem(`test:${test.id}:progress`));
+    // No saved progress means a fresh start at the intro. (Number(null) is 0,
+    // which used to skip the intro and "resume" at the first question.)
+    const savedProgress = sessionStorage.getItem(`test:${test.id}:progress`);
+    const stored = savedProgress === null ? NaN : Number(savedProgress);
     const resumeAt = Number.isInteger(stored) && stored > -1 ? stored : null;
 
     queueMicrotask(() => {
       setAnswers(restored);
       if (resumeAt !== null) setScreenIndex(resumeAt);
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [test, query, router]);
 
   if (!isPhase) {
@@ -199,6 +247,8 @@ function TestPageContent() {
   };
 
   const handleStart = () => {
+    // From here to the post-survey, the study is done in one sitting.
+    if (test.id === "pretest" && !preview) startSitting();
     logEvent("test_started", test.id, {
       form,
       version: TEST_DESIGN_VERSION,
@@ -207,9 +257,9 @@ function TestPageContent() {
     advanceTo(0);
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     // Preview steps through without answering; a participant cannot.
-    if (!current || (!isAnswered() && !preview)) return;
+    if (checking || !current || (!isAnswered() && !preview)) return;
 
     const pageStartedAt = screenShownAt.current;
     const pageSeconds = pageStartedAt ? secondsSince(pageStartedAt) : null;
@@ -233,7 +283,9 @@ function TestPageContent() {
     }
 
     if (screenIndex === screens.length - 1 && !preview) {
-      sessionStorage.setItem(`test:${test.id}:completed`, "true");
+      // The pre-test counts as completed only once its checks pass (below), so a
+      // reload during the score check can't be used to skip ahead.
+      if (test.id !== "pretest") sessionStorage.setItem(`test:${test.id}:completed`, "true");
       logEvent("test_completed", test.id, {
         answers,
         form,
@@ -241,6 +293,55 @@ function TestPageContent() {
         // Exactly what this participant was given, in order: scored against these.
         items: items.map((entry) => entry.item.id),
       });
+
+      // The pre-test gate: AI use, minimal effort, or already scoring 90%+
+      // ends the study here.
+      if (test.id === "pretest") {
+        const startedAt = sessionStorage.getItem(`test:${test.id}:startedAt`);
+        const gate = evaluatePretestGate({
+          answers,
+          fields: fieldTypingFor(`${test.id}:`),
+          minutes: startedAt ? secondsSince(startedAt) / 60 : null,
+        });
+
+        // The score check only for someone who passed the other checks. Only
+        // the questions asked in the pre-test are graded: screening Q5 (the
+        // version's Q1a) already screened at the screener.
+        let score: PretestScore | null = null;
+        if (gate.pass && form) {
+          setChecking(true);
+          score = await fetchPretestScore({
+            form,
+            items: items.map((entry) => entry.item.id),
+            answers,
+          });
+        }
+        const outcome = applyScoreCeiling(gate, score);
+
+        logEvent("pretest_gate", test.id, {
+          passed: outcome.pass,
+          ai_use: outcome.aiUse,
+          low_effort: outcome.lowEffort,
+          too_advanced: outcome.tooAdvanced,
+          reasons: outcome.reasons,
+          minutes: outcome.minutes,
+          written_avg_chars: outcome.writtenAvgChars,
+          ai_fields: outcome.aiFields,
+          score_status: score?.status ?? null,
+          score_points: score?.status === "graded" ? score.points : null,
+          score_max: score?.status === "graded" ? score.maxPoints : null,
+          score_pct:
+            score?.status === "graded" && score.maxPoints > 0 ? score.points / score.maxPoints : null,
+          score_error: score?.status === "error" ? score.error : null,
+        });
+        if (!outcome.pass) {
+          recordPretestStop();
+          router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+          return;
+        }
+        sessionStorage.setItem(`test:${test.id}:completed`, "true");
+        setChecking(false);
+      }
     }
 
     advanceTo(screenIndex + 1);
@@ -265,7 +366,9 @@ function TestPageContent() {
             {/* The assessment goals (test.goals) are not shown: they name the
                 comparison ("conventional instruction" vs "our system"). */}
             <div className="mt-6 flex justify-end">
-              <Button onClick={handleStart}>Start the test</Button>
+              <Button onClick={handleStart} disabled={!stopChecked && !preview}>
+                Start the test
+              </Button>
             </div>
           </div>
         )}
@@ -314,7 +417,12 @@ function TestPageContent() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-3">
-                {!preview && (
+                {!preview && checking && (
+                  <span className="text-xs font-semibold text-stone-500" role="status">
+                    Saving and checking your answers. This can take up to a minute — please keep this page open.
+                  </span>
+                )}
+                {!preview && !checking && (
                   <span className="text-xs text-stone-400">
                     {current.length > 1
                       ? "Answer every part, then review your answers before continuing. Once you continue, you will not be able to go back and change them."
@@ -322,10 +430,14 @@ function TestPageContent() {
                   </span>
                 )}
                 <Button
-                  onClick={handleNext}
-                  disabled={!isAnswered() && !preview}
+                  onClick={() => void handleNext()}
+                  disabled={checking || (!isAnswered() && !preview)}
                 >
-                  {screenIndex === screens.length - 1 ? "Finish test" : "Next"}
+                  {checking
+                    ? "Checking your answers…"
+                    : screenIndex === screens.length - 1
+                      ? "Finish test"
+                      : "Next"}
                 </Button>
               </div>
             </div>

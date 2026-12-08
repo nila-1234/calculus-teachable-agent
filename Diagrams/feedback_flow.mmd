@@ -1,72 +1,163 @@
 flowchart LR
 
-    %% TA feedback flow for all three TA actions: placement, PASS, FAIL.
-    %% Source: Figma board "Calculus TA Chat Flow", page "Page (confirmed flow)", section "Overview · decision flow".
+    %% TA feedback flow for all three TA actions: criterion association, PASS, FAIL.
+    %% Source: Figma board "Calculus TA Chat Flow" (export "Calculus TA Chat Flow (25).pdf").
     %%
-    %% The action sets the scenario group n, which prefixes every template key:
-    %%   n = 1  Placement  TA drags a rubric criterion onto a solution step
-    %%   n = 2  PASS       TA says the step meets the rubric
-    %%   n = 3  FAIL       TA says the step fails to meet the rubric
-    %% Branches: a = TA correct (1st attempt, sampled) · b = TA incorrect, 1st attempt · c = TA incorrect, 2nd or later attempt.
-    %% "attempt" counts the TA's actions on the current criterion. It resolves only when the TA gets it right.
+    %% One row per action; the action sets the scenario group n, which prefixes every template key:
+    %%   n = 1  Criterion association  TA picks which criterion applies to a solution step
+    %%   n = 2  PASS                   TA says the step meets the rubric
+    %%   n = 3  FAIL                   TA says the step fails to meet the rubric
+    %% Branches: a = TA correct (1st attempt, sampled) · b = TA incorrect, 1st attempt · c = TA incorrect, 2nd attempt.
+    %% "attempt" counts the TA's actions on the current criterion. It resolves only when the TA gets it right:
+    %% in the app every wrong attempt after the 1st repeats c, and a correct one then moves on with no feedback.
+    %% 2b alone checks for ECF (error carried forward) before sufficient / insufficient.
     %%
-    %% Speakers (also stored per template in feedback_templates.json):
-    %%   Probe and Sufficient Feedback: Prof for placement and PASS, Alex (AI student) for FAIL.
-    %%   Insufficient Feedback and the c feedback: always Prof.
-    %%
-    %% Wording: feedback_templates.json → templates["<n><branch>"][type], built from the Figma tables
-    %% "1 · Placement feedback", "2 · PASS feedback", "3 · FAIL feedback". Each feedback node shows its key with n.
-    %% In code (discussion mode 3, ?discussionMode=3): the tree is transitionFeedback in lib/feedback-flow.ts;
-    %% the wording is getTemplatedFeedback / templatedFeedbackForNode in lib/feedback-templates.ts.
+    %% Wording: feedback-templates.json → templates["<n><branch>"][type], built from feedback_templates.csv.
+    %% Subgraph S1A is "1a", F1AS its sufficient feedback, and so on; ECF_F is templates["2b"]["ecf_recognized"].
+    %% Speakers: Prof (cyan) and the AI student (yellow), also stored per template in the JSON.
+    %% In code (discussion mode 3, the default on /grade-lines): the tree is transitionFeedback in
+    %% lib/feedback-flow.ts; the wording is getTemplatedFeedback in lib/feedback-templates.ts; the LLM's
+    %% verdict (sufficient, ECF) comes from app/api/feedback-diagnose.
 
-    A[TA acts on the current criterion<br/>Placement: drags it onto a step<br/>PASS / FAIL: marks the step] --> CJ{TA judgement correct?}
 
-    %% =========================
-    %% a · TA CORRECT
-    %% =========================
+    subgraph ROW1[" "]
+        direction LR
+        A["<b>Criterion Association</b><br/>Selects the applicable criterion<br/>for a solution step using<br/>a dropdown menu."]
+        A --> AC["✓ Correct"]
+        A --> AI["✗ Incorrect"]
+        AC -->|1st attempt| AS(( ))
+        AC -->|2nd attempt| AN["No feedback"]
+        AS -->|90%| AN
+        AS -->|10%| P1A
+        AN --> AM1["Move on"]
+        subgraph S1A["1a"]
+            direction LR
+            P1A["<b>Probe</b><br/>Prof asks for explanation"]
+            P1A --> F1AS["<b>✓ Sufficient Feedback</b><br/>Prof confirms reasoning"]
+            P1A --> F1AI["<b>✗ Insufficient Feedback</b><br/>Prof fixes reasoning"]
+        end
+        F1AS --> AM2["Move on"]
+        F1AI --> AM2
+        AI -->|1st attempt| P1B
+        subgraph S1B["1b"]
+            direction LR
+            P1B["<b>Probe</b><br/>Prof asks for explanation"]
+            P1B --> F1BS["<b>✓ Sufficient Feedback</b><br/>Prof confirms correction"]
+            P1B --> F1BI["<b>✗ Insufficient Feedback</b><br/>Prof fixes judgement"]
+        end
+        F1BS --> AR1["Try again → 2nd attempt"]
+        F1BI --> AR1
+        AI -->|2nd attempt · probe skipped| F1C
+        subgraph S1C["1c"]
+            F1C["<b>Feedback · Prof · Probe skipped</b><br/>Reveals the correct association or identifies<br/>a missing solution feature."]
+        end
+        F1C --> AR2["Answer revealed → Re-associate criterion"]
+    end
 
-    CJ -->|✓ Correct| AT1{Attempt = 1?}
-    AT1 -->|No, 2nd+ attempt| NF[No feedback]
-    AT1 -->|Yes, 1st attempt| SMP{Sampled for feedback?<br/>Placement 10#37; · PASS 10#37; · FAIL 50#37;}
-    SMP -->|No| NF
-    SMP -->|Yes| LA[Lock the action<br/>criterion / PASS–FAIL buttons]
-    LA --> PA["a · Probe<br/>Prof asks for explanation (FAIL: Alex)<br/>na.probe"]
-    PA --> EA[TA explains their reasoning in free text]
-    EA --> DA{"LLM diagnoses:<br/>Explanation sufficient?"}
-    DA -->|✓ Sufficient| SA["a · Sufficient Feedback<br/>Prof confirms reasoning (FAIL: Alex)<br/>na.sufficient"]
-    DA -->|✗ Insufficient| IA["a · Insufficient Feedback<br/>Prof fixes reasoning<br/>na.insufficient"]
-    SA --> R
-    IA --> R
-    NF --> R
+    subgraph ROW2[" "]
+        direction LR
+        B["<b>PASS</b><br/>Says the step meets the rubric"]
+        B --> BC["✓ Correct"]
+        B --> BI["✗ Incorrect"]
+        BC -->|1st attempt| BS(( ))
+        BC -->|2nd attempt| BN["No feedback"]
+        BS -->|90%| BN
+        BS -->|10%| P2A
+        BN --> BM1["Move on"]
+        subgraph S2A["2a"]
+            direction LR
+            P2A["<b>Probe</b><br/>Prof asks for explanation"]
+            P2A --> F2AS["<b>✓ Sufficient Feedback</b><br/>Prof confirms reasoning"]
+            P2A --> F2AI["<b>✗ Insufficient Feedback</b><br/>Prof fixes reasoning"]
+        end
+        F2AS --> BM2["Move on"]
+        F2AI --> BM2
+        BI -->|1st attempt| P2B
+        subgraph S2B["2b"]
+            direction LR
+            P2B["<b>Probe</b><br/>Prof asks for explanation"]
+            P2B --> ECF{"ECF recognized but<br/>incorrect Pass decision<br/>maintained?"}
+            ECF -->|Yes| ECF_F["<b>ECF Feedback</b><br/>Prof acknowledges reasoning<br/>and corrects judgment"]
+            ECF -->|No| D2B{"Acknowledges error<br/>& reasoning sufficient?"}
+            D2B --> F2BS["<b>✓ Sufficient Feedback</b><br/>Prof confirms correction"]
+            D2B --> F2BI["<b>✗ Insufficient Feedback</b><br/>Prof fixes judgement"]
+        end
+        F2BS --> BR1["Try again → 2nd attempt"]
+        F2BI --> BR1
+        ECF_F --> BR1
+        BI -->|2nd attempt · probe skipped| F2C
+        subgraph S2C["2c"]
+            F2C["<b>Feedback · Prof · probe skipped</b><br/>Gives the correct judgment and explains why,<br/>including ECF when applicable."]
+        end
+        F2C --> BR2["Mark again → answer revealed"]
+    end
 
-    %% =========================
-    %% b · TA INCORRECT, 1ST ATTEMPT
-    %% =========================
+    subgraph ROW3[" "]
+        direction LR
+        C["<b>FAIL</b><br/>Says the step fails to meet the rubric"]
+        C --> CC["✓ Correct"]
+        C --> CI["✗ Incorrect"]
+        CC -->|1st attempt| CS(( ))
+        CC -->|2nd attempt| CN["No feedback"]
+        CS -->|50%| CN
+        CS -->|50%| P3A
+        CN --> CM1["Move on"]
+        subgraph S3A["3a"]
+            direction LR
+            P3A["<b>Probe</b><br/>Student asks for explanation"]
+            P3A --> F3AS["<b>✓ Sufficient Feedback</b><br/>Student confirms reasoning"]
+            P3A --> F3AI["<b>✗ Insufficient Feedback</b><br/>Prof clarifies reasoning"]
+        end
+        F3AS --> CM2["Move on"]
+        F3AI --> CM2
+        CI -->|1st attempt| P3B
+        subgraph S3B["3b"]
+            direction LR
+            P3B["<b>Probe</b><br/>Student asks for explanation"]
+            P3B --> F3BS["<b>✓ Sufficient Feedback</b><br/>Student confirms correction"]
+            P3B --> F3BI["<b>✗ Insufficient Feedback</b><br/>Prof corrects judgment"]
+        end
+        F3BS --> CR1["Re-evaluate → 2nd attempt"]
+        F3BI --> CR1
+        CI -->|2nd attempt · probe skipped| F3C
+        subgraph S3C["3c"]
+            F3C["<b>Feedback · Prof · probe skipped</b><br/>Gives the correct judgement and why"]
+        end
+        F3C --> CR2["Mark again → answer revealed"]
+    end
 
-    CJ -->|✗ Incorrect| AT2{Attempt = 1?}
-    AT2 -->|Yes, 1st attempt| LB[Lock the action<br/>criterion / PASS–FAIL buttons]
-    LB --> PB["b · Probe<br/>Prof asks for explanation (FAIL: Alex)<br/>nb.probe"]
-    PB --> EB[TA explains their reasoning in free text]
-    EB --> DB{"LLM diagnoses:<br/>Acknowledges error<br/>and reasoning sufficient?"}
-    DB -->|✓ Sufficient| SB["b · Sufficient Feedback<br/>Prof confirms correction (FAIL: Alex)<br/>nb.sufficient"]
-    DB -->|✗ Insufficient| IB["b · Insufficient Feedback<br/>Prof fixes judgement<br/>nb.insufficient"]
-    SB --> TRY[Try again → 2nd attempt<br/>Unlock; TA re-places / re-marks]
-    IB --> TRY
-    TRY --> A
-
-    %% =========================
-    %% c · TA INCORRECT, 2ND ATTEMPT (and any later one)
-    %% Probe skipped. The Professor gives corrective feedback that reveals the correct answer.
-    %% The criterion is NOT resolved: the TA still has to act on it again. A correct answer then
-    %% gets no feedback and moves on; another wrong one repeats c.
-    %% =========================
-
-    AT2 -->|No, 2nd+ attempt · probe skipped| C["c · Insufficient Feedback · 2nd attempt<br/>Prof gives the correct judgement and why<br/>nc.insufficient_2nd"]
-    C --> AGAIN[Answer revealed → act again<br/>Unlock; TA re-places / re-marks]
-    AGAIN --> A
-
-    %% =========================
-    %% MOVE ON
-    %% =========================
-
-    R[Move on] --> NEXT[Next criterion<br/>TA makes the next selection]
+    classDef action fill:#FFFFFF,stroke:#25292E,color:#202428,stroke-width:1.5px;
+    classDef correct fill:#E5F4EA,stroke:#69B88A,color:#216C40;
+    classDef incorrect fill:#FCEAE2,stroke:#E89565,color:#A94417;
+    classDef prof fill:#DCF4F8,stroke:#42B5CB,color:#183D46;
+    classDef student fill:#FFF4BF,stroke:#E6B800,color:#705500;
+    classDef decision fill:#E4DFF5,stroke:#B7A6E5,color:#514283;
+    classDef nofeedback fill:#F1F2F4,stroke:#A6ADB7,color:#59616D,stroke-dasharray:5 3;
+    classDef moveon fill:#1B1F23,stroke:#1B1F23,color:#FFFFFF;
+    classDef retry fill:#FFFFFF,stroke:#C5CBD3,color:#363B42;
+    classDef junction fill:#939AA3,stroke:#939AA3;
+    class A,B,C action;
+    class AC,BC,CC correct;
+    class AI,BI,CI incorrect;
+    class P1A,F1AS,F1AI,P1B,F1BS,F1BI,F1C prof;
+    class P2A,F2AS,F2AI,P2B,F2BS,F2BI,ECF_F,F2C prof;
+    class F3AI,F3BI,F3C prof;
+    class P3A,F3AS,P3B,F3BS student;
+    class ECF,D2B decision;
+    class AN,BN,CN nofeedback;
+    class AM1,AM2,BM1,BM2,CM1,CM2 moveon;
+    class AR1,AR2,BR1,BR2,CR1,CR2 retry;
+    class AS,BS,CS junction;
+    style ROW1 fill:#F5F6F8,stroke:#F5F6F8
+    style ROW2 fill:#F5F6F8,stroke:#F5F6F8
+    style ROW3 fill:#F5F6F8,stroke:#F5F6F8
+    style S1A fill:#FFFFFF,stroke:#C5CBD3
+    style S1B fill:#FFFFFF,stroke:#C5CBD3
+    style S1C fill:#FFFFFF,stroke:#C5CBD3
+    style S2A fill:#FFFFFF,stroke:#C5CBD3
+    style S2B fill:#FFFFFF,stroke:#C5CBD3
+    style S2C fill:#FFFFFF,stroke:#C5CBD3
+    style S3A fill:#FFFFFF,stroke:#C5CBD3
+    style S3B fill:#FFFFFF,stroke:#C5CBD3
+    style S3C fill:#FFFFFF,stroke:#C5CBD3
+    linkStyle default stroke:#939AA3,stroke-width:1.5px;

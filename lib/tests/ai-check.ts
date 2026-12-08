@@ -1,3 +1,4 @@
+import { UNTYPED_TOLERANCE_CHARS } from "@/lib/page-clipboard";
 import type { LogDoc } from "./report";
 
 /**
@@ -6,9 +7,17 @@ import type { LogDoc } from "./report";
  *
  *  1. Logging — every text answer's keystroke_log (components/keystroke-tracker).
  *  2. Flagging — an answer is flagged if there was MORE THAN ONE paste event,
- *     or the final answer has MORE CHARACTERS THAN KEYS PRESSED. Characters
+ *     or the final answer has MORE CHARACTERS THAN KEYS PRESSED (beyond a
+ *     one-character tolerance, TYPING_TOLERANCE — the tracker can miss the
+ *     last key of a box that is sent or left quickly). Characters
  *     entered with the on-screen math keypad count as typed here, since the
  *     keypad has no keystrokes and would otherwise flag every keypad user.
+ *     Logs recorded from 2026-12-04 on carry an outside-the-page paste count
+ *     (lib/page-clipboard) and are flagged by the pre-test gate's rule instead:
+ *     a paste or drop of more than 3 characters from outside the page, or more
+ *     than 3 characters that weren't typed (incl. phone keyboards and
+ *     autocorrect), keypad-entered, pasted or dropped. Pasting from the page
+ *     itself is not a flag.
  *  3. Manual review — flagged answers are listed (and exported as
  *     possible_cheaters.csv) with per-person counts n_with_pastes and
  *     n_too_short. A flag is a prompt to look, not a verdict.
@@ -23,9 +32,15 @@ export type KeystrokeAnswer = {
   pastes: number;
   copies: number;
   pastedChars: number;
+  /** Outside-the-page pastes and their length; null on logs from before 2026-12-04. */
+  outsidePastes: number | null;
+  outsidePastedChars: number;
+  /** Characters not typed, keypad-entered, pasted or dropped (new logs only, else 0). */
+  untypedChars: number;
   chars: number;
   text: string;
   at: string;
+  /** New logs: an outside-the-page paste. Older logs: more than one paste. */
   flagPaste: boolean;
   flagTooShort: boolean;
 };
@@ -49,6 +64,14 @@ export type AiCheck = {
 };
 
 const MAX_TEXT = 1500;
+
+/**
+ * Characters an answer may have beyond the keys logged before it counts as
+ * "more characters than keys pressed". Logs from before 2026-12-04 counted key
+ * releases, so a key still held when the box was sent or left was missed; the
+ * tracker now counts key presses, but older logs still need the tolerance.
+ */
+export const TYPING_TOLERANCE = 1;
 
 /**
  * Keystroke logs from the consent form. The tracker no longer records that page
@@ -87,6 +110,11 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
     const keypresses = n(d.data?.keypresses);
     const keypadChars = n(d.data?.keypad_chars);
     const pastes = n(d.data?.pastes);
+    const pastedChars = n(d.data?.pasted_chars) + n(d.data?.dropped_chars);
+    const newRule = typeof d.data?.outside_pastes === "number";
+    const outsidePastes = newRule ? n(d.data?.outside_pastes) : null;
+    const typed = Math.max(keypresses, n(d.data?.typed_chars));
+    const untypedChars = newRule ? Math.max(0, text.length - (typed + keypadChars + pastedChars)) : 0;
     return {
       subjectId: d.subject_id!,
       qid: String(d.data?.qid),
@@ -95,12 +123,19 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
       keypadChars,
       pastes,
       copies: n(d.data?.copies),
-      pastedChars: n(d.data?.pasted_chars) + n(d.data?.dropped_chars),
+      pastedChars,
+      outsidePastes,
+      outsidePastedChars: n(d.data?.outside_pasted_chars),
+      untypedChars,
       chars: text.length,
       text: text.slice(0, MAX_TEXT),
       at: d.timestamp ?? "",
-      flagPaste: pastes > 1,
-      flagTooShort: text.length > keypresses + keypadChars,
+      flagPaste: newRule ? outsidePastes! > 0 : pastes > 1,
+      // Older logs: one extra character is tolerated (see TYPING_TOLERANCE):
+      // they counted key releases and could miss the last key.
+      flagTooShort: newRule
+        ? untypedChars > UNTYPED_TOLERANCE_CHARS
+        : text.length > keypresses + keypadChars + TYPING_TOLERANCE,
     };
   });
 
@@ -141,4 +176,41 @@ export function buildAiCheck(docs: LogDoc[]): AiCheck {
       .sort((a, b) => a.subjectId.localeCompare(b.subjectId) || a.at.localeCompare(b.at)),
     logged: answers.length,
   };
+}
+
+/** Which study section a keystroke answer's step belongs to. */
+export function sectionOf(step: string): "pretest" | "posttest" | "post" | "instruction" | "other" {
+  if (step === "pretest" || step === "posttest" || step === "post") return step;
+  if (/^\d+$/.test(step) || step.startsWith("lesson-") || step === "instruction") return "instruction";
+  return "other";
+}
+
+/**
+ * The dashboard's AI-use flag (decided 2026-12-06, "AI-use flags" section):
+ * an answer logged from 2026-12-04 on is flagged only for a paste from outside
+ * the page (pasting the problem statement or one's own work is allowed);
+ * older answers keep the earlier rule (more than one paste, or more characters
+ * than keys pressed).
+ */
+export function isAiFlag(a: KeystrokeAnswer): boolean {
+  return a.outsidePastes != null ? a.flagPaste : a.flagPaste || a.flagTooShort;
+}
+
+/**
+ * The answers the "AI-use flags" section lists: instruction answers of
+ * completers who weren't stopped, flagged by isAiFlag. `excludedIds` are left
+ * out unless shown on purpose.
+ */
+export function instructionFlags(
+  answers: KeystrokeAnswer[],
+  { completers, stopped, excludedIds }: { completers: Set<string>; stopped: Set<string>; excludedIds: Set<string> }
+): KeystrokeAnswer[] {
+  return answers.filter(
+    (a) =>
+      completers.has(a.subjectId) &&
+      !stopped.has(a.subjectId) &&
+      !excludedIds.has(a.subjectId) &&
+      sectionOf(a.step) === "instruction" &&
+      isAiFlag(a)
+  );
 }
