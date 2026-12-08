@@ -39,6 +39,8 @@ export default function WorkedExampleDemo({
   const [beatDone, setBeatDone] = useState(beats[0]?.kind === "say");
   const [placed, setPlaced] = useState<Record<number, string>>({});
   const [marked, setMarked] = useState<Record<number, "pass" | "fail">>({});
+  // System feedback under each step (like the grading page's inline notes).
+  const [notes, setNotes] = useState<Record<number, { ok: boolean; text: string }>>({});
   const [turns, setTurns] = useState<Turn[]>(
     beats[0] ? [{ who: "professor", text: beats[0].professor }] : []
   );
@@ -58,7 +60,6 @@ export default function WorkedExampleDemo({
   const beat: WorkedBeat | undefined = beats[beatIndex];
   const activeStep = beat && beat.kind !== "say" ? beat.step : beat?.step;
 
-  const criterionLabel = (id: string) => criteria.find((c) => c.id === id)?.label ?? id;
 
   const next = () => {
     const i = beatIndex + 1;
@@ -83,11 +84,9 @@ export default function WorkedExampleDemo({
       expected: steps[step].criterionId,
       correct: ok,
     });
-    setTurns((t) => [
-      ...t,
-      { who: "you", text: `Step ${step + 1}: “${criterionLabel(criterionId)}”` },
-      { who: "professor", text: ok ? beat.correct : beat.hint, ok },
-    ]);
+    setNotes((n) => ({ ...n, [step]: { ok, text: ok ? beat.correct : example.wrongPlace } }));
+    const say = ok ? beat.explain : beat.hint;
+    if (say) setTurns((t) => [...t, { who: "professor", text: say, ok }]);
     if (ok) {
       setPlaced((p) => ({ ...p, [step]: criterionId }));
       setBeatDone(true);
@@ -105,11 +104,9 @@ export default function WorkedExampleDemo({
       expected: steps[step].status,
       correct: ok,
     });
-    setTurns((t) => [
-      ...t,
-      { who: "you", text: `Step ${step + 1}: ${status === "pass" ? "Pass" : "Fail"}` },
-      { who: "professor", text: ok ? beat.correct : beat.hint, ok },
-    ]);
+    setNotes((n) => ({ ...n, [step]: { ok, text: ok ? beat.correct : example.wrongMark } }));
+    const say = ok ? beat.explain : beat.hint;
+    if (say) setTurns((t) => [...t, { who: "professor", text: say, ok }]);
     if (ok) {
       setMarked((m) => ({ ...m, [step]: status }));
       setBeatDone(true);
@@ -122,6 +119,7 @@ export default function WorkedExampleDemo({
     setBeatDone(beats[0]?.kind === "say");
     setPlaced({});
     setMarked({});
+    setNotes({});
     setTurns(beats[0] ? [{ who: "professor", text: beats[0].professor }] : []);
   };
 
@@ -199,6 +197,18 @@ export default function WorkedExampleDemo({
                     );
                   })}
                 </div>
+
+                {/* System feedback, as on the grading page (not the professor). */}
+                {notes[i] && (
+                  <div className="mt-2.5 ml-9 flex items-center gap-1.5 border-t border-stone-200 pt-2.5 text-xs text-stone-600">
+                    {notes[i].ok ? (
+                      <CheckIcon className="shrink-0 text-green-700" />
+                    ) : (
+                      <Cross2Icon className="shrink-0 text-red-700" />
+                    )}
+                    <span className="font-semibold">{notes[i].text}</span>
+                  </div>
+                )}
               </li>
             );
           })}
@@ -207,7 +217,8 @@ export default function WorkedExampleDemo({
 
       {/* The professor's side: the same look as the grading page's discussion panel
           (components/discussion-panel) — header, a name above every message,
-          professor in blue, the participant in green. */}
+          professor in blue. Short right/wrong feedback is the system's, shown
+          under the step; the participant's clicks are not chat messages. */}
       <div className="flex max-h-[34rem] flex-col self-start overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm lg:sticky lg:top-4">
         <div className="border-b border-stone-200 px-5 py-4">
           <span className="text-xs font-bold uppercase tracking-wider text-sky-600">

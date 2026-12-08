@@ -36,9 +36,11 @@ export type WorkedBeat =
       kind: "place";
       step: number;
       professor: string;
-      /** Shown when the right criterion is chosen. */
+      /** System feedback under the step when the right criterion is chosen. */
       correct: string;
-      /** Shown when another criterion is chosen (if wrong choices are allowed). */
+      /** The professor's explanation after a right choice (chat), if any. */
+      explain?: string;
+      /** The professor's hint after a wrong choice (chat). */
       hint: string;
     }
   | {
@@ -46,6 +48,7 @@ export type WorkedBeat =
       step: number;
       professor: string;
       correct: string;
+      explain?: string;
       hint: string;
     };
 
@@ -59,6 +62,9 @@ export type WorkedExample = {
   /** Criteria offered in each step's dropdown. */
   criteria: WorkedCriterion[];
   beats: WorkedBeat[];
+  /** System feedback under the step after a wrong choice. */
+  wrongPlace: string;
+  wrongMark: string;
   /** Closing line, before the participant moves on to Alex. */
   outro: string;
 };
@@ -98,22 +104,23 @@ export const WORKED_EXAMPLE: WorkedExample = {
       kind: "place",
       step: 0,
       professor: "Look at step 1. **Which criterion** does it apply to? Choose it in the dropdown under the step.",
-      correct: "Yes — step 1 is where Sam **takes the derivative**.",
+      correct: "Placement confirmed.",
       hint: "Not quite. Step 1 is where Sam takes the derivative of \\(f(x)\\). Which criterion is about that?",
     },
     {
       kind: "mark",
       step: 0,
       professor: "Now, does step 1 **meet** that criterion? Click Pass or Fail.",
-      correct:
-        "Right — it **fails**. The derivative of \\(x^3\\) is \\(3x^2\\), but the derivative of \\(-12x\\) is \\(-12\\), not \\(-12x\\). The **correct derivative** is \\(f'(x) = 3x^2 - 12\\).",
+      correct: "Call confirmed — step 1 fails this criterion.",
+      explain:
+        "Step 1 **fails**. The derivative of \\(x^3\\) is \\(3x^2\\), but the derivative of \\(-12x\\) is \\(-12\\), not \\(-12x\\). The **correct derivative** is \\(f'(x) = 3x^2 - 12\\).",
       hint: "Check **each term**. What is the derivative of \\(-12x\\)? Compare it with what Sam wrote.",
     },
     {
       kind: "place",
       step: 1,
       professor: "Step 2. Which criterion does it apply to?",
-      correct: "Yes — step 2 **sets the derivative to zero and solves** for \\(x\\).",
+      correct: "Placement confirmed.",
       hint: "Not quite. Step 2 sets the derivative equal to zero and solves it. Which criterion is about that?",
     },
     {
@@ -121,12 +128,15 @@ export const WORKED_EXAMPLE: WorkedExample = {
       step: 1,
       professor:
         "Does step 2 meet it? Careful: **grade this step on its own**. **Assume the step before it is right**, and check only whether **this step's work** is correct.",
-      correct:
-        "Right — it **passes**. Because of the mistake in step 1, these aren't the true **critical points** (with \\(f'(x) = 3x^2 - 12\\) they would be \\(x = \\pm 2\\)). But step 2 **correctly solves the equation Sam had from step 1**: \\(3x^2 - 12x = 0\\) does give \\(x = 0\\) or \\(x = 4\\). The mistake was **already counted in step 1**, so we **don't count it again** here.",
+      correct: "Call confirmed — step 2 passes this criterion.",
+      explain:
+        "Step 2 **passes**. Because of the mistake in step 1, these aren't the true **critical points** (with \\(f'(x) = 3x^2 - 12\\) they would be \\(x = \\pm 2\\)). But step 2 **correctly solves the equation Sam had from step 1**: \\(3x^2 - 12x = 0\\) does give \\(x = 0\\) or \\(x = 4\\). The mistake was **already counted in step 1**, so we **don't count it again** here.",
       hint:
         "Look **only at step 2**. Starting from **the equation Sam had**, \\(3x^2 - 12x = 0\\), are \\(x = 0\\) and \\(x = 4\\) the correct solutions? **Don't count the mistake from step 1 again.**",
     },
   ],
+  wrongPlace: "That isn't the criterion for this step.",
+  wrongMark: "That call was wrong.",
   outro:
     "That's how you'll grade: **one step at a time**, judging **each step on its own**. Next, you'll grade Alex's answer the same way. As you go, Alex or I may **ask you to explain** why you placed or marked a step — so be ready to say what you saw in the student's work.",
 };
