@@ -54,8 +54,6 @@ export default function WorkedExampleDemo({
   const [beatDone, setBeatDone] = useState(beats[0]?.kind === "say");
   const [placed, setPlaced] = useState<Record<number, string>>({});
   const [marked, setMarked] = useState<Record<number, "pass" | "fail">>({});
-  // System feedback under each step (like the grading page's inline notes).
-  const [notes, setNotes] = useState<Record<number, { ok: boolean; text: string }>>({});
   const [turns, setTurns] = useState<Turn[]>(beats[0] ? beatTurns(beats[0]) : []);
 
   useEffect(() => {
@@ -94,9 +92,8 @@ export default function WorkedExampleDemo({
     }
   };
 
-  /** The professor's explanation or hint, then the system note (in the chat and under the step). */
-  const feedback = (step: number, ok: boolean, note: string, say?: string) => {
-    setNotes((n) => ({ ...n, [step]: { ok, text: note } }));
+  /** The professor's explanation or hint, then the system note — both in the chat. */
+  const feedback = (ok: boolean, note: string, say?: string) => {
     // As in the grading chat: the professor speaks first, then the system note.
     setTurns((t) => [
       ...t,
@@ -116,7 +113,7 @@ export default function WorkedExampleDemo({
       expected: steps[step].criterionId,
       correct: ok,
     });
-    feedback(step, ok, ok ? beat.correct : example.wrongPlace, ok ? beat.explain : beat.hint);
+    feedback(ok, ok ? beat.correct : example.wrongPlace, ok ? beat.explain : beat.hint);
     if (ok) {
       setPlaced((p) => ({ ...p, [step]: criterionId }));
       setBeatDone(true);
@@ -134,7 +131,7 @@ export default function WorkedExampleDemo({
       expected: steps[step].status,
       correct: ok,
     });
-    feedback(step, ok, ok ? beat.correct : example.wrongMark, ok ? beat.explain : beat.hint);
+    feedback(ok, ok ? beat.correct : example.wrongMark, ok ? beat.explain : beat.hint);
     if (ok) {
       setMarked((m) => ({ ...m, [step]: status }));
       setBeatDone(true);
@@ -147,7 +144,6 @@ export default function WorkedExampleDemo({
     setBeatDone(beats[0]?.kind === "say");
     setPlaced({});
     setMarked({});
-    setNotes({});
     setTurns(beats[0] ? beatTurns(beats[0]) : []);
   };
 
@@ -226,20 +222,6 @@ export default function WorkedExampleDemo({
                   })}
                 </div>
 
-                {/* System feedback, as on the grading page (not the professor). */}
-                {notes[i] && (
-                  <div className="mt-2.5 ml-9 flex items-center gap-1.5 border-t border-stone-200 pt-2.5 text-xs text-stone-600">
-                    {notes[i].ok ? (
-                      <CheckIcon className="shrink-0 text-green-700" />
-                    ) : (
-                      <Cross2Icon className="shrink-0 text-red-700" />
-                    )}
-                    {/* The confirmation only — what to do next is said in the chat. */}
-                    <span className="font-semibold">
-                      {notes[i].text.replace(/\s*(Click|Choose|Try) .*$/, "")}
-                    </span>
-                  </div>
-                )}
               </li>
             );
           })}
@@ -248,8 +230,8 @@ export default function WorkedExampleDemo({
 
       {/* The professor's side: the same look as the grading page's discussion panel
           (components/discussion-panel) — header, a name above every message,
-          professor in blue. Short right/wrong feedback is the system's, shown
-          under the step; the participant's clicks are not chat messages. */}
+          professor in named blue bubbles, system notes (what to do next, right /
+          wrong) in grey unnamed bubbles; the participant's clicks are not chat messages. */}
       <div className="flex max-h-[34rem] flex-col self-start overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm lg:sticky lg:top-4">
         <div className="border-b border-stone-200 px-5 py-4">
           <span className="text-xs font-bold uppercase tracking-wider text-sky-600">
@@ -273,25 +255,18 @@ export default function WorkedExampleDemo({
                 </div>
               </div>
             ) : (
-              // System note, styled like the grading chat's "Placement confirmed…" line.
-              <div
-                key={i}
-                className={`flex items-start gap-1.5 px-1 text-xs font-medium ${
-                  t.tone === "ok"
-                    ? "text-green-700"
-                    : t.tone === "err"
-                      ? "text-red-700"
-                      : "text-stone-500"
-                }`}
-              >
-                {t.tone === "ok" ? (
-                  <CheckCircledIcon className="mt-0.5 shrink-0" />
-                ) : t.tone === "err" ? (
-                  <CrossCircledIcon className="mt-0.5 shrink-0" />
-                ) : (
-                  <ArrowRightIcon className="mt-0.5 shrink-0" />
-                )}
-                <span>{t.text}</span>
+              // System note: a grey bubble with no name (the professor's bubbles are named).
+              <div key={i} className="flex justify-start">
+                <div className="flex max-w-[85%] items-start gap-1.5 rounded-xl bg-stone-100 px-3.5 py-2.5 text-sm leading-6 text-stone-600">
+                  {t.tone === "ok" ? (
+                    <CheckCircledIcon className="mt-1 shrink-0 text-green-700" />
+                  ) : t.tone === "err" ? (
+                    <CrossCircledIcon className="mt-1 shrink-0 text-red-700" />
+                  ) : (
+                    <ArrowRightIcon className="mt-1 shrink-0 text-stone-400" />
+                  )}
+                  <span>{t.text}</span>
+                </div>
               </div>
             )
           )}
