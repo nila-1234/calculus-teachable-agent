@@ -16,8 +16,10 @@ type FeedbackWriteRequestBody = {
   // Template with code-fillable slots already filled, and the slots left for the LLM.
   template?: string;
   placeholders?: string[];
-  // Figma example response for this criterion, as a style reference (scenario 5 only).
+  // Figma example response, as a style reference. exampleFor names the criterion it was
+  // written for when that is not this one.
   example?: string | null;
+  exampleFor?: string | null;
   studentName?: string;
   question?: string;
   answerText?: string;
@@ -26,6 +28,9 @@ type FeedbackWriteRequestBody = {
   placedStepText?: string;
   expectedStep?: number;
   expectedStepText?: string;
+  // Labels of the rubric criteria whose answer-key step is placedStep (none, one or several):
+  // what criterion association feedback names as applicable.
+  placedStepCriteria?: string[];
   userStatus?: "pass" | "fail" | null;
   expectedStatus?: "pass" | "fail" | null;
   feedback?: string;
@@ -43,22 +48,34 @@ function buildFallback(body: FeedbackWriteRequestBody): string {
   const reason = body.feedback ?? "";
   const step = body.placedStep ?? "?";
 
+  const applicable = body.placedStepCriteria?.length
+    ? `The applicable criterion for step ${step} is ${body.placedStepCriteria.map((c) => `"${c}"`).join(" and ")}.`
+    : `None of the rubric criteria applies to step ${step}.`;
+  const verdict = (status: string | null | undefined) =>
+    `Therefore, step ${step} ${status === "pass" ? "meets" : "does not meet"} the criterion.`;
+
   switch (body.feedbackType) {
     case "probe":
-      if (group === "1") return `What about step ${step} makes you think this is where ${label} is shown?`;
+      if (group === "1") return `What about Step ${step} makes you think the selected criterion applies?`;
       if (group === "2") return `What in the student's step ${step} shows it meets ${label}?`;
       return `Where did I go wrong on ${label}?`;
     case "sufficient":
-      if (body.scenario?.endsWith("a")) return `Exactly. ${reason}`;
-      if (group === "1") return `Exactly. ${reason} Go ahead and move it.`;
-      return `Right. ${reason} Go ahead and change the mark to '${body.expectedStatus ?? "?"}'.`;
+      if (body.scenario === "1a") return `Exactly! ${reason}`;
+      if (group === "1") return `Exactly! You've recognized why your original criterion selection was incorrect.\n\n${applicable}`;
+      if (body.scenario === "3a") return `Oh, I see! ${reason}`;
+      if (body.scenario === "3b") return `Oh, I see! ${reason} Can you change my mark to 'pass'?`;
+      return `Exactly! ${reason}\n\n${verdict(body.expectedStatus)}`;
     case "insufficient":
-      if (body.scenario?.endsWith("a")) return `Your call is correct. ${reason}`;
-      if (group === "1") return `Take another look at what ${label} requires. Try again.`;
-      return `${reason} Try again.`;
+      if (body.scenario === "1a") return `Your criterion selection is correct.\n\n${reason}`;
+      if (group === "1") return `Take another look at what step ${step} does and which criterion evaluates that.`;
+      if (body.scenario === "2a") return `Your Pass decision is correct.\n\n${reason}`;
+      if (body.scenario === "3a") return `Your Fail decision is correct.\n\n${reason}`;
+      return `${reason}\n\n${verdict(body.expectedStatus)}`;
+    case "ecf_recognized":
+      return `Good observation! ${body.studentName ?? "The student"} carries an earlier error forward here.\n\nHowever, the result is still wrong for the original problem: ${reason}\n\n${verdict("fail")}`;
     case "insufficient_2nd":
-      if (group === "1") return `The correct placement is step ${body.expectedStep ?? "?"}. ${reason}`;
-      return `This step should be marked '${body.expectedStatus ?? "?"}'. ${reason}`;
+      if (group === "1") return `${applicable}\n\n${label} belongs on step ${body.expectedStep ?? "?"}.`;
+      return `Step ${step} should be marked ${body.expectedStatus === "pass" ? "Pass" : "Fail"}.\n\n${reason}`;
     default:
       return reason || "Okay.";
   }
@@ -68,7 +85,10 @@ function describeContext(body: FeedbackWriteRequestBody): string {
   const label = body.criterionLabel ?? "this criterion";
   const placed = `step ${body.placedStep ?? "?"} ("${body.placedStepText ?? ""}")`;
   if (body.scenario?.startsWith("1")) {
-    return `The TA placed the criterion "${label}" on ${placed}. The correct step is step ${body.expectedStep ?? "?"} ("${body.expectedStepText ?? ""}").`;
+    const onStep = body.placedStepCriteria?.length
+      ? `The rubric criteria that apply to step ${body.placedStep ?? "?"}: ${body.placedStepCriteria.map((c) => `"${c}"`).join(", ")}.`
+      : `No rubric criterion applies to step ${body.placedStep ?? "?"}.`;
+    return `The TA selected the criterion "${label}" for ${placed}. "${label}" belongs on step ${body.expectedStep ?? "?"} ("${body.expectedStepText ?? ""}"). ${onStep}`;
   }
   return `The criterion "${label}" is on ${placed}. The TA marked it ${upper(body.userStatus)}; the correct mark is ${upper(body.expectedStatus)}.`;
 }
@@ -94,9 +114,15 @@ Rules:
 - Output only the finished message, with no square brackets left.`;
   }
 
+  // 1b Insufficient points the TA at the right criterion without naming it.
   const noReveal =
     body.scenario === "1b" && body.feedbackType === "insufficient"
-      ? "\n- Never state or hint which step the criterion belongs on; the TA has to find it."
+      ? "\n- Don't quote the label of the criterion that applies, and don't say which step the selected criterion belongs on: describe the mathematical action so the TA can find it."
+      : "";
+  // 1b Sufficient ends by naming the applicable criterion, which a step may not have.
+  const noCriterion =
+    body.scenario === "1b" && body.feedbackType === "sufficient"
+      ? "\n- Fill [correct criterion] with the exact label of the criterion that applies to the step. If no criterion applies, replace the whole last sentence with \"Therefore, none of the rubric criteria applies to this step.\""
       : "";
 
   return `${persona}
@@ -114,12 +140,18 @@ Answer key reasoning for this criterion, for your understanding only (don't quot
 
 Fill in this message template:
 ${body.template}
-${body.example ? `\nExample of a finished message for this criterion, for style only (its step numbers and details may not match this solution):\n${body.example}\n` : ""}
+${
+    body.example
+      ? `\nExample of a finished message${body.exampleFor ? ` for a different criterion ("${body.exampleFor}")` : " for this criterion"}, for style only (its student, step numbers and math may not match this solution):\n${body.example}\n`
+      : ""
+  }
 Rules:
 - Keep every word outside the square brackets exactly as written.
 - Replace each bracketed part with content grounded in the solution and the answer key above. Don't invent math facts.
-- Some bracketed parts are instructions (e.g. "[If the TA expressed a specific misconception, address it.]"). Follow them using the TA's message; if they don't apply, drop them entirely.
-- [criterion] is the rubric criterion "${body.criterionLabel ?? ""}"; phrase it to fit the sentence.${noReveal}
+- Some bracketed parts are instructions (e.g. "[Address any identifiable misconception in the TA's explanation.]", "[If an error is carried forward, ...]"). Follow them using the TA's message and the answer key; if they don't apply, drop them entirely, along with the blank line around them.
+- Keep the template's line breaks. Inside a bracketed part you may use short "- " bullet lines or a worked line of math on its own line, as the example does. Write math as plain text (e.g. A′(x) = 100 − 4x), not LaTeX.
+- An error carried forward (ECF) is when a step's own procedure is correct but starts from a wrong earlier result. When the answer key shows one, say which earlier step the error comes from and that this step's procedure is otherwise correct.
+- [criterion] is the rubric criterion "${body.criterionLabel ?? ""}"; phrase it to fit the sentence.${noReveal}${noCriterion}
 - Output only the finished message, with no square brackets left. Never break character or mention being an AI.`;
 }
 

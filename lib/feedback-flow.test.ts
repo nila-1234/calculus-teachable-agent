@@ -16,7 +16,11 @@ const act = (action: FeedbackAction, correct: boolean, rand = 0): FeedbackEvent 
   correct,
   rand,
 });
-const explain = (sufficient: boolean): FeedbackEvent => ({ type: "EXPLAIN", sufficient });
+const explain = (sufficient: boolean, ecf = false): FeedbackEvent => ({
+  type: "EXPLAIN",
+  sufficient,
+  ecf,
+});
 
 function run(events: FeedbackEvent[], start: FeedbackFlow = INITIAL_FEEDBACK_FLOW) {
   let result: FeedbackTransition = { next: start, effects: [] };
@@ -79,6 +83,25 @@ test("b: a wrong 1st attempt is always probed, then tried again either way", () 
   }
 });
 
+test("2b: ECF recognized but PASS kept gets ECF feedback, then tried again", () => {
+  for (const sufficient of [true, false]) {
+    const { next, effects } = run([act("pass", false), explain(sufficient, true)]);
+    assert.deepEqual(next, { kind: "dragging", attempt: 2 });
+    assert.deepEqual(effects, [{ type: "say", scenario: "2b", feedback: "ecf_recognized" }]);
+  }
+});
+
+test("ECF only branches after a wrong PASS", () => {
+  for (const events of [
+    [act("placement", false), explain(true, true)],
+    [act("fail", false), explain(true, true)],
+    [act("pass", true), explain(true, true)],
+  ]) {
+    const [effect] = run(events).effects;
+    assert.equal(effect.feedback, "sufficient");
+  }
+});
+
 test("correct on the 2nd attempt moves on with no feedback", () => {
   const { next, effects } = run([act("pass", false), explain(true), act("fail", true)]);
   assert.deepEqual(next, { kind: "resolved", how: "unprobed", attempt: 2 });
@@ -127,26 +150,44 @@ test("speakers: probe and sufficient are Prof for placement / PASS, the student 
   assert.equal(speaker("3c", "insufficient_2nd"), "professor");
 });
 
-test("templates use the answer's own student name instead of Alex", () => {
-  const fb = getTemplatedFeedback("3c", "insufficient_2nd", "derivative", {
-    placedStep: 2,
-    expectedStep: 2,
-    studentName: "Bea",
+test("ECF feedback names the answer's own student", () => {
+  const fb = getTemplatedFeedback("2b", "ecf_recognized", "critical-value", {
+    placedStep: 3,
+    expectedStep: 3,
+    studentName: "Charlie",
   });
-  assert.match(fb.text, /Bea's step 2/);
-  assert.doesNotMatch(fb.text, /Alex/);
+  assert.equal(fb.speaker, "professor");
+  assert.match(fb.text, /^Good observation! Charlie correctly \[mathematical procedure\]/);
+  assert.equal(fb.llmPlaceholders.includes("Student name"), false);
+});
+
+test("criteria without their own example borrow another criterion's, named", () => {
+  const ctx = { placedStep: 2, expectedStep: 2 };
+  const own = getTemplatedFeedback("2b", "sufficient", "critical-value", ctx);
+  assert.match(own.example ?? "", /^Exactly! You've recognized/);
+  assert.equal(own.exampleFor, null);
+
+  const borrowed = getTemplatedFeedback("2b", "sufficient", "derivative", ctx);
+  assert.equal(borrowed.example, own.example);
+  assert.equal(borrowed.exampleFor, "finds the critical value");
+});
+
+test("criterion association probes are filled by code for any criterion", () => {
+  const fb = getTemplatedFeedback("1b", "probe", "solves-critical-price", {
+    placedStep: 1,
+    expectedStep: 3,
+  });
+  assert.equal(fb.complete, true);
+  assert.equal(fb.text, "What about Step 1 makes you think the selected criterion applies?");
 });
 
 test("scenario 5 probes are filled by code; other scenarios leave [criterion] to the LLM", () => {
   const ctx = { placedStep: 3, expectedStep: 3 };
-  const known = getTemplatedFeedback("1b", "probe", "critical-value", ctx);
+  const known = getTemplatedFeedback("2b", "probe", "critical-value", ctx);
   assert.equal(known.complete, true);
-  assert.equal(
-    known.text,
-    "What about step 3 makes you think this is where the student finds the critical value?"
-  );
+  assert.equal(known.text, "What in the student's step 3 shows it correctly finds the critical value?");
 
-  const other = getTemplatedFeedback("1b", "probe", "solves-critical-price", ctx);
+  const other = getTemplatedFeedback("2b", "probe", "solves-critical-price", ctx);
   assert.equal(other.complete, false);
   assert.deepEqual(other.llmPlaceholders, ["criterion"]);
   assert.equal(other.example, null);

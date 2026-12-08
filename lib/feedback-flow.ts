@@ -1,15 +1,17 @@
 // Decision tree for discussion mode 3 in /grade-lines: the templated feedback flow from the
 // Figma board "Calculus TA Chat Flow" (see Diagrams/feedback_flow.mmd). One tree serves all
-// three TA actions — placing a criterion on a step, marking it PASS, marking it FAIL — and the
-// action only changes the wording (scenario 1x / 2x / 3x in lib/feedback-templates.ts).
+// three TA actions — associating a criterion with a step, marking it PASS, marking it FAIL —
+// and the action only changes the wording (scenario 1x / 2x / 3x in lib/feedback-templates.ts).
+// The one action-specific branch is ECF feedback, after a wrong PASS (2b).
 //
 // Mode 2 keeps the older "Are you sure?" tree in lib/placement-flow.ts; it is left untouched
 // so the pilot logs can still be replayed (lib/tests/flow.ts).
 //
 // Every branch is decided here from facts the caller already has: whether the action was
 // correct (from grading), the attempt count, a random number for sampling, and — after the
-// TA explains — whether the LLM judged that explanation sufficient. The LLM never picks a
-// branch beyond that one sufficient / insufficient call.
+// TA explains — the LLM's verdict on that explanation: sufficient or not, and, after a wrong
+// PASS (2b), whether the TA saw an error carried forward but kept the PASS anyway. The LLM
+// never picks a branch beyond that verdict.
 import {
   feedbackScenario,
   shouldSampleFeedback,
@@ -37,8 +39,10 @@ export type FeedbackFlow =
 export type FeedbackEvent =
   // The TA placed the criterion or marked the step. `rand` in [0, 1) decides sampling.
   | { type: "ACT"; action: FeedbackAction; correct: boolean; rand: number }
-  // The LLM's verdict on the TA's explanation.
-  | { type: "EXPLAIN"; sufficient: boolean };
+  // The LLM's verdict on the TA's explanation. `ecf`: the TA recognized that the step
+  // correctly carries forward an earlier error, but still defended the wrong PASS. Only
+  // scenario 2b has a branch for it; elsewhere it is ignored.
+  | { type: "EXPLAIN"; sufficient: boolean; ecf?: boolean };
 
 // Say this template, filled for the current criterion (by code, or by the LLM when it has
 // gaps code can't fill).
@@ -90,9 +94,14 @@ export function transitionFeedback(flow: FeedbackFlow, event: FeedbackEvent): Fe
 
   if (flow.kind !== "chat") return unchanged;
 
-  const effects: FeedbackEffect[] = [
-    { type: "say", scenario: flow.scenario, feedback: event.sufficient ? "sufficient" : "insufficient" },
-  ];
+  // 2b checks for ECF first; the ECF feedback replaces sufficient / insufficient.
+  const feedback: FeedbackType =
+    flow.scenario === "2b" && event.ecf
+      ? "ecf_recognized"
+      : event.sufficient
+        ? "sufficient"
+        : "insufficient";
+  const effects: FeedbackEffect[] = [{ type: "say", scenario: flow.scenario, feedback }];
   // a moves on; b leaves the criterion open for another try.
   return flow.correct
     ? { next: { kind: "resolved", how: "discussed", attempt: flow.attempt }, effects }

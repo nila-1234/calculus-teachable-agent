@@ -1,0 +1,143 @@
+flowchart LR
+
+    subgraph ROW1[" "]
+        direction LR
+        A["<b>Criterion Association</b><br/>Selects the applicable criterion<br/>for a solution step using<br/>a dropdown menu."]
+        A --> AC["✓ Correct"]
+        A --> AI["✗ Incorrect"]
+        AC -->|1st attempt| AS(( ))
+        AC -->|2nd attempt| AN["No feedback"]
+        AS -->|90%| AN
+        AS -->|10%| P1A
+        AN --> AM1["Move on"]
+        subgraph S1A["1a"]
+            direction LR
+            P1A["<b>Probe</b><br/>Prof asks for explanation"]
+            P1A --> F1AS["<b>✓ Sufficient Feedback</b><br/>Prof confirms reasoning"]
+            P1A --> F1AI["<b>✗ Insufficient Feedback</b><br/>Prof fixes reasoning"]
+        end
+        F1AS --> AM2["Move on"]
+        F1AI --> AM2
+        AI -->|1st attempt| P1B
+        subgraph S1B["1b"]
+            direction LR
+            P1B["<b>Probe</b><br/>Prof asks for explanation"]
+            P1B --> F1BS["<b>✓ Sufficient Feedback</b><br/>Prof confirms correction"]
+            P1B --> F1BI["<b>✗ Insufficient Feedback</b><br/>Prof fixes judgement"]
+        end
+        F1BS --> AR1["Try again → 2nd attempt"]
+        F1BI --> AR1
+        AI -->|2nd attempt · probe skipped| F1C
+        subgraph S1C["1c"]
+            F1C["<b>Feedback · Prof · Probe skipped</b><br/>Reveals the correct association or identifies<br/>a missing solution feature."]
+        end
+        F1C --> AR2["Answer revealed → Re-associate criterion"]
+    end
+
+    subgraph ROW2[" "]
+        direction LR
+        B["<b>PASS</b><br/>Says the step meets the rubric"]
+        B --> BC["✓ Correct"]
+        B --> BI["✗ Incorrect"]
+        BC -->|1st attempt| BS(( ))
+        BC -->|2nd attempt| BN["No feedback"]
+        BS -->|90%| BN
+        BS -->|10%| P2A
+        BN --> BM1["Move on"]
+        subgraph S2A["2a"]
+            direction LR
+            P2A["<b>Probe</b><br/>Prof asks for explanation"]
+            P2A --> F2AS["<b>✓ Sufficient Feedback</b><br/>Prof confirms reasoning"]
+            P2A --> F2AI["<b>✗ Insufficient Feedback</b><br/>Prof fixes reasoning"]
+        end
+        F2AS --> BM2["Move on"]
+        F2AI --> BM2
+        BI -->|1st attempt| P2B
+        subgraph S2B["2b"]
+            direction LR
+            P2B["<b>Probe</b><br/>Prof asks for explanation"]
+            P2B --> ECF{"ECF recognized but<br/>incorrect Pass decision<br/>maintained?"}
+            ECF -->|Yes| ECF_F["<b>ECF Feedback</b><br/>Prof acknowledges reasoning<br/>and corrects judgment"]
+            ECF -->|No| D2B{"Acknowledges error<br/>& reasoning sufficient?"}
+            D2B --> F2BS["<b>✓ Sufficient Feedback</b><br/>Prof confirms correction"]
+            D2B --> F2BI["<b>✗ Insufficient Feedback</b><br/>Prof fixes judgement"]
+        end
+        F2BS --> BR1["Try again → 2nd attempt"]
+        F2BI --> BR1
+        ECF_F --> BR1
+        BI -->|2nd attempt · probe skipped| F2C
+        subgraph S2C["2c"]
+            F2C["<b>Feedback · Prof · probe skipped</b><br/>Gives the correct judgment and explains why,<br/>including ECF when applicable."]
+        end
+        F2C --> BR2["Mark again → answer revealed"]
+    end
+
+    subgraph ROW3[" "]
+        direction LR
+        C["<b>FAIL</b><br/>Says the step fails to meet the rubric"]
+        C --> CC["✓ Correct"]
+        C --> CI["✗ Incorrect"]
+        CC -->|1st attempt| CS(( ))
+        CC -->|2nd attempt| CN["No feedback"]
+        CS -->|50%| CN
+        CS -->|50%| P3A
+        CN --> CM1["Move on"]
+        subgraph S3A["3a"]
+            direction LR
+            P3A["<b>Probe</b><br/>Student asks for explanation"]
+            P3A --> F3AS["<b>✓ Sufficient Feedback</b><br/>Student confirms reasoning"]
+            P3A --> F3AI["<b>✗ Insufficient Feedback</b><br/>Prof clarifies reasoning"]
+        end
+        F3AS --> CM2["Move on"]
+        F3AI --> CM2
+        CI -->|1st attempt| P3B
+        subgraph S3B["3b"]
+            direction LR
+            P3B["<b>Probe</b><br/>Student asks for explanation"]
+            P3B --> F3BS["<b>✓ Sufficient Feedback</b><br/>Student confirms correction"]
+            P3B --> F3BI["<b>✗ Insufficient Feedback</b><br/>Prof corrects judgment"]
+        end
+        F3BS --> CR1["Re-evaluate → 2nd attempt"]
+        F3BI --> CR1
+        CI -->|2nd attempt · probe skipped| F3C
+        subgraph S3C["3c"]
+            F3C["<b>Feedback · Prof · probe skipped</b><br/>Gives the correct judgement and why"]
+        end
+        F3C --> CR2["Mark again → answer revealed"]
+    end
+
+    classDef action fill:#FFFFFF,stroke:#25292E,color:#202428,stroke-width:1.5px;
+    classDef correct fill:#E5F4EA,stroke:#69B88A,color:#216C40;
+    classDef incorrect fill:#FCEAE2,stroke:#E89565,color:#A94417;
+    classDef prof fill:#DCF4F8,stroke:#42B5CB,color:#183D46;
+    classDef student fill:#FFF4BF,stroke:#E6B800,color:#705500;
+    classDef decision fill:#E4DFF5,stroke:#B7A6E5,color:#514283;
+    classDef nofeedback fill:#F1F2F4,stroke:#A6ADB7,color:#59616D,stroke-dasharray:5 3;
+    classDef moveon fill:#1B1F23,stroke:#1B1F23,color:#FFFFFF;
+    classDef retry fill:#FFFFFF,stroke:#C5CBD3,color:#363B42;
+    classDef junction fill:#939AA3,stroke:#939AA3;
+    class A,B,C action;
+    class AC,BC,CC correct;
+    class AI,BI,CI incorrect;
+    class P1A,F1AS,F1AI,P1B,F1BS,F1BI,F1C prof;
+    class P2A,F2AS,F2AI,P2B,F2BS,F2BI,ECF_F,F2C prof;
+    class F3AI,F3BI,F3C prof;
+    class P3A,F3AS,P3B,F3BS student;
+    class ECF,D2B decision;
+    class AN,BN,CN nofeedback;
+    class AM1,AM2,BM1,BM2,CM1,CM2 moveon;
+    class AR1,AR2,BR1,BR2,CR1,CR2 retry;
+    class AS,BS,CS junction;
+    style ROW1 fill:#F5F6F8,stroke:#F5F6F8
+    style ROW2 fill:#F5F6F8,stroke:#F5F6F8
+    style ROW3 fill:#F5F6F8,stroke:#F5F6F8
+    style S1A fill:#FFFFFF,stroke:#C5CBD3
+    style S1B fill:#FFFFFF,stroke:#C5CBD3
+    style S1C fill:#FFFFFF,stroke:#C5CBD3
+    style S2A fill:#FFFFFF,stroke:#C5CBD3
+    style S2B fill:#FFFFFF,stroke:#C5CBD3
+    style S2C fill:#FFFFFF,stroke:#C5CBD3
+    style S3A fill:#FFFFFF,stroke:#C5CBD3
+    style S3B fill:#FFFFFF,stroke:#C5CBD3
+    style S3C fill:#FFFFFF,stroke:#C5CBD3
+    linkStyle default stroke:#939AA3,stroke-width:1.5px;

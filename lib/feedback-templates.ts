@@ -5,7 +5,8 @@
 //
 // Criterion ids with fixed phrases are the rubric option ids of scenario 5
 // (public/data/scenarios/5/module.json). For any other criterion the template still works,
-// but [criterion] is left for the LLM and there is no example.
+// but [criterion] is left for the LLM. The Figma tables give one example per template (for
+// "critical-value"); every other criterion gets that example as a style reference.
 //
 //   const scenario = feedbackScenario("pass", false, 1);   // "2b": wrong PASS, 1st attempt
 //   const fb = getTemplatedFeedback(scenario!, "probe", "maximum-justification",
@@ -23,10 +24,17 @@ import bank from "./feedback-templates.json";
 
 // What the TA did: placed the criterion on a step, or marked the step pass / fail.
 export type FeedbackAction = "placement" | StatusMark;
-export type FeedbackType = "probe" | "sufficient" | "insufficient" | "insufficient_2nd";
+// ecf_recognized: 2b only, when the TA saw an error carried forward but kept the wrong PASS.
+export type FeedbackType =
+  | "probe"
+  | "sufficient"
+  | "insufficient"
+  | "insufficient_2nd"
+  | "ecf_recognized";
 // "1a" ... "3c": 1 placement, 2 pass, 3 fail · a correct, b wrong 1st attempt, c wrong later attempt.
 export type FeedbackScenario = keyof typeof bank.templates;
-// Node ids in feedback_flow.mmd that speak a template: PA, SA, IA, PB, SB, IB, C.
+// Generic ids for the nodes in feedback_flow.mmd that speak a template, whatever the action:
+// PA, SA, IA, PB, SB, IB, C, and ECF (2b's ECF Feedback).
 export type FeedbackNode = keyof typeof bank.mermaid_nodes;
 
 // Same shape as the context placementLine already takes, plus the AI student's name: the
@@ -46,9 +54,12 @@ export type TemplatedFeedback = {
   // Placeholders still in `text`, for the LLM to write.
   llmPlaceholders: string[];
   complete: boolean;
-  // Figma example response for this criterion, as a style reference; null for criteria
-  // outside scenario 5.
+  // A Figma example response, as a style reference: this criterion's if there is one,
+  // otherwise another criterion's (named by exampleFor). Null if the template has none.
   example: string | null;
+  // The criterion phrase the example was written for ("finds the critical value"), when it
+  // is not this criterion's own example.
+  exampleFor: string | null;
   // move_on: the criterion is resolved. try_again: it stays open and the TA acts on it again
   // (after b, and after c, where the answer has been revealed).
   then: "move_on" | "try_again";
@@ -98,7 +109,8 @@ export function getTemplatedFeedback(
   const slots: Record<string, string | undefined> = {
     criterion: phrases?.criterion,
     "criterion action": phrases?.criterion_action,
-    "selected step": placed,
+    "Student name": ctx.studentName,
+    // Criterion association: the step the criterion was put on.
     X: placed,
     // Placement: where the criterion belongs. Pass / fail: the step being marked.
     Y: isPlacement ? String(ctx.expectedStep) : placed,
@@ -120,6 +132,12 @@ export function getTemplatedFeedback(
     return match;
   });
 
+  const own = entry.examples[criterionId];
+  const [otherId, other] = Object.entries(entry.examples)[0] ?? [];
+  const otherPhrases = otherId
+    ? (bank.criteria as Record<string, CriterionPhrases | undefined>)[otherId]
+    : undefined;
+
   return {
     scenario,
     type,
@@ -127,7 +145,8 @@ export function getTemplatedFeedback(
     text,
     llmPlaceholders,
     complete: llmPlaceholders.length === 0,
-    example: entry.examples[criterionId] ?? null,
+    example: own ?? other ?? null,
+    exampleFor: own === undefined && other !== undefined ? otherPhrases?.criterion ?? otherId! : null,
     then: bank.scenarios[scenario].then as TemplatedFeedback["then"],
   };
 }

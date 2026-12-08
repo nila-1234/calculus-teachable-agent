@@ -1,5 +1,5 @@
 {
-  "source": "Figma 'Calculus TA Chat Flow' → feedback_templates.csv → build_feedback_templates.py. Do not edit by hand.",
+  "source": "Figma 'Calculus TA Chat Flow' (25) → feedback_templates.csv → build_feedback_templates.py. Do not edit by hand.",
   "criteria": {
     "derivative": {
       "criterion": "computes the derivative",
@@ -88,127 +88,94 @@
     "C": [
       "c",
       "insufficient_2nd"
+    ],
+    "ECF": [
+      "b",
+      "ecf_recognized"
     ]
   },
   "templates": {
     "1a": {
       "probe": {
         "speaker": "professor",
-        "template": "What about step [selected step] makes you think this is where the student [criterion]?",
+        "template": "What about Step [X] makes you think the selected criterion applies?",
         "placeholders": [
-          "selected step",
-          "criterion"
+          "X"
         ],
-        "examples": {
-          "derivative": "What about step 2 makes you think this is where the student computes the derivative?",
-          "critical-value": "What about step 3 makes you think this is where the student finds the critical value?",
-          "dimensions-area": "What about step 5 makes you think this is where the student computes the dimensions and area?",
-          "maximum-justification": "What about step 4 makes you think this is where the student justifies the maximum?",
-          "requirement-check": "What about step 6 makes you think this is where the student evaluates the area requirement?"
-        }
+        "examples": {}
       },
       "sufficient": {
         "speaker": "professor",
-        "template": "Exactly. [Evidence from the student's work] demonstrates that [criterion] is met.",
+        "template": "Exactly! [Evidence from the student's work] shows an attempt to [mathematical action], which is why the selected criterion applies.",
         "placeholders": [
           "Evidence from the student's work",
-          "criterion"
+          "mathematical action"
         ],
         "examples": {
-          "derivative": "Exactly. Step 2 correctly applies the power rule to both terms, demonstrating that the derivative is computed.",
-          "critical-value": "Exactly. Step 3 sets the derivative equal to zero and solves for x, demonstrating where the critical value is found.",
-          "dimensions-area": "Exactly. Step 5 calculates the remaining dimension and multiplies the dimensions, demonstrating how the dimensions and area are computed.",
-          "maximum-justification": "Exactly. Step 4 explains that the area function is a downward-opening parabola, demonstrating that the critical point is a maximum.",
-          "requirement-check": "Exactly. Step 6 compares the maximum possible area with the required area, demonstrating whether the area requirement can be met."
+          "critical-value": "Exactly! In Step 3, the student:\n\n- Sets the derivative equal to zero.\n- Solves the equation for x.\n\nThis is why the selected criterion for finding the critical value applies."
         }
       },
       "insufficient": {
         "speaker": "professor",
-        "template": "Your placement is correct. [If the TA expressed a specific misconception, address it.] Step [Y] demonstrates [criterion] because [correct mathematical reasoning].",
+        "template": "Your criterion selection is correct.\n\n[Address any specific misconception in the TA's explanation, if applicable.]\n\nStep [X] attempts to [mathematical action], which is what the selected criterion evaluates.",
         "placeholders": [
-          "If the TA expressed a specific misconception, address it.",
-          "Y",
-          "criterion",
-          "correct mathematical reasoning"
+          "Address any specific misconception in the TA's explanation, if applicable.",
+          "X",
+          "mathematical action"
         ],
         "examples": {
-          "derivative": "Your placement is correct. Step 2 computes the derivative by correctly applying the power rule to both terms.",
-          "critical-value": "Your placement is correct. Step 3 finds the critical value by setting the derivative equal to zero and solving for x.",
-          "dimensions-area": "Your placement is correct. Step 5 computes the dimensions and area by finding the remaining dimension and multiplying both dimensions.",
-          "maximum-justification": "Your placement is correct. Step 4 justifies the maximum by explaining that the area function opens downward, so its critical point is a maximum.",
-          "requirement-check": "Your placement is correct. Step 6 evaluates the area requirement by comparing the maximum possible area with the target and drawing a conclusion."
+          "critical-value": "Your criterion selection is correct.\n\nStep 3 attempts to find the critical value by:\n\n- Setting the derivative equal to zero.\n- Solving the equation for x.\n\nThis is what the selected criterion evaluates."
         }
       }
     },
     "1b": {
       "probe": {
         "speaker": "professor",
-        "template": "What about step [selected step] makes you think this is where the student [criterion]?",
+        "template": "What about Step [X] makes you think the selected criterion applies?",
         "placeholders": [
-          "selected step",
-          "criterion"
+          "X"
         ],
-        "examples": {
-          "derivative": "What about step 1 makes you think this is where the student computes the derivative?",
-          "critical-value": "What about step 2 makes you think this is where the student finds the critical value?",
-          "dimensions-area": "What about step 3 makes you think this is where the student computes the dimensions and area?",
-          "maximum-justification": "What about step 3 makes you think this is where the student justifies the maximum?",
-          "requirement-check": "What about step 5 makes you think this is where the student evaluates the area requirement?"
-        }
+        "examples": {}
       },
       "sufficient": {
         "speaker": "professor",
-        "template": "Exactly, you've recognized why your original placement was incorrect. Step [X] [what step X does], while step [Y] [what step Y does], which is where [criterion] is demonstrated. Go ahead and move it.",
+        "template": "Exactly! You've recognized why your original criterion selection was incorrect.\n\n- Step [X] attempts to [actual mathematical action].\n- The selected criterion evaluates [different mathematical action].\n\nTherefore, the applicable criterion is '[correct criterion]'.",
         "placeholders": [
           "X",
-          "what step X does",
-          "Y",
-          "what step Y does",
-          "criterion"
+          "actual mathematical action",
+          "different mathematical action",
+          "correct criterion"
         ],
         "examples": {
-          "derivative": "Exactly, you've recognized why your original placement was incorrect. Step 1 states the original area function, while step 2 applies the power rule to compute the derivative. Go ahead and move it.",
-          "critical-value": "Exactly, you've recognized why your original placement was incorrect. Step 2 computes the derivative, while step 3 sets it equal to zero and solves for x to find the critical value. Go ahead and move it.",
-          "dimensions-area": "Exactly, you've recognized why your original placement was incorrect. Step 3 finds the critical value, while step 5 calculates the remaining dimension and the area. Go ahead and move it.",
-          "maximum-justification": "Exactly, you've recognized why your original placement was incorrect. Step 3 identifies the critical point, while step 4 shows that the downward-opening parabola makes it a maximum. Go ahead and move it.",
-          "requirement-check": "Exactly, you've recognized why your original placement was incorrect. Step 5 calculates the area, while step 6 compares it with the company's requirement and draws a conclusion. Go ahead and move it."
+          "critical-value": "Exactly! You've recognized why your original criterion selection was incorrect.\n\n- Step 2 attempts to compute the derivative.\n- The selected criterion evaluates finding the critical value.\n\nTherefore, the applicable criterion is “Correctly computes the derivative.”"
         }
       },
       "insufficient": {
         "speaker": "professor",
-        "template": "[If the TA expressed an identifiable misconception or incomplete reasoning, address it based on their actual response.] Step [X] [what the step actually does]. Finding where [criterion] is demonstrated requires [key mathematical concept or action]. Try again.",
+        "template": "[Address any identifiable misconception in the TA's explanation.]\n\nStep [X] [what the step actually does].\n\nLook for a criterion that evaluates [mathematical action attempted in the step].",
         "placeholders": [
-          "If the TA expressed an identifiable misconception or incomplete reasoning, address it based on their actual response.",
+          "Address any identifiable misconception in the TA's explanation.",
           "X",
           "what the step actually does",
-          "criterion",
-          "key mathematical concept or action"
+          "mathematical action attempted in the step"
         ],
         "examples": {
-          "derivative": "Step 1 states the original area function. Computing the derivative requires applying the differentiation rules to the area function. Try again.",
-          "critical-value": "Step 2 computes the derivative. Finding the critical value requires setting the derivative equal to zero and solving for x. Try again.",
-          "dimensions-area": "Step 3 finds the critical value. Computing the dimensions and area requires using that value to determine the remaining dimension and multiplying the dimensions to calculate the area. Try again.",
-          "maximum-justification": "Step 3 identifies the critical point. Justifying a maximum requires evidence that the critical point produces the greatest area, such as showing that the area function is a downward-opening parabola. Try again.",
-          "requirement-check": "Step 5 calculates the maximum area. Evaluating the area requirement requires comparing that maximum area with the target and determining whether the requirement can be met. Try again."
+          "critical-value": "Step 2 attempts to differentiate the area function.\n\nLook for a criterion that evaluates the computation of the derivative."
         }
       }
     },
     "1c": {
       "insufficient_2nd": {
         "speaker": "professor",
-        "template": "Step [X] [what the step actually does]. The correct placement is step [Y] because [what step Y does].",
+        "template": "Step [X] [what the step actually does].\n\n[If a criterion applies, identify the correct criterion and explain why it applies.]\n\n[If no criterion applies, explain why none of the available criteria applies to this step.]",
         "placeholders": [
           "X",
           "what the step actually does",
-          "Y",
-          "what step Y does"
+          "If a criterion applies, identify the correct criterion and explain why it applies.",
+          "If no criterion applies, explain why none of the available criteria applies to this step."
         ],
         "examples": {
-          "derivative": "Step 1 states the original area function. The correct placement is step 2 because it applies the power rule to compute the derivative.",
-          "critical-value": "Step 2 only computes the derivative. The correct placement is step 3 because it sets the derivative equal to zero and solves for the critical value.",
-          "dimensions-area": "Step 3 finds the critical value. The correct placement is step 5 because it determines the remaining dimension and multiplies the dimensions to calculate the area.",
-          "maximum-justification": "Step 3 only identifies the critical point. The correct placement is step 4 because it explains why the downward-opening parabola makes that point a maximum.",
-          "requirement-check": "Step 5 calculates the area. The correct placement is step 6 because it compares the maximum possible area with the required area and determines whether the requirement can be met."
+          "critical-value": "Step 2 attempts to differentiate the area function.\n\nThe applicable criterion is “Correctly computes the derivative” because this step demonstrates an attempt to calculate A′(x)."
         }
       }
     },
@@ -220,42 +187,28 @@
           "Y",
           "criterion"
         ],
-        "examples": {
-          "derivative": "What in the student's step 2 shows it correctly computes the derivative?",
-          "critical-value": "What in the student's step 3 shows it correctly finds the critical value?",
-          "dimensions-area": "What in the student's step 5 shows it correctly computes the dimensions and area?",
-          "maximum-justification": "What in the student's step 4 shows it adequately justifies the maximum?",
-          "requirement-check": "What in the student's step 6 shows it correctly evaluates the area requirement?"
-        }
+        "examples": {}
       },
       "sufficient": {
         "speaker": "professor",
-        "template": "Exactly. [Evidence from the student's work] demonstrates that [criterion] is met.",
+        "template": "Exactly! [Evidence from the student's work and correct mathematical reasoning].\n\nTherefore, Step [Y] meets the criterion.",
         "placeholders": [
-          "Evidence from the student's work",
-          "criterion"
+          "Evidence from the student's work and correct mathematical reasoning",
+          "Y"
         ],
         "examples": {
-          "derivative": "Exactly. The student correctly applies the power rule to both terms, demonstrating that the derivative was computed correctly.",
-          "critical-value": "Exactly. The student sets the derivative equal to zero and solves correctly, demonstrating that the critical value is found.",
-          "dimensions-area": "Exactly. The student correctly calculates the remaining dimension and multiplies the two dimensions, demonstrating that the area is computed correctly.",
-          "maximum-justification": "Exactly. The student explains that the parabola opens downward, demonstrating that the critical point is a maximum.",
-          "requirement-check": "Exactly. The student compares the maximum area with the required area and correctly concludes that the available fencing cannot meet the requirement."
+          "critical-value": "Exactly! Alex correctly sets the derivative equal to zero:\n\nA′(x) = 100 − 4x = 0\n\nSolving this equation gives:\n\nx = 25\n\nTherefore, Step 3 meets the criterion."
         }
       },
       "insufficient": {
         "speaker": "professor",
-        "template": "You're right that this step meets the criterion. [If the TA expressed a specific misconception, address it.] The step meets the criterion because [correct mathematical reasoning].",
+        "template": "Your Pass decision is correct.\n\n[Address any identifiable misconception or incomplete reasoning in the TA's explanation.]\n\n[Explain how the student's work satisfies the specific criterion using mathematical evidence].",
         "placeholders": [
-          "If the TA expressed a specific misconception, address it.",
-          "correct mathematical reasoning"
+          "Address any identifiable misconception or incomplete reasoning in the TA's explanation.",
+          "Explain how the student's work satisfies the specific criterion using mathematical evidence"
         ],
         "examples": {
-          "derivative": "You're right that this step meets the criterion. Step 2 correctly applies the power rule to both terms to compute the derivative.",
-          "critical-value": "You're right that this step meets the criterion. Step 3 correctly sets the derivative equal to zero and solves for the critical value.",
-          "dimensions-area": "You're right that this step meets the criterion. Step 5 correctly determines the remaining dimension and multiplies both dimensions to calculate the area.",
-          "maximum-justification": "You're right that this step meets the criterion. Step 4 explains that the area function opens downward, which establishes that the critical point is a maximum.",
-          "requirement-check": "You're right that this step meets the criterion. Step 6 compares the maximum possible area with the required area and correctly concludes that the requirement cannot be met."
+          "critical-value": "Your Pass decision is correct.\n\nFinding the critical value requires:\n\n- Setting the correct derivative equal to zero.\n- Solving the resulting equation for x.\n\nAlex correctly performs both operations:\n\n100 − 4x = 0\n\nx = 25\n\nTherefore, Step 3 meets the criterion."
         }
       }
     },
@@ -267,66 +220,58 @@
           "Y",
           "criterion"
         ],
-        "examples": {
-          "derivative": "What in the student's step 2 shows it correctly computes the derivative?",
-          "critical-value": "What in the student's step 3 shows it correctly finds the critical value?",
-          "dimensions-area": "What in the student's step 5 shows it correctly computes the dimensions and area?",
-          "maximum-justification": "What in the student's step 4 shows it adequately justifies the maximum?",
-          "requirement-check": "What in the student's step 6 shows it correctly evaluates the area requirement?"
-        }
+        "examples": {}
       },
       "sufficient": {
         "speaker": "professor",
-        "template": "Right, you've recognized why your original 'pass' decision was incorrect. Step [Y] [what the work actually shows], but [criterion] requires [missing mathematical evidence or correct procedure]. Go ahead and change your mark to 'fail'.",
+        "template": "Exactly! You've recognized why your original Pass decision was incorrect.\n\nStep [Y] [what the student actually does].\n\nHowever, [explain the mathematical error or incomplete reasoning].\n\nTherefore, the step does not meet the criterion.",
         "placeholders": [
           "Y",
-          "what the work actually shows",
-          "criterion",
-          "missing mathematical evidence or correct procedure"
+          "what the student actually does",
+          "explain the mathematical error or incomplete reasoning"
         ],
         "examples": {
-          "derivative": "Right, you've recognized why your original 'pass' decision was incorrect. Step 2 attempts to differentiate both terms, but the coefficient of the quadratic term was not multiplied by its exponent as the power rule requires. Go ahead and change your mark to 'fail'.",
-          "critical-value": "Right, you've recognized why your original 'pass' decision was incorrect. Step 3 attempts to solve for the critical value, but the proposed value doesn't make the derivative zero. The equation must be solved correctly. Go ahead and change your mark to 'fail'.",
-          "dimensions-area": "Right, you've recognized why your original 'pass' decision was incorrect. Step 5 calculates an area, but uses an incorrect relationship to find the remaining dimension. The dimensions must be determined correctly before calculating the area. Go ahead and change your mark to 'fail'.",
-          "maximum-justification": "Right, you've recognized why your original 'pass' decision was incorrect. Step 4 only shows that the derivative equals zero, but justifying a maximum requires additional mathematical evidence. Go ahead and change your mark to 'fail'.",
-          "requirement-check": "Right, you've recognized why your original 'pass' decision was incorrect. Step 6 compares the maximum area with the target, but incorrectly concludes that the requirement can be met even though the maximum falls short. The comparison must be interpreted correctly. Go ahead and change your mark to 'fail'."
+          "critical-value": "Exactly! You've recognized why your original Pass decision was incorrect.\n\nCharlie sets the derivative equal to zero and obtains x = 50.\n\nHowever, the derivative used is incorrect, so x = 50 is not the critical value of the original area function.\n\nTherefore, Step 3 does not meet the criterion."
         }
       },
       "insufficient": {
         "speaker": "professor",
-        "template": "[If the TA expressed an identifiable misconception or incomplete reasoning, address it based on their actual response.] Step [Y] does not meet [criterion] because [what is mathematically missing or incorrect]. [Explain the criterion requirement without revealing the full correction]. Try again.",
+        "template": "[Address any identifiable misconception in the TA's explanation.]\n\nStep [Y] does not meet the criterion because [specific mathematical error or incomplete reasoning].\n\n[Explain the criterion requirement without revealing the full mathematical correction].",
         "placeholders": [
-          "If the TA expressed an identifiable misconception or incomplete reasoning, address it based on their actual response.",
+          "Address any identifiable misconception in the TA's explanation.",
           "Y",
-          "criterion",
-          "what is mathematically missing or incorrect",
-          "Explain the criterion requirement without revealing the full correction"
+          "specific mathematical error or incomplete reasoning",
+          "Explain the criterion requirement without revealing the full mathematical correction"
         ],
         "examples": {
-          "derivative": "Step 2 does not correctly compute the derivative because the student failed to multiply the coefficient of the quadratic term by its exponent. The power rule must be applied correctly to each term. Try again.",
-          "critical-value": "Step 3 does not correctly find the critical value because the proposed value does not make the derivative zero. Finding the critical value requires solving the derivative equation correctly. Try again.",
-          "dimensions-area": "Step 5 does not correctly compute the dimensions and area because the student uses the wrong relationship to determine the remaining dimension. The correct dimensional relationship must be used before calculating the area. Try again.",
-          "maximum-justification": "Step 4 does not adequately justify the maximum because it only shows that the derivative is zero. A critical point is not necessarily a maximum; additional mathematical evidence is required. Try again.",
-          "requirement-check": "Step 6 does not correctly evaluate the area requirement because the maximum area is below the target, yet the student concludes that the requirement is met. Evaluating the requirement means comparing the maximum area with the target and drawing the correct conclusion. Try again."
+          "critical-value": "Charlie incorrectly identifies x = 50 as the critical value.\n\nFinding the critical value requires:\n\n- Computing the correct derivative of A(x).\n- Setting the derivative equal to zero and solving for x.\n\nCharlie's result does not meet this criterion."
+        }
+      },
+      "ecf_recognized": {
+        "speaker": "professor",
+        "template": "Good observation! [Student name] correctly [mathematical procedure] using the previous result. This is an example of an error carried forward.\n\nHowever, [explain why the result is incorrect for the original problem].\n\nFor this criterion, we are assessing [specific criterion requirement], so the step does not meet the criterion.",
+        "placeholders": [
+          "Student name",
+          "mathematical procedure",
+          "explain why the result is incorrect for the original problem",
+          "specific criterion requirement"
+        ],
+        "examples": {
+          "critical-value": "Good observation! Charlie correctly solves the equation using the previous result. This is an example of an error carried forward.\n\nHowever, the critical value is incorrect for the original area function.\n\nFor this criterion, we are assessing whether the correct critical value was obtained, so the step does not meet the criterion."
         }
       }
     },
     "2c": {
       "insufficient_2nd": {
         "speaker": "professor",
-        "template": "This step should be marked 'fail' because [criterion] requires [requirement], but step [Y] [what the work incorrectly does or fails to demonstrate].",
+        "template": "Step [Y] should be marked Fail.\n\n[Explain what the student's work demonstrates and why it does not satisfy the criterion.]\n\n[If an error is carried forward, distinguish procedural correctness from the incorrect result].",
         "placeholders": [
-          "criterion",
-          "requirement",
           "Y",
-          "what the work incorrectly does or fails to demonstrate"
+          "Explain what the student's work demonstrates and why it does not satisfy the criterion.",
+          "If an error is carried forward, distinguish procedural correctness from the incorrect result"
         ],
         "examples": {
-          "derivative": "This step should be marked 'fail' because computing the derivative requires correctly applying the power rule, but step 2 does not multiply the coefficient of the quadratic term by its exponent.",
-          "critical-value": "This step should be marked 'fail' because finding the critical value requires correctly solving where the derivative equals zero, but the student's value in step 3 does not satisfy that equation.",
-          "dimensions-area": "This step should be marked 'fail' because computing the dimensions and area requires correctly determining both dimensions, but step 5 uses the wrong relationship and produces an incorrect area.",
-          "maximum-justification": "This step should be marked 'fail' because justifying a maximum requires mathematical evidence, such as showing that the parabola opens downward, but step 4 only shows that the derivative equals zero.",
-          "requirement-check": "This step should be marked 'fail' because evaluating the area requirement requires correctly interpreting the comparison, but step 6 concludes that the target can be met even though the maximum area falls short"
+          "critical-value": "Step 3 should be marked Fail.\n\nCharlie correctly solves the equation:\n\n100 − 2x = 0 → x = 50\n\nHowever, the incorrect derivative from Step 2 leads to an incorrect critical value."
         }
       }
     },
@@ -337,44 +282,29 @@
         "placeholders": [
           "criterion action"
         ],
-        "examples": {
-          "derivative": "Where did I go wrong when I computed the derivative?",
-          "critical-value": "Where did I go wrong when I found the critical value?",
-          "dimensions-area": "Where did I go wrong when I calculated the dimensions and area?",
-          "maximum-justification": "Where did I go wrong when I justified the maximum?",
-          "requirement-check": "Where did I go wrong when I evaluated the area requirement?"
-        }
+        "examples": {}
       },
       "sufficient": {
         "speaker": "student",
-        "template": "Oh, I see — I [specific mathematical error]. I should have [correct mathematical action or reasoning].",
+        "template": "Oh, I see! [Acknowledge the specific mathematical error, incomplete reasoning, or error carried forward].\n\n[Explain what should have been done correctly].",
         "placeholders": [
-          "specific mathematical error",
-          "correct mathematical action or reasoning"
+          "Acknowledge the specific mathematical error, incomplete reasoning, or error carried forward",
+          "Explain what should have been done correctly"
         ],
         "examples": {
-          "derivative": "Oh, I see — I forgot to multiply the coefficient by the exponent when differentiating the quadratic term. I should have applied the power rule correctly.",
-          "critical-value": "Oh, I see — I made an algebraic error when solving for the critical value. I should have solved the equation correctly and checked that the value makes the derivative zero.",
-          "dimensions-area": "Oh, I see — I subtracted the critical value only once instead of twice when calculating the remaining dimension. I should have used the correct relationship between the dimensions before calculating the area.",
-          "maximum-justification": "Oh, I see — I assumed that a zero derivative automatically means the critical point is a maximum. I should have explained that the area function is a downward-opening parabola.",
-          "requirement-check": "Oh, I see — I concluded that the requirement could be met even though the maximum area was smaller than the target. I should have concluded that the available fencing was insufficient."
+          "critical-value": "Oh, I see! I correctly solved the equation:\n\n100 − 2x = 0 → x = 50\n\nBut I used the incorrect derivative from Step 2.\n\nI should have used the correct derivative to find the critical value."
         }
       },
       "insufficient": {
         "speaker": "professor",
-        "template": "Your 'fail' decision is correct. [If the TA expressed a specific misconception, address it.] Alex's step [Y] fails to meet [criterion] because [actual mathematical error or missing justification].",
+        "template": "Your Fail decision is correct.\n\n[Address any identifiable misconception in the TA's explanation.]\n\n[Explain why the student's work does not meet the criterion.]\n\n[If an error is carried forward, distinguish procedural correctness from the incorrect result].",
         "placeholders": [
-          "If the TA expressed a specific misconception, address it.",
-          "Y",
-          "criterion",
-          "actual mathematical error or missing justification"
+          "Address any identifiable misconception in the TA's explanation.",
+          "Explain why the student's work does not meet the criterion.",
+          "If an error is carried forward, distinguish procedural correctness from the incorrect result"
         ],
         "examples": {
-          "derivative": "Your 'fail' decision is correct. Alex's step 2 does not compute the derivative correctly because he failed to multiply the coefficient of the quadratic term by its exponent.",
-          "critical-value": "Your 'fail' decision is correct. Alex's step 3 does not correctly find the critical value because his algebraic error produces a value that does not make the derivative zero.",
-          "dimensions-area": "Your 'fail' decision is correct. Alex's step 5 uses an incorrect relationship to calculate the remaining dimension, so the resulting area is incorrect.",
-          "maximum-justification": "Your 'fail' decision is correct. Alex's step 4 only identifies a critical point without establishing that it is a maximum. He needs additional mathematical justification.",
-          "requirement-check": "Your 'fail' decision is correct. Alex's step 6 incorrectly concludes that the area requirement can be met even though the maximum possible area falls short of the target."
+          "critical-value": "Your Fail decision is correct.\n\nHowever, Charlie did not make an algebraic error in Step 3. He correctly solved:\n\n100 − 2x = 0 → x = 50\n\nThe incorrect critical value results from the differentiation error in Step 2. This is an example of an error carried forward."
         }
       }
     },
@@ -385,13 +315,7 @@
         "placeholders": [
           "criterion action"
         ],
-        "examples": {
-          "derivative": "Where did I go wrong when I computed the derivative?",
-          "critical-value": "Where did I go wrong when I found the critical value?",
-          "dimensions-area": "Where did I go wrong when I calculated the dimensions and area?",
-          "maximum-justification": "Where did I go wrong when I justified the maximum?",
-          "requirement-check": "Where did I go wrong when I evaluated the area requirement?"
-        }
+        "examples": {}
       },
       "sufficient": {
         "speaker": "student",
@@ -403,47 +327,32 @@
           "mathematical reasoning"
         ],
         "examples": {
-          "derivative": "Oh, I see! You've recognized that my step 2 was correct after all. Applying the power rule correctly to both terms meets the criterion for computing the derivative. Can you change my mark to 'pass'?",
-          "critical-value": "Oh, I see! You've recognized that my step 3 was correct after all. Setting the derivative equal to zero and solving it correctly meets the criterion for finding the critical value. Can you change my mark to 'pass'?",
-          "dimensions-area": "Oh, I see! You've recognized that my step 5 was correct after all. Determining the remaining dimension using the correct relationship and multiplying both dimensions meets the criterion. Can you change my mark to 'pass'?",
-          "maximum-justification": "Oh, I see! You've recognized that my step 4 was correct after all. Explaining that the area function is a downward-opening parabola establishes that the critical point is a maximum. Can you change my mark to 'pass'?",
-          "requirement-check": "Oh, I see! You've recognized that my step 6 was correct after all. Comparing the maximum possible area with the target and correctly concluding that the requirement cannot be met satisfies the criterion. Can you change my mark to 'pass'?"
+          "critical-value": "Oh, I see! You've recognized that my step 3 was correct after all. Setting the derivative equal to zero and solving it correctly meets the criterion for finding the critical value. Can you change my mark to 'pass'?"
         }
       },
       "insufficient": {
         "speaker": "professor",
-        "template": "[If the TA expressed an identifiable misconception or incomplete reasoning, address it based on their actual response.] Alex's step [Y] meets [criterion] because [correct mathematical evidence]. Try again.",
+        "template": "[Address any identifiable misconception or incomplete reasoning in the TA's explanation.]\n\n[Explain what the student's work demonstrates using correct mathematical evidence].\n\nTherefore, Step [Y] meets the criterion.",
         "placeholders": [
-          "If the TA expressed an identifiable misconception or incomplete reasoning, address it based on their actual response.",
-          "Y",
-          "criterion",
-          "correct mathematical evidence"
+          "Address any identifiable misconception or incomplete reasoning in the TA's explanation.",
+          "Explain what the student's work demonstrates using correct mathematical evidence",
+          "Y"
         ],
         "examples": {
-          "derivative": "Alex's step 2 correctly applies the power rule to both terms, which meets the criterion for computing the derivative. Try again.",
-          "critical-value": "Alex's step 3 correctly sets the derivative equal to zero and solves for the critical value, which meets the criterion. Try again.",
-          "dimensions-area": "Alex's step 5 correctly determines the remaining dimension and multiplies both dimensions to find the area, which meets the criterion. Try again.",
-          "maximum-justification": "Alex's step 4 explains that the area function opens downward, which provides sufficient justification that its critical point is a maximum. Try again.",
-          "requirement-check": "Alex's step 6 correctly compares the maximum possible area with the required area and concludes that the available fencing cannot meet the target, which satisfies the criterion. Try again."
+          "critical-value": "Alex correctly finds the critical value by:\n\n- Setting the correct derivative equal to zero.\n- Solving the resulting equation for x.\n\n100 − 4x = 0\n\nx = 25\n\nTherefore, Step 3 meets the criterion."
         }
       }
     },
     "3c": {
       "insufficient_2nd": {
         "speaker": "professor",
-        "template": "This step should be marked 'pass' because [criterion] requires [requirement], and Alex's step [Y] [what the step does correctly].",
+        "template": "Step [Y] should be marked Pass.\n\n[Explain what the student's work demonstrates using correct mathematical evidence and why it satisfies the criterion].",
         "placeholders": [
-          "criterion",
-          "requirement",
           "Y",
-          "what the step does correctly"
+          "Explain what the student's work demonstrates using correct mathematical evidence and why it satisfies the criterion"
         ],
         "examples": {
-          "derivative": "This step should be marked 'pass' because computing the derivative requires correctly applying the power rule, and Alex's step 2 applies it correctly to both terms.",
-          "critical-value": "This step should be marked 'pass' because finding the critical value requires solving where the derivative equals zero, and Alex's step 3 does that correctly.",
-          "dimensions-area": "This step should be marked 'pass' because computing the dimensions and area requires correctly determining the dimensions and multiplying them, and Alex's step 5 does both.",
-          "maximum-justification": "This step should be marked 'pass' because justifying the maximum requires mathematical evidence, and Alex's step 4 provides it by explaining that the area function opens downward.",
-          "requirement-check": "This step should be marked 'pass' because evaluating the area requirement requires comparing the maximum possible area with the target and interpreting the result, and Alex's step 6 does both correctly"
+          "critical-value": "Step 3 should be marked Pass.\n\nAlex correctly sets the derivative equal to zero:\n\n100 − 4x = 0\n\nSolving this equation gives:\n\nx = 25\n\nTherefore, Step 3 meets the criterion."
         }
       }
     }

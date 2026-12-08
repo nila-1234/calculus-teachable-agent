@@ -469,6 +469,11 @@ export default function GradeLinesActivity({
     placedStepText: item.placedStep != null ? answer.steps[item.placedStep - 1] ?? "" : "",
     expectedStep: item.expectedStep,
     expectedStepText: answer.steps[item.expectedStep - 1] ?? "",
+    // The criteria whose answer-key step is the one the criterion was put on: what criterion
+    // association feedback (1b, 1c) names as applicable there. Often none (e.g. step 1).
+    placedStepCriteria: rubric
+      .filter((criterion) => answer.rubricFit?.[criterion.id]?.step === item.placedStep)
+      .map((criterion) => criterion.label),
     userStatus: item.status,
     expectedStatus: item.expectedStatus,
     feedback: item.feedback,
@@ -496,6 +501,7 @@ export default function GradeLinesActivity({
           template: fb.text,
           placeholders: fb.llmPlaceholders,
           example: fb.example,
+          exampleFor: fb.exampleFor,
           taMessage,
         }),
       });
@@ -506,8 +512,9 @@ export default function GradeLinesActivity({
     }
   };
 
-  // Mode 3: whether the TA's explanation is sufficient. Insufficient on failure, since that
-  // feedback still gives the correct reasoning.
+  // Mode 3: whether the TA's explanation is sufficient, and (wrong PASS only) whether they saw
+  // an error carried forward but kept the PASS. Insufficient on failure, since that feedback
+  // still gives the correct reasoning.
   const fetchFeedbackDiagnosis = async (
     kind: CommentKind,
     answer: FinalAiAnswer,
@@ -515,7 +522,7 @@ export default function GradeLinesActivity({
     correct: boolean,
     probe: string,
     taMessage: string
-  ): Promise<boolean> => {
+  ): Promise<{ sufficient: boolean; ecf: boolean }> => {
     try {
       const res = await fetch("/api/feedback-diagnose", {
         method: "POST",
@@ -529,9 +536,9 @@ export default function GradeLinesActivity({
         }),
       });
       const data = await res.json();
-      return data.sufficient === true;
+      return { sufficient: data.sufficient === true, ecf: data.ecf === true };
     } catch {
-      return false;
+      return { sufficient: false, ecf: false };
     }
   };
 
@@ -604,16 +611,24 @@ export default function GradeLinesActivity({
     appendFlowMessage(kind, answerId, criterionId, "user", text);
     updateFlowThread(kind, answerId, criterionId, (current) => ({ ...current, pending: true }));
 
-    const sufficient = await fetchFeedbackDiagnosis(kind, answer, item, flow.correct, probe, text);
+    const { sufficient, ecf } = await fetchFeedbackDiagnosis(
+      kind,
+      answer,
+      item,
+      flow.correct,
+      probe,
+      text
+    );
     logEvent("grade_lines_feedback_diagnosis", scenarioId, {
       kind,
       answer_id: answerId,
       criterion_id: criterionId,
       scenario: flow.scenario,
       sufficient,
+      ecf,
     });
 
-    await dispatchFeedback(kind, answerId, criterionId, { type: "EXPLAIN", sufficient }, text);
+    await dispatchFeedback(kind, answerId, criterionId, { type: "EXPLAIN", sufficient, ecf }, text);
   };
 
   const handleFlowReply = async (
