@@ -1,7 +1,8 @@
 "use client";
 
+import { OWN_BUBBLE } from "@/lib/ui-colors";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircledIcon, Cross1Icon, PaperPlaneIcon, UpdateIcon } from "@radix-ui/react-icons";
+import { CheckCircledIcon, PaperPlaneIcon, UpdateIcon } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
 
 export type DiscussionMessage = {
@@ -120,9 +121,9 @@ export default function DiscussionPanel({
             disabled={!canClose}
             aria-label={canClose ? "Close discussion" : "Reply before closing this discussion"}
             title={canClose ? undefined : "Reply before closing this discussion"}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+            className="shrink-0 rounded-lg border-2 border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-600 transition-colors hover:border-stone-300 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Cross1Icon width={16} height={16} />
+            Close
           </button>
         </div>
 
@@ -149,7 +150,7 @@ export default function DiscussionPanel({
               <div
                 className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-6 ${
                   message.role === "user"
-                    ? "rounded-tr-none bg-lime-600 text-white"
+                    ? `rounded-tr-none ${OWN_BUBBLE}`
                     : "rounded-tl-none bg-sky-50 text-sky-900"
                 }`}
               >

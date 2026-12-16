@@ -1,5 +1,6 @@
 "use client";
 
+import { TAG } from "@/lib/ui-colors";
 import { useState } from "react";
 import {
   ArrowLeftIcon,
@@ -78,13 +79,13 @@ type Phase =
   | "done";
 
 const PHASE_PILL: Partial<Record<Phase, { text: string; className: string }>> = {
-  place: { text: "Place it on a step", className: "bg-lime-100 text-lime-700" },
-  checking: { text: "Checking…", className: "bg-stone-100 text-stone-500" },
-  "discuss-placement": { text: "Check step placement", className: "bg-amber-100 text-amber-700" },
-  mark: { text: "Mark pass or fail", className: "bg-lime-100 text-lime-700" },
-  "discuss-status": { text: "Check evaluation", className: "bg-amber-100 text-amber-700" },
-  "resolve-placement": { text: "Check step placement", className: "bg-amber-100 text-amber-700" },
-  "resolve-status": { text: "Mark it again", className: "bg-amber-100 text-amber-700" },
+  place: { text: "Place it on a step", className: TAG },
+  checking: { text: "Checking…", className: TAG },
+  "discuss-placement": { text: "Check step placement", className: TAG },
+  mark: { text: "Mark pass or fail", className: TAG },
+  "discuss-status": { text: "Check evaluation", className: TAG },
+  "resolve-placement": { text: "Check step placement", className: TAG },
+  "resolve-status": { text: "Mark it again", className: TAG },
 };
 
 const DIM = "opacity-40 pointer-events-none";
@@ -374,12 +375,12 @@ export default function LineRubricPanel({
     phase === "discuss-status"
       ? {
           text: `Answer ${activeStatusSpeaker === "student" ? currentAnswer.label : "the professor"}`,
-          className: "bg-amber-100 text-amber-700",
+          className: TAG,
         }
       : stepByStep && phase === "place" && currentStepIndex != null
         ? {
             text: `Step ${currentStepIndex + 1}: ${dropdown ? "choose" : "drag on"} what applies`,
-            className: "bg-lime-100 text-lime-700",
+            className: TAG,
           }
         : PHASE_PILL[phase];
 

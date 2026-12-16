@@ -28,3 +28,9 @@ export function negativeButton(chosen: boolean): string {
     chosen ? "bg-red-600 text-white" : "bg-white text-red-700 enabled:hover:bg-red-600 enabled:hover:text-white"
   }`;
 }
+
+/** Every tag / status pill: one neutral style, whatever it labels. */
+export const TAG = "bg-stone-100 text-stone-600";
+
+/** The participant's own chat bubble: grey, so green keeps meaning "correct". */
+export const OWN_BUBBLE = "bg-stone-200 text-stone-800";

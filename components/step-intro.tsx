@@ -27,7 +27,7 @@ export default function StepIntro({
       )}
 
       {title && (
-        <h2 className="mb-1.5 text-base font-semibold text-stone-600">{title}</h2>
+        <h2 className="mb-1.5 text-base font-semibold text-stone-800">{title}</h2>
       )}
 
       <div className="space-y-2">

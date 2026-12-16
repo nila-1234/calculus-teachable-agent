@@ -1,6 +1,6 @@
 "use client";
 
-import { FOCUS_STEP, negativeButton, positiveButton } from "@/lib/ui-colors";
+import { FOCUS_STEP, TAG, negativeButton, positiveButton } from "@/lib/ui-colors";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
@@ -154,7 +154,7 @@ export default function WorkedExampleDemo({
       <div className="rounded-2xl border-2 border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-lg font-bold text-stone-800">{example.studentName}</h3>
-          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TAG}`}>
             Worked example
           </span>
         </div>

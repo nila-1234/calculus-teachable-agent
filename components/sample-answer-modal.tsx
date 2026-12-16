@@ -1,6 +1,5 @@
 "use client";
 
-import { Cross1Icon } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
 import Button from "@/components/button";
 
@@ -33,15 +32,6 @@ export default function SampleAnswerModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="absolute right-0 top-0 flex h-8 w-8 items-center justify-center rounded-full text-stone-400 hover:bg-stone-200 hover:text-stone-600"
-          >
-            <Cross1Icon width={16} height={16} />
-          </button>
-
           <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-stone-400">
             {eyebrow}
           </span>

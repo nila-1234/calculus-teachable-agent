@@ -1,5 +1,6 @@
 "use client";
 
+import { TAG } from "@/lib/ui-colors";
 import { useMemo, useRef, useEffect } from "react";
 import { Flex, Heading, Text } from "@radix-ui/themes";
 import FeedbackCard from "@/components/feedback-card";
@@ -93,7 +94,7 @@ export default function QuestionPartCardDeck({
       <Flex direction="column" gap="4">
         <Flex align="center" justify="between">
           <Heading size="4" className="text-stone-800">{part.label}</Heading>
-          <span className="shrink-0 rounded-full bg-lime-600 px-3 py-1 text-xs font-semibold text-white">
+          <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${TAG}`}>
             Part {activeIndex + 1} / {parts.length}
           </span>
         </Flex>

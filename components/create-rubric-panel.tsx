@@ -90,14 +90,19 @@ export default function CreateRubricPanel({
       </div>
 
       <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-center">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-bold text-stone-800">Select rubric criteria</h3>
             <HintButton onClick={() => setHintOpen(true)} />
           </div>
-          <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-            Include / exclude each
+        </div>
+
+        <div className="mb-2 grid grid-cols-[minmax(160px,1.4fr)_auto_1.6fr] items-center gap-4 px-4">
+          <span />
+          <span className="w-[152px] text-xs font-semibold uppercase tracking-wide text-stone-400">
+            Include or exclude
           </span>
+          <span />
         </div>
 
         <div className="flex flex-col gap-3">

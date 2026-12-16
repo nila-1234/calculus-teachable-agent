@@ -41,7 +41,7 @@ export default function TestQuestionPanel({
           </p>
           <ConversationScenario
             text={section.scenario}
-            className="text-sm leading-6 text-stone-700"
+            className="text-base leading-7 text-stone-700"
           />
           {section.table && (
             <div className="mt-4 overflow-x-auto rounded-xl border-2 border-stone-200">
@@ -103,7 +103,7 @@ export default function TestQuestionPanel({
             )}
             <MathDisplay
               text={item.context}
-              className="text-sm leading-6 text-stone-700"
+              className="text-base leading-7 text-stone-700"
             />
           </div>
         )}

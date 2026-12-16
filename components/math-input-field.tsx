@@ -122,6 +122,13 @@ export default function MathInputField({
         ))}
       </div>
 
+      <p className="text-xs leading-5 text-stone-400">
+        Tip: type <code className="font-mono">^</code> for powers (e.g. x^2),{" "}
+        <code className="font-mono">sqrt( )</code> for roots, and{" "}
+        <code className="font-mono">/</code> for fractions. The buttons insert
+        symbols for you.
+      </p>
+
       <textarea
         {...textareaProps}
         ref={ref}
@@ -132,13 +139,6 @@ export default function MathInputField({
         rows={rows}
         className={TEXTAREA_CLASS}
       />
-
-      <p className="text-xs leading-5 text-stone-400">
-        Tip: type <code className="font-mono">^</code> for powers (e.g. x^2),{" "}
-        <code className="font-mono">sqrt( )</code> for roots, and{" "}
-        <code className="font-mono">/</code> for fractions. The buttons insert
-        symbols for you.
-      </p>
 
       {lines.length > 0 && (
         <div className="rounded-xl border-2 border-stone-100 bg-stone-50 p-3">

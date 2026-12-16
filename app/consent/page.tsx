@@ -89,12 +89,24 @@ function ConsentPageContent() {
         </h1>
         <p className="mt-3 text-sm leading-6 text-stone-600">{CONSENT_INTRO}</p>
 
-        <div className="mt-6 max-h-[28rem] overflow-y-auto rounded-xl border-2 border-stone-200 bg-white p-6 shadow-sm">
+        {/* Each section opens on click (UX review: the full text filled the
+            page). All of it is still here; nothing is removed. */}
+        <div className="mt-6 divide-y divide-stone-200 rounded-xl border-2 border-stone-200 bg-white shadow-sm">
           {CONSENT_SECTIONS.map((section) => (
-            <section key={section.heading} className="mb-6 last:mb-0">
-              <h2 className="text-sm font-bold text-stone-800">
+            <details
+              key={section.heading}
+              className="group px-6 py-4"
+              onToggle={(event) => {
+                if (event.currentTarget.open) {
+                  logEvent("consent_section_opened", "consent", { heading: section.heading });
+                }
+              }}
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-stone-800">
                 {section.heading}
-              </h2>
+                <span className="text-xs font-semibold text-stone-400 group-open:hidden">Show</span>
+                <span className="hidden text-xs font-semibold text-stone-400 group-open:inline">Hide</span>
+              </summary>
               {section.paragraphs.map((paragraph, index) => (
                 <p
                   key={index}
@@ -103,7 +115,7 @@ function ConsentPageContent() {
                   {paragraph}
                 </p>
               ))}
-            </section>
+            </details>
           ))}
         </div>
 
@@ -113,7 +125,9 @@ function ConsentPageContent() {
               key={item.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-stone-200 bg-white p-4"
             >
-              <span className="text-sm text-stone-700">{item.text}</span>
+              <span className="text-sm text-stone-700">
+                {item.text} <span className="font-bold text-red-600" aria-label="required">*</span>
+              </span>
               <div className="flex gap-2">
                 {(["yes", "no"] as const).map((option) => {
                   const selected = answers[item.id] === option;
@@ -141,7 +155,7 @@ function ConsentPageContent() {
 
         <label className="mt-6 flex flex-col gap-1">
           <span className="text-xs font-bold uppercase tracking-wider text-stone-400">
-            Full name
+            Full name <span className="text-red-600" aria-label="required">*</span>
           </span>
           <input
             type="text"

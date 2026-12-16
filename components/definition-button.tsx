@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Cross1Icon, ReaderIcon } from "@radix-ui/react-icons";
+import { ReaderIcon } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
 import { GLOSSARY } from "@/lib/glossary";
 import { logEvent } from "@/lib/logger";
@@ -57,14 +57,6 @@ export default function DefinitionButton({ scenarioId }: { scenarioId?: string |
               <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-lime-700">
                 <ReaderIcon /> Definitions
               </span>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close definitions"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-600"
-              >
-                <Cross1Icon width={16} height={16} />
-              </button>
             </div>
             <div className="mt-2 space-y-4">
               {GLOSSARY.map((g) => (
@@ -84,6 +76,15 @@ export default function DefinitionButton({ scenarioId }: { scenarioId?: string |
                   )}
                 </div>
               ))}
+            </div>
+            <div className="mt-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg border-2 border-stone-200 bg-white px-4 py-1.5 text-sm font-semibold text-stone-600 transition-colors hover:border-stone-300"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
