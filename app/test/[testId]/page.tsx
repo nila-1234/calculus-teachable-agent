@@ -144,7 +144,7 @@ function TestPageContent() {
     let cancelled = false;
     void checkPretestStop().then((stopped) => {
       if (cancelled) return;
-      if (stopped) router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+      if (stopped) router.replace(query ? `/study-ended?${query}` : "/study-ended");
       else setStopChecked(true);
     });
 
@@ -327,6 +327,7 @@ function TestPageContent() {
           minutes: outcome.minutes,
           written_avg_chars: outcome.writtenAvgChars,
           ai_fields: outcome.aiFields,
+          ai_wording: outcome.aiWording,
           score_status: score?.status ?? null,
           score_points: score?.status === "graded" ? score.points : null,
           score_max: score?.status === "graded" ? score.maxPoints : null,
@@ -336,12 +337,19 @@ function TestPageContent() {
         });
         if (!outcome.pass) {
           recordPretestStop();
-          router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+          router.replace(query ? `/study-ended?${query}` : "/study-ended");
           return;
         }
         sessionStorage.setItem(`test:${test.id}:completed`, "true");
         setChecking(false);
       }
+    }
+
+    // No "Pre-test complete" screen: /scenarios opens with its own "You've
+    // finished the pre-test" page, and two endings in a row read as a duplicate.
+    if (test.id === "pretest" && screenIndex === screens.length - 1) {
+      router.push(query ? `/scenarios?${query}` : "/scenarios");
+      return;
     }
 
     advanceTo(screenIndex + 1);

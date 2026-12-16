@@ -18,6 +18,8 @@ export type SurveyLikert = {
   max: number;
   minLabel: string;
   maxLabel: string;
+  /** Label for the middle point of an odd scale, e.g. "Neutral". */
+  midLabel?: string;
 };
 
 export type SurveyItem = {

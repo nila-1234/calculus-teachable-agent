@@ -5,6 +5,15 @@
  */
 export type GlossaryEntry = { term: string; definition: string; note?: string };
 
+/** Shown wherever the instruction points participants to the definitions button. */
+export const DEFINITION_POINTER =
+  "You can check the definition of a critical point at any time: click Definitions at the top right.";
+
+/** True when a piece of feedback talks about a term defined in the glossary. */
+export function mentionsDefinedTerm(text: string | undefined): boolean {
+  return /critical\s+(point|value|number)/i.test(text ?? "");
+}
+
 export const GLOSSARY: GlossaryEntry[] = [
   {
     term: "Critical point",

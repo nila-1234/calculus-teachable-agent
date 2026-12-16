@@ -163,7 +163,7 @@ export default function CreateRubricPanel({
         onClose={() => setHintOpen(false)}
         title={correctSample.title}
         text={correctSample.text}
-        description="This would be a completely correct answer. Use it to guide your understanding of the correct approach."
+        description="A completely correct answer. Use it to decide which criteria matter."
       />
 
       {submitted && (

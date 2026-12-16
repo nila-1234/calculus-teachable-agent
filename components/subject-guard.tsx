@@ -18,6 +18,7 @@ const EXEMPT = [
   /^\/survey(\/|$)/,
   /^\/consent(\/|$)/,
   /^\/not-eligible(\/|$)/,
+  /^\/study-ended(\/|$)/,
   /^\/instructor(\/|$)/,
   // Internal-testing sandbox: team only, nothing logged, no participant ID.
   /^\/internal_test(\/|$)/,
@@ -29,7 +30,7 @@ const EXEMPT = [
  * Pages a participant stopped by the pre-test gate may still open: the
  * screen-out page itself, and team-only tooling.
  */
-const OPEN_AFTER_STOP = [/^\/not-eligible(\/|$)/, /^\/instructor(\/|$)/, /^\/internal_test(\/|$)/];
+const OPEN_AFTER_STOP = [/^\/not-eligible(\/|$)/, /^\/study-ended(\/|$)/, /^\/instructor(\/|$)/, /^\/internal_test(\/|$)/];
 
 /**
  * Keeps participants from reaching a logged step before they have an ID.
@@ -52,7 +53,7 @@ export default function SubjectGuard() {
 
     const toScreenOut = () => {
       const query = window.location.search;
-      router.replace(query ? `/not-eligible${query}` : "/not-eligible");
+      router.replace(query ? `/study-ended${query}` : "/study-ended");
     };
     let cancelled = false;
     if (!OPEN_AFTER_STOP.some((pattern) => pattern.test(pathname))) {

@@ -7,9 +7,10 @@ import {
 
 const AGREE_LIKERT: SurveyLikert = {
   min: 1,
-  max: 7,
+  max: 5,
   minLabel: "Strongly disagree",
   maxLabel: "Strongly agree",
+  midLabel: "Neutral",
 };
 
 function likertItem(

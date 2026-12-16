@@ -1066,12 +1066,12 @@ export default function GradeLinesActivity({
               : "Step 3 · Evaluate AI student answers"
           }
           paragraphs={[
-            "Before applying your rubric to real student answers, test it with sample solutions. You asked AI to role-play as students and generate several responses.",
+            "Now try your rubric on answers from the AI students Alex, Bea, and Charlie. You are the grader.",
             dropdown
-              ? "You are the grader here. Go through the answer one step at a time: for each step, choose every rubric criterion that applies to it from the menu — there may be none, one, or several — and you'll immediately find out if that choice is right. Once a criterion is applied, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, choose \"None applies\" to move on to the next step. The AI student or the professor may jump in to comment or challenge any decision as you go."
+              ? "Grade one step at a time. For each step, choose every rubric criterion that applies (none, one, or several), then mark each one Pass or Fail. You'll see right away whether each choice is right. When nothing else applies, choose \"None applies\". The AI student or Prof. Phoenix may ask you to explain a choice."
               : stepByStep
-              ? "You are the grader here. Go through the answer one step at a time: for each step, drag on every rubric item that applies to it — there may be none, one, or several — and you'll immediately find out if the placement is right. Once an item is placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. When nothing else applies, move on to the next step. The AI student or the professor may jump in to comment or challenge any decision as you go."
-              : "You are the grader here. Drag a rubric item onto the exact step of the answer it applies to — you'll immediately find out if the placement is right. Once it's placed, mark it pass if the student's step meets the criterion, fail if it does not, and you'll immediately find out if that call is right too. The AI student or the professor may jump in to comment or challenge either decision as you go.",
+              ? "Grade one step at a time. For each step, drag on every rubric item that applies (none, one, or several), then mark each one Pass or Fail. You'll see right away whether each choice is right. When nothing else applies, move on to the next step. The AI student or Prof. Phoenix may ask you to explain a choice."
+              : "Drag each rubric item onto the step it applies to, then mark it Pass or Fail. You'll see right away whether each choice is right. The AI student or Prof. Phoenix may ask you to explain a choice.",
           ]}
         />
 

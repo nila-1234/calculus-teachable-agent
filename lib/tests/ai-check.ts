@@ -1,4 +1,5 @@
 import { UNTYPED_TOLERANCE_CHARS } from "@/lib/page-clipboard";
+import { aiWordingMarkers } from "@/lib/surveys/eligibility";
 import type { LogDoc } from "./report";
 
 /**
@@ -18,6 +19,10 @@ import type { LogDoc } from "./report";
  *     than 3 characters that weren't typed (incl. phone keyboards and
  *     autocorrect), keypad-entered, pasted or dropped. Pasting from the page
  *     itself is not a flag.
+ *     Any answer is also flagged for AI-style wording (LaTeX, markdown,
+ *     chatbot phrasing: the screener's detector, lib/surveys/eligibility),
+ *     read from the answer's text, so older logs are covered too. Past the
+ *     pre-test this only marks the answer; nobody is stopped for it.
  *  3. Manual review — flagged answers are listed (and exported as
  *     possible_cheaters.csv) with per-person counts n_with_pastes and
  *     n_too_short. A flag is a prompt to look, not a verdict.
@@ -43,6 +48,9 @@ export type KeystrokeAnswer = {
   /** New logs: an outside-the-page paste. Older logs: more than one paste. */
   flagPaste: boolean;
   flagTooShort: boolean;
+  /** AI-style wording found in the text (empty if none). */
+  wording: string[];
+  flagWording: boolean;
 };
 
 export type KeystrokePerson = {
@@ -50,6 +58,7 @@ export type KeystrokePerson = {
   answers: number;
   nWithPastes: number;
   nTooShort: number;
+  nWithWording: number;
   /** Any paste at all, even a single one (not a flag on its own). */
   anyPaste: number;
   flagged: boolean;
@@ -107,6 +116,7 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
   const answers: KeystrokeAnswer[] = nonEmpty.filter((d) => !isConsentLog(d)).map((d) => {
     const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
     const text = String(d.data?.text ?? "");
+    const wording = aiWordingMarkers(text);
     const keypresses = n(d.data?.keypresses);
     const keypadChars = n(d.data?.keypad_chars);
     const pastes = n(d.data?.pastes);
@@ -136,6 +146,8 @@ export function keystrokeAnswers(docs: LogDoc[]): KeystrokeAnswer[] {
       flagTooShort: newRule
         ? untypedChars > UNTYPED_TOLERANCE_CHARS
         : text.length > keypresses + keypadChars + TYPING_TOLERANCE,
+      wording,
+      flagWording: wording.length > 0,
     };
   });
 
@@ -153,26 +165,28 @@ export function buildAiCheck(docs: LogDoc[]): AiCheck {
     .map(([subjectId, list]) => {
       const nWithPastes = list.filter((a) => a.flagPaste).length;
       const nTooShort = list.filter((a) => a.flagTooShort).length;
+      const nWithWording = list.filter((a) => a.flagWording).length;
       return {
         subjectId,
         answers: list.length,
         nWithPastes,
         nTooShort,
+        nWithWording,
         anyPaste: list.filter((a) => a.pastes > 0).length,
-        flagged: nWithPastes + nTooShort > 0,
+        flagged: nWithPastes + nTooShort + nWithWording > 0,
       };
     })
     .sort(
       (a, b) =>
         Number(b.flagged) - Number(a.flagged) ||
-        b.nWithPastes + b.nTooShort - (a.nWithPastes + a.nTooShort) ||
+        b.nWithPastes + b.nTooShort + b.nWithWording - (a.nWithPastes + a.nTooShort + a.nWithWording) ||
         a.subjectId.localeCompare(b.subjectId)
     );
 
   return {
     people,
     flagged: answers
-      .filter((a) => a.flagPaste || a.flagTooShort)
+      .filter((a) => a.flagPaste || a.flagTooShort || a.flagWording)
       .sort((a, b) => a.subjectId.localeCompare(b.subjectId) || a.at.localeCompare(b.at)),
     logged: answers.length,
   };
@@ -193,7 +207,7 @@ export function sectionOf(step: string): "pretest" | "posttest" | "post" | "inst
  * than keys pressed).
  */
 export function isAiFlag(a: KeystrokeAnswer): boolean {
-  return a.outsidePastes != null ? a.flagPaste : a.flagPaste || a.flagTooShort;
+  return (a.outsidePastes != null ? a.flagPaste : a.flagPaste || a.flagTooShort) || a.flagWording;
 }
 
 /**

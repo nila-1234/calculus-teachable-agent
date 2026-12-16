@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { logEvent } from "@/lib/logger";
+import { aiWordingMarkers } from "@/lib/surveys/eligibility";
 import { loadFieldTyping, saveFieldTyping } from "@/lib/keystroke-store";
 import { isFromPage, isLongPaste, recordPageCopy, selectedText } from "@/lib/page-clipboard";
 
@@ -166,6 +167,9 @@ export default function KeystrokeTracker() {
         // A chat box holds one answer per sent message.
         qid: segment ? `${log.qid}#${segment}` : log.qid,
         chars: log.text.length,
+        // AI-style wording (LaTeX, markdown, chatbot phrasing): a mark for
+        // review. Only the screener and the pre-test stop anyone for it.
+        ai_wording: aiWordingMarkers(log.text),
       });
       dirty.delete(log.qid);
     };

@@ -98,10 +98,11 @@ export const CEILING_Q5_CORRECT = "ceiling-q5-correct";
 /**
  * Formatting a participant does not type by hand but AI tools produce: LaTeX
  * commands and delimiters, markdown emphasis / headings, and chatbot phrasing.
- * Returns the markers found (empty if none).
+ * Returns the markers found (empty if none). "$…$" counts only when it does
+ * not open with a digit, so prices ("$45 and $900") are not a marker.
  */
 const AI_WORDING: [string, RegExp][] = [
-  ["LaTeX", /\\(frac|cdot|times|text|sqrt|left|right|quad|boxed|implies|Rightarrow|le|ge)\b|\\\(|\\\)|\\\[|\\\]|\$\$|\$[^$\n]+\$/],
+  ["LaTeX", /\\(frac|cdot|times|text|sqrt|left|right|quad|boxed|implies|Rightarrow|le|ge)\b|\\\(|\\\)|\\\[|\\\]|\$\$|\$(?!\d)[^$\n]+\$/],
   ["markdown bold", /\*\*[^*\n]+\*\*/],
   ["markdown heading", /^\s{0,3}#{1,4}\s+\S/m],
   ["chatbot phrasing", /\b(as an ai|i hope this helps|certainly!|here'?s (a|the) step-by-step)\b/i],

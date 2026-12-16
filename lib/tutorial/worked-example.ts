@@ -76,7 +76,7 @@ export const WORKED_EXAMPLE: WorkedExample = {
   studentName: "Sam",
   professorName: "Prof. Phoenix",
   intro:
-    "Before you grade on your own, let's grade one short answer together. Follow my instructions and click the choices as we go.",
+    "Let's grade one short answer together. Follow the instructions in the chat.",
   question: "Find the critical points of \\(f(x) = x^3 - 12x\\).",
   steps: [
     {
@@ -101,7 +101,7 @@ export const WORKED_EXAMPLE: WorkedExample = {
     {
       kind: "say",
       professor:
-        "Sam answered this question in two steps. Let's grade them together, one step at a time: for each step, decide which **rubric criterion** it shows, then whether the step meets that criterion.",
+        "Sam answered this question in two steps. Let's grade one step at a time: first decide which **rubric criterion** the step shows, then whether the step meets it.",
       instruction: "Click Next to start with step 1.",
     },
     {
@@ -134,7 +134,7 @@ export const WORKED_EXAMPLE: WorkedExample = {
       kind: "mark",
       step: 1,
       professor:
-        "Careful with this one: grade this step on its own. Assume the step before it is right, and check only whether this step's work is correct.",
+        "Careful: grade this step on its own. Assume step 1 is right, and check only the work in step 2.",
       instruction: "Does step 2 meet the criterion? Click Pass or Fail.",
       correct: "Call confirmed. Click Finish.",
       explain:
@@ -148,7 +148,7 @@ export const WORKED_EXAMPLE: WorkedExample = {
   /** System: what to do at the end. */
   finishInstruction: "Click Continue to grading to grade Alex's answer.",
   outro:
-    "That's how you'll grade: one step at a time, judging each step on its own. Next, you'll grade Alex's answer the same way. As you go, Alex or I may ask you to explain why you placed or marked a step — so be ready to say what you saw in the student's work.",
+    "That's how to grade: one step at a time, each step on its own. Next, you'll grade Alex's answer the same way. Alex or I may ask you to explain a choice, so be ready to say what you saw in the work.",
 };
 
 /** The page intro above the worked example, in the grading page's story. */
@@ -156,8 +156,8 @@ export const WORKED_EXAMPLE_INTRO = {
   eyebrow: "Your task",
   title: "Step 3 · Evaluate AI student answers",
   paragraphs: [
-    "Before applying your rubric to real student answers, test it with sample solutions. You asked AI to role-play as students and generate several responses.",
-    "You are the grader here. Before you grade on your own, Prof. Phoenix will walk you through one short answer from Sam. For each step, choose the rubric criterion it applies to, then mark whether the step passes or fails that criterion. If you pick something else, the professor will give you a hint so you can try again.",
+    "Next you'll try your rubric on answers from AI students. First, Prof. Phoenix grades one short answer with you, from the AI student Sam.",
+    "For each step, choose the rubric criterion it shows, then mark it Pass or Fail. If a choice is wrong, you'll get a hint and can try again.",
   ],
 };
 

@@ -100,6 +100,10 @@ function keystrokeIndex(docs: LogDoc[]) {
       );
     if (a.flagTooShort && !newRule)
       e.detail.push(`more characters than keys pressed (${a.chars} vs ${a.keypresses + a.keypadChars})`);
+    if (a.flagWording) {
+      e.flagPaste ||= true; // counted as flagged in the export's yes/no column
+      e.detail.push(`AI-style wording (${a.wording.join(", ")})`);
+    }
     index.set(key, e);
   }
   return index;
@@ -109,7 +113,7 @@ function keystrokeIndex(docs: LogDoc[]) {
 function flaggedCount(answers: KeystrokeAnswer[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const a of answers) {
-    if (a.flagPaste || a.flagTooShort) out.set(a.subjectId, (out.get(a.subjectId) ?? 0) + 1);
+    if (a.flagPaste || a.flagTooShort || a.flagWording) out.set(a.subjectId, (out.get(a.subjectId) ?? 0) + 1);
   }
   return out;
 }

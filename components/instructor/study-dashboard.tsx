@@ -2963,6 +2963,10 @@ export function DataQuality({
                   const reasons = answers.map((a) => {
                     const where = whereAnswered(a.step, a.qid);
                     const typed = a.keypresses + a.keypadChars;
+                    const pasteFlag = a.outsidePastes != null ? a.flagPaste : a.flagPaste || a.flagTooShort;
+                    if (a.flagWording && !pasteFlag) {
+                      return `AI-style wording (${a.wording.join(", ")}) in ${where}`;
+                    }
                     if (a.outsidePastes != null) {
                       return `${a.outsidePastedChars} chars pasted from outside the page in ${where}`;
                     }
@@ -3028,8 +3032,8 @@ const ratingChange = (d: number) => {
   const r = Math.round(d * 10) / 10;
   return r === 0 ? "0.0" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`;
 };
-/** Position on a 1–7 track. */
-const onScale = (v: number, max = 7) => `${((v - 1) / (max - 1)) * 100}%`;
+/** Position on the 1–5 rating track (the surveys' scale since 2026-12-15; earlier runs used 1–7). */
+const onScale = (v: number, max = 5) => `${((v - 1) / (max - 1)) * 100}%`;
 
 function surveyGrid(arms: Arm[]) {
   return arms.length > 1
@@ -3320,7 +3324,7 @@ export function SurveysOverview({
   return (
     <>
       <p className="mt-1 text-sm text-[#5F6672]">
-        {`Ratings on a 1–7 scale, shown as medians. Completers only${
+        {`Ratings on a 1–5 scale, shown as medians. Completers only${
           counts ? `: ${arms.map((a) => `${armLabel(a)} n = ${counts[a]}`).join(" · ")}` : ""
         }.${counts && arms.some((a) => counts[a] > 0 && counts[a] < 5) ? " With so few people, a median is close to a single answer." : ""}`}
       </p>

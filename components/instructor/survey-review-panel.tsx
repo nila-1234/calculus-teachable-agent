@@ -141,8 +141,11 @@ export default function SurveyReviewPanel({ surveys }: SurveyReviewPanelProps) {
 
                     {item.likert && (
                       <p className="mt-3 text-sm leading-6 text-stone-500">
-                        {item.likert.min} = {item.likert.minLabel}; {item.likert.max}{" "}
-                        = {item.likert.maxLabel}
+                        {item.likert.min} = {item.likert.minLabel};{" "}
+                        {item.likert.midLabel
+                          ? `${(item.likert.min + item.likert.max) / 2} = ${item.likert.midLabel}; `
+                          : ""}
+                        {item.likert.max} = {item.likert.maxLabel}
                       </p>
                     )}
 

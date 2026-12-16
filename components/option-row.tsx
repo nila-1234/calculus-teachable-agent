@@ -13,9 +13,11 @@ type OptionRowProps = {
   onClick?: () => void;
 };
 
+import { SELECTED_ROW, SELECTED_SOLID } from "@/lib/ui-colors";
+
 const BADGE_STYLES: Record<OptionRowState, string> = {
   default: "border-stone-300 text-stone-500",
-  selected: "border-lime-600 bg-lime-600 text-white",
+  selected: SELECTED_SOLID,
   correct: "border-green-600 bg-green-600 text-white",
   incorrect: "border-red-600 bg-red-600 text-white",
   dimmed: "border-stone-200 text-stone-300",
@@ -23,7 +25,7 @@ const BADGE_STYLES: Record<OptionRowState, string> = {
 
 const ROW_STYLES: Record<OptionRowState, string> = {
   default: "border-stone-200 bg-white hover:border-stone-300",
-  selected: "border-lime-600 bg-lime-50",
+  selected: SELECTED_ROW,
   correct: "border-green-600 bg-green-50",
   incorrect: "border-red-600 bg-red-50",
   dimmed: "border-stone-100 bg-stone-50 opacity-60",

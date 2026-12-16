@@ -585,43 +585,22 @@ export default function LineRubricPanel({
 
           {dropdown ? (
           <p className="mb-4 text-sm text-stone-500">
-            You are grading this student&apos;s work{" "}
-            <span className="font-semibold text-stone-600">one step at a time</span>. For the
-            highlighted step, choose every rubric criterion that applies to it from the menu —
-            there may be none, one, or several. As soon as you choose one, you&apos;ll see
-            whether that&apos;s right; then mark{" "}
-            <span className="font-semibold text-stone-600">Pass</span> if the step satisfies it
-            or <span className="font-semibold text-stone-600">Fail</span> if it does not, and
-            you&apos;ll see whether that call is right too. When nothing else applies, choose{" "}
-            <span className="font-semibold text-stone-600">None applies</span> to move on. The
-            AI student or the professor may comment on or challenge any decision.
+            For the highlighted step, choose every criterion that applies, then mark each{" "}
+            <span className="font-semibold text-stone-600">Pass</span> or{" "}
+            <span className="font-semibold text-stone-600">Fail</span>. When nothing else applies, choose{" "}
+            <span className="font-semibold text-stone-600">None applies</span>.
           </p>
           ) : stepByStep ? (
           <p className="mb-4 text-sm text-stone-500">
-            You are grading this student&apos;s work{" "}
-            <span className="font-semibold text-stone-600">one step at a time</span>. For the
-            highlighted step, drag on every rubric item that applies to it — there may be none,
-            one, or several. As soon as you place one, you&apos;ll see whether the placement is
-            right; once it&apos;s placed, mark{" "}
-            <span className="font-semibold text-stone-600">Pass</span> if the step satisfies it
-            or <span className="font-semibold text-stone-600">Fail</span>{" "}
-            if it does not, and
-            you&apos;ll see whether that call is right too. When nothing else applies, move on to
-            the next step. The AI student or the professor may comment on or challenge any
-            decision.
+            For the highlighted step, drag on every rubric item that applies, then mark each{" "}
+            <span className="font-semibold text-stone-600">Pass</span> or{" "}
+            <span className="font-semibold text-stone-600">Fail</span>. When nothing else applies, move on to the next step.
           </p>
           ) : (
           <p className="mb-4 text-sm text-stone-500">
-            You are grading this student&apos;s work.{" "}
-            <span className="font-semibold text-stone-600">Drag all</span>{" "}
-            rubric items onto the steps they apply to. As soon as you place one,
-            you&apos;ll see whether the placement is right; once it&apos;s placed, mark{" "}
-            <span className="font-semibold text-stone-600">
-              Pass
-            </span>{" "}
-            if the step satisfies it or <span className="font-semibold text-stone-600">Fail</span>{" "}
-            if it does not, and you&apos;ll see whether that call is right too. The AI student or
-            the professor may comment on or challenge either decision.
+            Drag each rubric item onto the step it applies to, then mark it{" "}
+            <span className="font-semibold text-stone-600">Pass</span> or{" "}
+            <span className="font-semibold text-stone-600">Fail</span>.
           </p>
           )}
 
@@ -668,15 +647,15 @@ export default function LineRubricPanel({
                   onDragLeave={() => setDragOverStep((prev) => (prev === stepIndex ? null : prev))}
                   onDrop={handleStepDrop(stepIndex)}
                   className={`flex gap-3 rounded-xl border-2 border-dashed p-3 transition-colors transition-opacity ${isDragOver
-                      ? "border-lime-500 bg-lime-50"
+                      ? "border-blue-500 bg-blue-50"
                       : isCurrentStep && phase !== "done"
-                        ? "border-lime-300"
+                        ? "border-blue-400"
                         : "border-transparent hover:border-stone-200"
                     } ${isStepDimmed ? DIM : ""}`}
                 >
                   <div
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${isCurrentStep && phase !== "done"
-                        ? "bg-lime-600 text-white"
+                        ? "bg-blue-600 text-white"
                         : "bg-stone-100 text-stone-500"
                       }`}
                   >

@@ -9,13 +9,13 @@ import {
   type ServerSitting,
 } from "@/lib/sitting";
 import { UNTYPED_TOLERANCE_CHARS } from "@/lib/page-clipboard";
-import { LEGACY_PASTE_CHARS } from "@/lib/surveys/eligibility";
+import { LEGACY_PASTE_CHARS, aiWordingMarkers } from "@/lib/surveys/eligibility";
 import type { TestAnswers } from "./types";
 
 /**
  * The pre-test gate: at "Finish test" on the pre-test, a participant who used
  * AI, or who put in minimal effort, ends the study there. They go to the
- * screen-out page (/not-eligible, screen-out code) instead of the instruction.
+ * pre-test screen-out page (/study-ended, screen-out code) instead of the instruction.
  *
  * Decided with the research team (2026-11-30; paste rule changed 2026-12-04):
  *
@@ -29,6 +29,9 @@ import type { TestAnswers } from "./types";
  *        extension). Phone keyboards and autocorrect count as typed.
  *    Counts saved before the change (no outside-paste count) keep the old
  *    20-character rule.
+ *      · or wording a participant does not type by hand (added 2026-12-15, the
+ *        screener's detector): LaTeX, markdown, chatbot phrasing in any
+ *        written answer.
  *  - Minimal effort: low effort on its own is fine. Only the combination ends
  *    the study: the whole pre-test took under 5 minutes AND the three written
  *    explanations (Q2.1's explanation, Q2.2, Q3.2) average under 30
@@ -59,9 +62,13 @@ export type GateFieldFlag = {
   untypedChars: number;
 };
 
+/** A written answer whose wording looks AI-produced (LaTeX, markdown, chatbot phrasing). */
+export type GateWordingFlag = { qid: string; markers: string[] };
+
 export type PretestGateResult = {
   pass: boolean;
   aiUse: boolean;
+  aiWording: GateWordingFlag[];
   lowEffort: boolean;
   reasons: string[];
   minutes: number | null;
@@ -118,6 +125,19 @@ export function evaluatePretestGate({
     }
   }
 
+  const aiWording: GateWordingFlag[] = [];
+  for (const [itemId, answer] of Object.entries(answers)) {
+    for (const field of ["text", "explanation"] as const) {
+      const value = answer?.[field];
+      if (typeof value !== "string" || !value.trim()) continue;
+      const markers = aiWordingMarkers(value);
+      if (markers.length === 0) continue;
+      const qid = field === "text" ? `Q${itemId}` : `Q${itemId} explanation`;
+      aiWording.push({ qid, markers });
+      reasons.push(`${qid}: AI-style wording (${markers.join(", ")})`);
+    }
+  }
+
   const lengths = WRITTEN_ANSWERS.map(({ itemId, field }) => (answers[itemId]?.[field] ?? "").trim().length);
   const writtenAvgChars = lengths.reduce((s, n) => s + n, 0) / lengths.length;
   // Both conditions are needed; with no start time there is no evidence of speed.
@@ -128,8 +148,8 @@ export function evaluatePretestGate({
     );
   }
 
-  const aiUse = aiFields.length > 0;
-  return { pass: !aiUse && !lowEffort, aiUse, lowEffort, reasons, minutes, writtenAvgChars, aiFields };
+  const aiUse = aiFields.length > 0 || aiWording.length > 0;
+  return { pass: !aiUse && !lowEffort, aiUse, aiWording, lowEffort, reasons, minutes, writtenAvgChars, aiFields };
 }
 
 /**

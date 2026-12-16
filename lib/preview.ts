@@ -136,7 +136,7 @@ export const PREVIEW_PHASES: PreviewPhase[] = [
   {
     id: "not-eligible",
     label: "Not eligible",
-    description: "The dead end shown to screened-out participants.",
+    description: "The dead end shown to participants screened out at the screening questions.",
     path: "/not-eligible",
   },
   {
@@ -152,6 +152,13 @@ export const PREVIEW_PHASES: PreviewPhase[] = [
       "The optimization assessment taken before instruction: the four short Q1 problems on one page in a shuffled order, then Questions 2 and 3.",
     path: "/test/pretest",
     versions: true,
+  },
+  {
+    id: "study-ended",
+    label: "Stopped after pre-test",
+    description:
+      "The dead end for participants the pre-test check stops: AI use (pasted text or AI-style wording), minimal effort, or already scoring 90%+.",
+    path: "/study-ended",
   },
   {
     id: "instructions",

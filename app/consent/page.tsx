@@ -126,7 +126,7 @@ function ConsentPageContent() {
                       }
                       className={`rounded-lg border-2 px-4 py-1.5 text-sm font-bold capitalize transition-colors ${
                         selected
-                          ? "border-lime-600 bg-lime-600 text-white"
+                          ? "border-blue-600 bg-blue-600 text-white"
                           : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
                       }`}
                     >

@@ -1,6 +1,8 @@
 import { Flex, Heading, Text } from "@radix-ui/themes";
 import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
+import { ReaderIcon } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
+import { DEFINITION_POINTER, mentionsDefinedTerm } from "@/lib/glossary";
 
 type FeedbackCardProps = {
   feedback: string;
@@ -38,6 +40,13 @@ export default function FeedbackCard({
         </Flex>
 
         <MathDisplay className="text-md whitespace-pre-wrap leading-7 text-stone-700" text={feedback} />
+
+        {mentionsDefinedTerm(feedback) && (
+          <p className="flex items-start gap-2 text-sm leading-6 text-stone-500">
+            <ReaderIcon className="mt-1 shrink-0 text-lime-700" />
+            {DEFINITION_POINTER}
+          </p>
+        )}
 
         {loadingLlm && (
           <Text size="2" color="gray">Analyzing your explanation…</Text>

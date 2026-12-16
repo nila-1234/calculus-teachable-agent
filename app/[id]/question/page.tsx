@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import AuthorQuestionPanel from "@/components/author-question-panel";
 import StepProgress from "@/components/step-progress";
 import StepIntro from "@/components/step-intro";
+import { DEFINITION_POINTER } from "@/lib/glossary";
 import AppHeader from "@/components/app-header";
 import { getScenario } from "@/lib/scenarios/registry";
 import { parseScenarioId } from "@/lib/scenarios/utils";
@@ -203,8 +204,8 @@ function AuthorQuestionPageContent() {
           eyebrow="Your task"
           title="Step 1 · Create the question"
           paragraphs={[
-            "Your professor was halfway through writing a new question based on a real-world problem when they were pulled into a meeting. They had started turning the scenario into a function and brainstorming possible models. Pick up where your professor left off by choosing the function that models the situation correctly.",
-            "Next, finish formulating the question for students by specifying what they should analyze to solve the problem.",
+            "Your professor started writing a question from a real-world problem, then was called into a meeting. Finish it: choose the function that models the situation, then choose what students should analyze.",
+            DEFINITION_POINTER,
           ]}
         />
         <AuthorQuestionPanel

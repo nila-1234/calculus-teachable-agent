@@ -36,9 +36,10 @@ export default function DefinitionButton({ scenarioId }: { scenarioId?: string |
         onClick={show}
         aria-label="Open definitions"
         title="Definitions"
-        className="fixed right-4 top-20 z-40 flex h-11 w-11 items-center justify-center rounded-full border-2 border-stone-200 bg-white text-lime-700 shadow-md transition-colors hover:border-lime-600 hover:bg-lime-50"
+        className="fixed right-4 top-20 z-40 flex h-11 items-center justify-center gap-2 rounded-full border-2 border-stone-200 bg-white px-4 text-sm font-semibold text-lime-700 shadow-md transition-colors hover:border-lime-600 hover:bg-lime-50"
       >
         <ReaderIcon width={20} height={20} />
+        Definitions
       </button>
 
       {open && (

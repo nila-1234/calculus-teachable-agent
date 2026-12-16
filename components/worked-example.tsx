@@ -1,5 +1,6 @@
 "use client";
 
+import { FOCUS_STEP, negativeButton, positiveButton } from "@/lib/ui-colors";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
@@ -173,7 +174,7 @@ export default function WorkedExampleDemo({
               <li
                 key={i}
                 className={`rounded-xl border-2 p-3 transition-colors ${
-                  isActive ? "border-lime-500 bg-lime-50/40" : "border-stone-100"
+                  isActive ? FOCUS_STEP : "border-stone-100"
                 }`}
               >
                 <div className="flex items-start gap-3">
@@ -207,12 +208,8 @@ export default function WorkedExampleDemo({
                         type="button"
                         disabled={blocked && !chosen}
                         onClick={() => mark(i, st)}
-                        className={`inline-flex h-9 items-center gap-1 rounded-lg border-2 px-3 text-xs font-bold transition-colors disabled:cursor-not-allowed ${
-                          chosen
-                            ? st === "pass"
-                              ? "border-green-600 bg-green-50 text-green-700"
-                              : "border-red-600 bg-red-50 text-red-700"
-                            : "border-stone-200 bg-white text-stone-500 enabled:hover:border-stone-400 disabled:opacity-50"
+                        className={`inline-flex h-9 items-center gap-1 rounded-lg px-3 text-xs ${
+                          st === "pass" ? positiveButton(chosen) : negativeButton(chosen)
                         }`}
                       >
                         {st === "pass" ? <CheckIcon /> : <Cross2Icon />}

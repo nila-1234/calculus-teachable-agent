@@ -130,7 +130,7 @@ function CreateRubricPageContent() {
           eyebrow="Your task"
           title="Step 2 · Create the rubric"
           paragraphs={[
-            "The question is ready, and your professor has provided a reference solution. Before grading student answers, create a rubric that defines what a correct answer should show. This rubric will guide your evaluation.",
+            "The question is ready, and your professor has written a reference solution. Now build the rubric: choose the criteria a correct answer must show.",
           ]}
         />
         <CreateRubricPanel

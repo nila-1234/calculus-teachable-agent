@@ -60,7 +60,7 @@ function ScenariosRouterContent() {
       // Someone the pre-test gate stopped goes no further, in any browser —
       // checked before an arm is assigned, so they never take up a slot.
       if (!isPreviewActive() && (await checkPretestStop())) {
-        if (!cancelled) router.replace(query ? `/not-eligible?${query}` : "/not-eligible");
+        if (!cancelled) router.replace(query ? `/study-ended?${query}` : "/study-ended");
         return null;
       }
       return decide();

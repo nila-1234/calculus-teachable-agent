@@ -51,14 +51,22 @@ function LikertScale({
     <fieldset className="space-y-3" disabled={readOnly}>
       <legend className="sr-only">{item.prompt}</legend>
       <div className="flex items-start justify-between gap-3 text-xs font-semibold text-stone-500">
-        <span className="max-w-[42%] leading-4">
+        <span className="max-w-[36%] leading-4">
           {scale.min} = {scale.minLabel}
         </span>
-        <span className="max-w-[42%] text-right leading-4">
+        {scale.midLabel && values.length % 2 === 1 && (
+          <span className="text-center leading-4">
+            {(scale.min + scale.max) / 2} = {scale.midLabel}
+          </span>
+        )}
+        <span className="max-w-[36%] text-right leading-4">
           {scale.max} = {scale.maxLabel}
         </span>
       </div>
-      <div className="grid grid-cols-7 gap-1.5">
+      <div
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
+      >
         {values.map((option) => {
           const selected = value === option;
 
@@ -71,7 +79,7 @@ function LikertScale({
               onClick={() => onChange(option)}
               className={`flex h-11 items-center justify-center rounded-xl border-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lime-100 focus-visible:border-lime-600 ${
                 selected
-                  ? "border-lime-600 bg-lime-600 text-white"
+                  ? "border-blue-600 bg-blue-600 text-white"
                   : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
               } disabled:cursor-default`}
             >

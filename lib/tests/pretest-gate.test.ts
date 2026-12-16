@@ -177,3 +177,21 @@ test("the score check never overrides an AI-use or effort stop", () => {
   assert.equal(out.lowEffort, true);
   assert.equal(out.tooAdvanced, false);
 });
+
+test("AI-style wording in a written answer ends the study, even if typed", () => {
+  const answers = written(120);
+  answers["2.2"] = { text: "**Step 1:** the derivative is \\(A'(x) = 60 - 4x\\), so $x = 15$." };
+  const gate = evaluatePretestGate({ answers, fields: {}, minutes: 18 });
+  assert.equal(gate.pass, false);
+  assert.equal(gate.aiUse, true);
+  assert.deepEqual(gate.aiWording, [{ qid: "Q2.2", markers: ["LaTeX", "markdown bold"] }]);
+  assert.match(gate.reasons[0], /Q2\.2: AI-style wording/);
+});
+
+test("prices and plain math are not AI-style wording", () => {
+  const answers = written(120);
+  answers["3.2"] = { text: "Revenue is $45 per unit and $900 in total, since R'(p) = 0 at p = 30 and x^2 > 0." };
+  const gate = evaluatePretestGate({ answers, fields: {}, minutes: 18 });
+  assert.equal(gate.pass, true);
+  assert.deepEqual(gate.aiWording, []);
+});
