@@ -31,6 +31,8 @@ type QuestionState = {
   correct: boolean;
   attempts: Attempt[];
   hintsShown: number;
+  /** "Show answer" was clicked (offered once every hint is open, as in the course). */
+  answerShown: boolean;
 };
 
 const EMPTY: QuestionState = {
@@ -39,6 +41,7 @@ const EMPTY: QuestionState = {
   correct: false,
   attempts: [],
   hintsShown: 0,
+  answerShown: false,
 };
 
 /**
@@ -172,6 +175,7 @@ function QuestionCard({
   onSubmit,
   onRetry,
   onHint,
+  onShowAnswer,
   inSet = false,
 }: {
   question: LessonQuestion;
@@ -181,6 +185,7 @@ function QuestionCard({
   onSubmit: () => void;
   onRetry: () => void;
   onHint: () => void;
+  onShowAnswer: () => void;
   /** Rendered inside a QuestionSet card: drop the nested card chrome and the
    *  "Question N" label, since the set's pills already number the questions. */
   inSet?: boolean;
@@ -298,13 +303,21 @@ function QuestionCard({
         </div>
       )}
 
-      {state.submitted && question.kind === "short" && (
-        <div
-          className={`mt-4 rounded-lg p-4 ${
-            state.correct ? "bg-lime-50" : "bg-amber-50"
-          }`}
-        >
-          {!state.correct && question.answers?.length ? (
+      {/* Typed answers follow the course: a wrong answer says only that it is
+          wrong. The explanation comes with a correct answer; the answer itself
+          only through "Show answer", offered once every hint is open. */}
+      {state.submitted && question.kind === "short" && state.correct && question.correctExplanation && (
+        <div className="mt-4 rounded-lg bg-lime-50 p-4">
+          <MathDisplay
+            text={question.correctExplanation}
+            className="text-sm leading-6 text-gray-700"
+          />
+        </div>
+      )}
+
+      {question.kind === "short" && state.answerShown && !(state.submitted && state.correct) && (
+        <div className="mt-4 rounded-lg bg-gray-50 p-4">
+          {question.answers?.length ? (
             <p className="mb-1 text-sm font-semibold text-gray-700">
               Answer: {question.answers[0]}
             </p>
@@ -354,6 +367,11 @@ function QuestionCard({
         {question.hints.length > state.hintsShown && !locked && (
           <HintButton onClick={onHint} label="Show a hint" />
         )}
+        {question.kind === "short" &&
+          question.hints.length > 0 &&
+          question.hints.length <= state.hintsShown &&
+          !state.answerShown &&
+          !locked && <HintButton onClick={onShowAnswer} label="Show answer" />}
       </div>
     </div>
   );
@@ -372,6 +390,7 @@ function QuestionSet({
   onSubmit,
   onRetry,
   onHint,
+  onShowAnswer,
 }: {
   questions: LessonQuestion[];
   states: Record<string, QuestionState>;
@@ -379,6 +398,7 @@ function QuestionSet({
   onSubmit: (q: LessonQuestion) => void;
   onRetry: (id: string) => void;
   onHint: (q: LessonQuestion) => void;
+  onShowAnswer: (q: LessonQuestion) => void;
 }) {
   const [current, setCurrent] = useState(0);
   const total = questions.length;
@@ -441,6 +461,7 @@ function QuestionSet({
         onSubmit={() => onSubmit(q)}
         onRetry={() => onRetry(q.id)}
         onHint={() => onHint(q)}
+        onShowAnswer={() => onShowAnswer(q)}
       />
 
       {total > 1 && (
@@ -524,6 +545,8 @@ export default function LessonRunner({
       is_correct: isCorrect,
       attempt: attempts.length,
       hints_used: state.hintsShown,
+      // The answer had been revealed with "Show answer" before this attempt.
+      answer_shown: state.answerShown,
     });
   };
 
@@ -595,6 +618,15 @@ export default function LessonRunner({
               }
               onSubmit={(question) => submit(question)}
               onRetry={(id) => update(id, { submitted: false, response: "" })}
+              onShowAnswer={(question) => {
+                const state = states[question.id] ?? EMPTY;
+                update(question.id, { answerShown: true });
+                logEvent("lesson_answer_shown", lesson.id, {
+                  item_id: question.id,
+                  attempts_before: state.attempts.length,
+                  hints_used: state.hintsShown,
+                });
+              }}
               onHint={(question) => {
                 const hintsShown = states[question.id]?.hintsShown ?? 0;
                 update(question.id, { hintsShown: hintsShown + 1 });
