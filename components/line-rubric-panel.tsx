@@ -11,7 +11,7 @@ import {
   DragHandleDots2Icon,
   UpdateIcon,
 } from "@radix-ui/react-icons";
-import { DropdownMenu } from "@radix-ui/themes";
+import { Dialog, DropdownMenu } from "@radix-ui/themes";
 import MathDisplay from "@/components/math-display";
 import Button from "@/components/button";
 import DiscussionPanel, { DiscussionMessage } from "@/components/discussion-panel";
@@ -231,8 +231,11 @@ type LineRubricPanelProps = {
   onAdvanceStep?: (answerId: string) => void;
   currentIndex: number;
   onCurrentIndexChange: (index: number) => void;
-  // Called from the last answer once every criterion in every answer has been graded.
+  // Called from the last answer once every answer's evaluation has been confirmed.
   onComplete?: () => void;
+  // Keyed by answerId: the TA reviewed the summary of that answer's results and confirmed it.
+  confirmed?: Record<string, boolean>;
+  onConfirm?: (answerId: string) => void;
 };
 
 export default function LineRubricPanel({
@@ -258,6 +261,8 @@ export default function LineRubricPanel({
   currentIndex,
   onCurrentIndexChange,
   onComplete,
+  confirmed,
+  onConfirm,
 }: LineRubricPanelProps) {
   const [dragCriterionId, setDragCriterionId] = useState<string | null>(null);
   const [dragOverStep, setDragOverStep] = useState<number | null>(null);
@@ -270,6 +275,8 @@ export default function LineRubricPanel({
   // Keyed by `${answerId}::${criterionId}::${kind}`: how many messages the TA had seen
   // when they last closed that discussion. New messages past this reopen it by themselves.
   const [flowSeen, setFlowSeen] = useState<Record<string, number>>({});
+  // Keyed by answerId: the TA closed the review dialog without confirming.
+  const [reviewDismissed, setReviewDismissed] = useState<Record<string, boolean>>({});
 
   const currentAnswer = answers[currentIndex];
   const steps = currentAnswer.steps;
@@ -441,7 +448,35 @@ export default function LineRubricPanel({
 
   const hasPrevious = currentIndex > 0;
   const hasNext = currentIndex < answers.length - 1;
-  const allSubmitted = answers.every((answer) => reviewStates[answer.id]?.submitted);
+  // Without a confirm handler there is no confirmation step: graded is done.
+  const isAnswerDone = (answerId: string) =>
+    (reviewStates[answerId]?.submitted ?? false) && (!onConfirm || confirmed?.[answerId] === true);
+  const allSubmitted = answers.every((answer) => isAnswerDone(answer.id));
+  const isConfirmed = isAnswerDone(currentAnswer.id);
+  // For the confirmation summary: each criterion's result, with where it was applied.
+  const results = rubric.map((criterion) => {
+    const feedback = currentReview?.feedback?.[criterion.id];
+    const placement = currentPlacements[criterion.id];
+    return {
+      criterion,
+      status: feedback?.unselected ? ("fail" as const) : (feedback?.status ?? null),
+      where: feedback?.unselected
+        ? "not found in the work"
+        : placement
+          ? `step ${placement.stepIndex + 1}`
+          : "",
+    };
+  });
+  const passedResults = results.filter((result) => result.status === "pass");
+  const failedResults = results.filter((result) => result.status === "fail");
+  // Opens by itself once the answer is graded, after any discussion still on screen is
+  // closed, and stays shut once the TA closes it (the button under the steps reopens it).
+  const reviewOpen =
+    isSubmitted &&
+    phase === "done" &&
+    !isConfirmed &&
+    !openDiscussion &&
+    !reviewDismissed[currentAnswer.id];
   // For the completion card: how the answer came out.
   const passCount = rubric.filter(
     (criterion) => currentReview?.feedback?.[criterion.id]?.status === "pass"
@@ -1002,8 +1037,96 @@ export default function LineRubricPanel({
             })}
           </div>
 
-          {/* Every criterion is placed and marked, or left unselected: say so. */}
-          {isSubmitted && phase === "done" ? (
+          {/* Every criterion is placed and marked, or left unselected: the TA reviews the
+              results in a dialog and confirms them before the answer counts as evaluated.
+              The dialog opens by itself; once closed, this reopens it. */}
+          {isSubmitted && phase === "done" && !isConfirmed ? (
+            <button
+              type="button"
+              onClick={() => setReviewDismissed((prev) => ({ ...prev, [currentAnswer.id]: false }))}
+              className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border-2 border-lime-600 bg-white text-sm font-semibold text-lime-700 transition-colors hover:bg-lime-50"
+            >
+              Review and confirm {currentAnswer.label}&apos;s evaluation
+              <ArrowRightIcon width={14} height={14} />
+            </button>
+          ) : null}
+
+          <Dialog.Root
+            open={reviewOpen}
+            onOpenChange={(open) => {
+              if (!open) setReviewDismissed((prev) => ({ ...prev, [currentAnswer.id]: true }));
+            }}
+          >
+            <Dialog.Content maxWidth="560px">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Dialog.Title size="3" mb="0">
+                    Review your evaluation of {currentAnswer.label}&apos;s answer
+                  </Dialog.Title>
+                  <Dialog.Description size="1" color="gray">
+                    {passCount} Pass · {failCount} Fail
+                  </Dialog.Description>
+                </div>
+                <Dialog.Close>
+                  <button
+                    type="button"
+                    aria-label="Close review"
+                    className="rounded-md p-1 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700"
+                  >
+                    <Cross2Icon width={16} height={16} />
+                  </button>
+                </Dialog.Close>
+              </div>
+              <div className="mt-4">
+                {[
+                  { title: `${currentAnswer.label} passed`, items: passedResults, pass: true },
+                  { title: `${currentAnswer.label} failed`, items: failedResults, pass: false },
+                ].map((group) =>
+                  group.items.length > 0 ? (
+                    <div key={group.title} className="mb-3">
+                      <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-stone-400">
+                        {group.title}
+                      </span>
+                      <ul className="flex flex-col gap-1.5">
+                        {group.items.map(({ criterion, where }) => (
+                          <li
+                            key={criterion.id}
+                            className="flex items-start gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700"
+                          >
+                            <span
+                              className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white ${group.pass ? "bg-lime-600" : "bg-red-500"}`}
+                            >
+                              {group.pass ? (
+                                <CheckIcon width={11} height={11} />
+                              ) : (
+                                <Cross2Icon width={10} height={10} />
+                              )}
+                            </span>
+                            <span className="flex-1">
+                              <MathDisplay text={criterion.label} />
+                            </span>
+                            {where ? (
+                              <span className="shrink-0 text-[11px] text-stone-400">{where}</span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onConfirm?.(currentAnswer.id)}
+                className="mt-1 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-lime-600 text-sm font-semibold text-white transition-colors hover:bg-lime-700"
+              >
+                <CheckIcon width={14} height={14} />
+                Confirm evaluation
+              </button>
+            </Dialog.Content>
+          </Dialog.Root>
+          {/* Confirmed: say so. */}
+          {isSubmitted && phase === "done" && isConfirmed ? (
             <div className="mt-4 rounded-xl border-2 border-lime-300 bg-lime-50 px-4 py-3">
               <div className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-lime-600 text-white">
@@ -1148,7 +1271,7 @@ export default function LineRubricPanel({
             title={
               allSubmitted
                 ? undefined
-                : "Grade every criterion on every answer before finishing this scenario"
+                : "Grade and confirm every answer before finishing this scenario"
             }
           >
             Continue to scenarios

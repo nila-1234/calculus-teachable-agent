@@ -84,6 +84,8 @@ export default function GradeLinesActivity({
   const router = useRouter();
   // Internal test only: shown once every criterion has been judged.
   const [finished, setFinished] = useState(false);
+  // Keyed by answerId: the TA reviewed that answer's results and confirmed them.
+  const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const searchParams = useSearchParams();
   const query = searchParams.toString();
   // 1 = plain comment bubbles (previous setup), 2 = the "Are you sure?" discussion
@@ -1142,6 +1144,24 @@ export default function GradeLinesActivity({
     setSkipNotices((prev) => ({ ...prev, [answerId]: { stepIndex, text } }));
   };
 
+  // The TA reviewed the summary of an answer's results and confirmed the evaluation.
+  const handleConfirm = (answerId: string) => {
+    const answer = FINAL_AI_ANSWERS.find((item) => item.id === answerId);
+    const feedback = reviewStates[answerId]?.feedback ?? {};
+    const resultOf = (criterionId: string) =>
+      feedback[criterionId]?.unselected ? "fail" : (feedback[criterionId]?.status ?? null);
+    logEvent("grade_lines_answer_confirmed", scenarioId, {
+      answer_id: answerId,
+      answer_title: answer?.label ?? null,
+      grading_mode: gradingMode,
+      grading_view: gradingView,
+      passed_criteria: rubric.filter((c) => resultOf(c.id) === "pass").map((c) => c.id),
+      failed_criteria: rubric.filter((c) => resultOf(c.id) === "fail").map((c) => c.id),
+      unselected_criteria: rubric.filter((c) => feedback[c.id]?.unselected).map((c) => c.id),
+    });
+    setConfirmed((prev) => ({ ...prev, [answerId]: true }));
+  };
+
   const handleComplete = () => {
     // The sandbox has no next page: just say it's done and offer a restart.
     if (internalTest) {
@@ -1220,6 +1240,8 @@ export default function GradeLinesActivity({
           currentIndex={currentIndex}
           onCurrentIndexChange={setCurrentIndex}
           onComplete={handleComplete}
+          confirmed={confirmed}
+          onConfirm={handleConfirm}
         />
       </div>
     </main>
