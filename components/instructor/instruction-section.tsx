@@ -11,11 +11,18 @@ import {
   type ChatData,
   type TranscriptPerson,
 } from "@/components/instructor/study-dashboard";
-import { CheckCircledIcon, ChevronDownIcon, Cross2Icon, DownloadIcon, MagnifyingGlassIcon, PersonIcon } from "@radix-ui/react-icons";
+import {
+  CheckCircledIcon,
+  ChevronDownIcon,
+  Cross2Icon,
+  DownloadIcon,
+  InfoCircledIcon,
+  MagnifyingGlassIcon,
+  PersonIcon,
+} from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
 import { ChartCard, INPUT, MetricCard, SegmentedControl, Select, ShortId, Swatch, accuracyCell } from "@/components/instructor/dashboard-ui";
 import { LESSON_SHORT_NAMES } from "@/lib/lessons/short-names";
-import scenario5 from "@/public/data/scenarios/5/module.json";
 import {
   CATEGORY_LABELS,
   plainMath,
@@ -334,23 +341,12 @@ function AiStudentTiles({ students }: { students: InstructionAnalysis["agent"]["
   );
 }
 
-type MatrixView = "all" | "placement" | "status";
+type MatrixView = "placement" | "status";
 
-
-/**
- * Which criteria each AI student's answer fails (from the scenario's answer
- * key): there the right call is "Fail". Keyed by the student's name.
- */
-const EXPECTED_FAIL: Record<string, Set<string>> = Object.fromEntries(
-  (scenario5.finalAiAnswers as { label: string; rubricFit: Record<string, { pass: boolean }> }[]).map((a) => [
-    a.label,
-    new Set(Object.entries(a.rubricFit).filter(([, v]) => !v.pass).map(([k]) => k)),
-  ])
-);
 
 /** Criterion × AI student: share of grading decisions right on the first try. */
 function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: string[] }) {
-  const [view, setView] = useState<MatrixView>("all");
+  const [view, setView] = useState<MatrixView>("placement");
   // In the rubric's order (as in Step 2); any criterion not listed goes last.
   const order = Object.keys(SHORT_CRITERION);
   const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
@@ -359,7 +355,7 @@ function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: strin
   );
   const cell = (answer: string, criterionId: string) => {
     const list = spots.filter(
-      (s) => s.answer === answer && s.criterionId === criterionId && (view === "all" || s.decision === view) && s.n > 0
+      (s) => s.answer === answer && s.criterionId === criterionId && s.decision === view && s.n > 0
     );
     const n = list.reduce((a, s) => a + s.n, 0);
     if (!n || list.some((s) => s.wrongFirst == null)) return { v: null, n };
@@ -376,7 +372,6 @@ function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: strin
           value={view}
           onChange={setView}
           options={[
-            { value: "all", label: "All decisions" },
             { value: "placement", label: "Step identification" },
             { value: "status", label: "Pass/fail" },
           ]}
@@ -400,20 +395,14 @@ function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: strin
               </span>
               {students.map((s) => {
                 const { v, n } = cell(s, id);
-                const fails = EXPECTED_FAIL[s]?.has(id);
                 return (
                   <span
                     key={s}
-                    title={`${s} · ${plainMath(label)}: ${fails ? "this answer FAILS the criterion · " : ""}${v == null ? "no decisions" : `${pct(v)} right first`} (${n} ${n === 1 ? "decision" : "decisions"})`}
-                    className={`relative rounded-md py-2 text-center text-[13px] font-semibold ${fails ? "outline-dashed outline-2 -outline-offset-2 outline-[#202124]/60" : ""}`}
+                    title={`${s} · ${plainMath(label)}: ${v == null ? "no decisions" : `${pct(v)} right first`} (${n} ${n === 1 ? "decision" : "decisions"})`}
+                    className="rounded-md py-2 text-center text-[13px] font-semibold"
                     style={accuracyCell(v)}
                   >
                     {v == null ? "—" : pct(v)}
-                    {fails && (
-                      <span className="absolute right-1 top-0.5 text-[10px] font-semibold uppercase tracking-wide opacity-80">
-                        fails
-                      </span>
-                    )}
                   </span>
                 );
               })}
@@ -422,8 +411,8 @@ function GradingMatrix({ spots, students }: { spots: HardSpot[]; students: strin
         </div>
       </div>
       <p className="mt-3 text-[12px] text-[#5F6672]">
-        Step identification: which step of the answer the criterion applies to. Pass/fail: whether the answer meets it.
-        Dashed cells: the AI student&rsquo;s answer fails that criterion, so the right pass/fail call is Fail.
+        Step identification: choosing which step of the AI student&rsquo;s answer the criterion applies to.
+        Pass/fail: deciding whether the answer meets the criterion.
       </p>
     </ChartCard>
   );
@@ -460,6 +449,32 @@ function TutorAssistance({ students }: { students: InstructionAnalysis["agent"][
   );
 }
 
+/** What "Real reasoning" means: shown wherever the dashboard reports it. */
+const REAL_REASONING_NOTE =
+  "Real reasoning: the participant gave a reason for their decision, such as a constraint, a definition, a calculation or what the solution shows. It counts even if the reason is wrong, so it measures whether they tried to explain, not whether they understood. Coded by AI (the test-grading model) when you click “Code explanations”; not yet checked against a human coder.";
+
+/** A small ⓘ that shows `text` on hover or keyboard focus. */
+function InfoTip({ text, label }: { text: string; label: string }) {
+  return (
+    <span className="group relative inline-flex align-middle">
+      <span
+        tabIndex={0}
+        role="button"
+        aria-label={label}
+        className="rounded-full p-0.5 text-[#5F6672] hover:text-[#202124] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
+      >
+        <InfoCircledIcon className="h-3.5 w-3.5" />
+      </span>
+      <span
+        role="tooltip"
+        className="pointer-events-none invisible absolute left-1/2 top-full z-20 mt-1.5 w-72 -translate-x-1/2 rounded-lg border border-[#E2E4E7] bg-white p-3 text-left text-[12px] font-normal leading-5 text-[#3C4043] opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
 /** Chat explanations: how many, from how many people, and the share that is real reasoning. */
 function ExplanationQuality({ list }: { list: ChatExplanation[] }) {
   const coded = list.filter((e) => e.category);
@@ -477,7 +492,10 @@ function ExplanationQuality({ list }: { list: ChatExplanation[] }) {
           ["Real reasoning", pct(real)],
         ].map(([label, value]) => (
           <div key={label}>
-            <p className="text-[13px] text-[#5F6672]">{label}</p>
+            <p className="flex items-center gap-1 text-[13px] text-[#5F6672]">
+              {label}
+              {label === "Real reasoning" && <InfoTip text={REAL_REASONING_NOTE} label="What real reasoning means" />}
+            </p>
             <p className="mt-0.5 text-[28px] font-semibold leading-tight text-[#202124]">{value}</p>
           </div>
         ))}
@@ -1007,54 +1025,38 @@ const AGENT_STEP_LABEL: Record<string, string> = {
   "Apply Rubric": "Step 3 · Grade the AI students",
 };
 
-type QualityAxis = "sufficient" | "reasoning";
-
 /**
  * Step 3: does taking longer to reply go with better explanations? One dot per
- * participant: median reply time against the share of their explanations
- * judged sufficient by the tutor, or coded as real reasoning.
+ * participant: median reply time against the share of their explanations the
+ * AI tutor judged sufficient.
  */
-function ReplyTimeQuality({ chat, coded }: { chat: ChatData; coded: ChatExplanation[] }) {
-  const [axis, setAxis] = useState<QualityAxis>("sufficient");
+function ReplyTimeQuality({ chat }: { chat: ChatData }) {
   const points = chat.engagement
-    .map((e) => {
-      const mine = coded.filter((c) => c.subjectId === e.subjectId && c.category);
-      const y =
-        axis === "sufficient"
-          ? e.judged
-            ? (e.judged - e.insufficient) / e.judged
-            : null
-          : mine.length
-            ? mine.filter((c) => c.category === "reasoning").length / mine.length
-            : null;
-      return { id: e.subjectId, x: e.medianReplySeconds, y, n: axis === "sufficient" ? e.judged : mine.length };
-    })
+    .map((e) => ({
+      id: e.subjectId,
+      x: e.medianReplySeconds,
+      y: e.judged ? (e.judged - e.insufficient) / e.judged : null,
+      n: e.judged,
+    }))
     .filter((p): p is { id: string; x: number; y: number; n: number } => p.x != null && p.y != null);
   const most = Math.max(15, ...points.map((p) => p.x));
   const xMax = Math.ceil(most / 15) * 15;
   const xTicks = Array.from({ length: xMax / 15 + 1 }, (_, i) => i * 15);
   const yTicks = [0, 0.25, 0.5, 0.75, 1];
-  const label = axis === "sufficient" ? "judged sufficient by the AI tutor" : "coded as real reasoning";
+  const label = "judged sufficient by the AI tutor";
   return (
     <ChartCard
       title="Reply time and explanation quality"
       subtitle={`Each dot is one participant: their median time to reply in the Step 3 chat, against the share of their explanations ${label}.`}
       actions={
-        <SegmentedControl
-          label="Explanation quality measure"
-          value={axis}
-          onChange={setAxis}
-          options={[
-            { value: "sufficient", label: "Judged sufficient" },
-            { value: "reasoning", label: "Real reasoning" },
-          ]}
+        <InfoTip
+          text="Judged sufficient: when the tutor asked the participant to explain a grading decision, the AI judged their reply a sufficient explanation. This is the AI's call during the session, not a human rating."
+          label="What judged sufficient means"
         />
       }
     >
       {points.length === 0 ? (
-        <p className="text-sm text-[#5F6672]">
-          {axis === "reasoning" ? "Not coded yet: use “Code explanations” above." : "No explanations yet."}
-        </p>
+        <p className="text-sm text-[#5F6672]">No explanations yet.</p>
       ) : (
         <>
           <div className="grid grid-cols-[44px_minmax(0,1fr)] gap-2">
@@ -1303,12 +1305,16 @@ function ResponseDistribution({ part, attempts }: { part: Step1Part; attempts: S
 
 function Step1TaskPerformance({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] }) {
   const [open, setOpen] = useState<string | null>(null);
-  const grid = "grid grid-cols-[minmax(0,2fr)_72px_72px_24px] items-center gap-3";
+  const [showExplanations, setShowExplanations] = useState(false);
+  const grid = "grid grid-cols-[minmax(0,2fr)_150px_110px_24px] items-center gap-3";
   return (
-    <ChartCard title="Task performance" subtitle="Open a task for the options picked on the first try.">
+    <ChartCard
+      title="Task performance"
+      subtitle="Averaged across participants. Open a task for the options picked on the first try."
+    >
       <div className={`${grid} border-b border-[#E2E4E7] pb-2 text-[12px] font-semibold text-[#5F6672]`}>
         <span>Task</span>
-        <span className="text-right">First try</span>
+        <span className="text-right">Correct on first try</span>
         <span className="text-right">Attempts</span>
         <span />
       </div>
@@ -1336,87 +1342,26 @@ function Step1TaskPerformance({ step1 }: { step1: InstructionAnalysis["agent"]["
           </div>
         );
       })}
-    </ChartCard>
-  );
-}
-
-function QualityKey() {
-  return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#5F6672]">
-      {CATEGORIES.map((c) => (
-        <span key={c} className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: CATEGORY_FILL[c] }} />
-          {CATEGORY_LABELS[c]}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** A stacked bar of explanation categories, with % inside segments wide enough to hold it. */
-function CategoryStack({ cats, tall }: { cats: (ExplanationCategory | null)[]; tall?: boolean }) {
-  const coded = cats.filter((c): c is ExplanationCategory => c != null);
-  if (!coded.length) return <div className={`${tall ? "h-6" : "h-3"} rounded-md bg-[#EDEEF0]`} />;
-  return (
-    <div className={`flex ${tall ? "h-6" : "h-3"} overflow-hidden rounded-md`}>
-      {CATEGORIES.map((c) => {
-        const n = coded.filter((x) => x === c).length;
-        const s = n / coded.length;
-        return n ? (
-          <div
-            key={c}
-            title={`${CATEGORY_LABELS[c]}: ${n} (${pct(s)})`}
-            className="flex items-center justify-center text-[12px] font-medium"
-            style={{ width: `${s * 100}%`, background: CATEGORY_FILL[c], color: c === "blank" || c === "restates" ? "#202124" : "#FFFFFF" }}
-          >
-            {tall && s >= 0.1 ? pct(s) : ""}
-          </div>
-        ) : null;
-      })}
-    </div>
-  );
-}
-
-function Step1Quality({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <ChartCard title="Step 1 explanation quality" subtitle="Every try's explanation, by AI-coded category.">
-      <QualityKey />
-      <div className="mt-3 space-y-3">
-        {step1.parts.map((p) => {
-          const cats = step1.attempts.filter((a) => a.partId === p.partId && a.explanationAsked).map((a) => a.category);
-          const coded = cats.filter((c) => c != null);
-          const real = coded.length ? coded.filter((c) => c === "reasoning").length / coded.length : null;
-          const uncoded = cats.length - coded.length;
-          return (
-            <div key={p.partId}>
-              <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="font-medium text-[#202124]">{shortOf(p)}</span>
-                <span className="text-[#5F6672]">
-                  {`${pct(real)} reasoning · ${cats.length} ${cats.length === 1 ? "try" : "tries"}${uncoded ? ` · ${uncoded} not coded` : ""}`}
-                </span>
-              </div>
-              <div className="mt-1">
-                <CategoryStack cats={cats} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <p className="mt-3 text-[12px] text-[#5F6672]">
+        Correct on first try: share of participants who picked the right option on their first try. Attempts: average
+        number of tries per participant.
+      </p>
       <div className="mt-4 border-t border-[#EDEEF0] pt-3">
         <button
           type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          aria-expanded={showExplanations}
+          onClick={() => setShowExplanations((o) => !o)}
           className="flex w-full items-center justify-between rounded-lg py-1.5 text-left text-sm font-medium text-[#202124] hover:bg-[#FAFAF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5B9D08]"
         >
           <span className="flex items-center gap-2">
             <PersonIcon className="h-4 w-4 text-[#5F6672]" />
-            {open ? "Hide participant explanations" : "Explore participant explanations"}
+            {showExplanations ? "Hide participant explanations" : "See participant explanations"}
           </span>
-          <ChevronDownIcon className={`h-4 w-4 text-[#5F6672] transition-transform ${open ? "rotate-180" : "-rotate-90"}`} />
+          <ChevronDownIcon
+            className={`h-4 w-4 text-[#5F6672] transition-transform ${showExplanations ? "rotate-180" : "-rotate-90"}`}
+          />
         </button>
-        {open &&
+        {showExplanations &&
           step1.parts.map((p) => (
             <div key={p.partId} className="mt-3">
               <p className="text-[13px] font-semibold text-[#202124]">{shortOf(p)}</p>
@@ -1424,56 +1369,6 @@ function Step1Quality({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] 
             </div>
           ))}
       </div>
-    </ChartCard>
-  );
-}
-
-const ORDINAL = ["First", "Second", "Third"];
-
-/** Does explanation quality improve with each try? Step 1 tries grouped by attempt number. */
-function QualityAcrossAttempts({ attempts }: { attempts: Step1Attempt[] }) {
-  const groups = [1, 2, 3].map((k) => ({
-    label: k < 3 ? `${ORDINAL[k - 1]} attempt` : "Third attempt or later",
-    list: attempts.filter((a) => (k < 3 ? a.attempt === k : a.attempt >= 3)),
-  }));
-  const shown = groups.filter((g) => g.list.length);
-  return (
-    <ChartCard
-      title="Explanation quality across attempts"
-      subtitle="Step 1 explanations grouped by try, all parts together. Share of coded explanations in each category."
-    >
-      {shown.length === 0 ? (
-        <p className="text-sm text-[#5F6672]">No Step 1 explanations yet.</p>
-      ) : (
-        <>
-          <div className="mb-3">
-            <QualityKey />
-          </div>
-          <div className="space-y-3">
-            {shown.map((g) => {
-              const coded = g.list.filter((a) => a.category).length;
-              return (
-                <div key={g.label}>
-                  <div className="flex items-baseline justify-between text-[13px]">
-                    <span className="font-medium text-[#202124]">{g.label}</span>
-                    <span className="text-[#5F6672]">
-                      {`${g.list.length} ${g.list.length === 1 ? "explanation" : "explanations"}${coded < g.list.length ? ` · ${g.list.length - coded} not coded` : ""}`}
-                    </span>
-                  </div>
-                  <div className="mt-1">
-                    <CategoryStack cats={g.list.map((a) => a.category)} tall />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {attempts.length < 20 && (
-            <p className="mt-2 text-[12px] text-[#5F6672]">
-              {`Only ${attempts.length} explanations so far: later attempts come only from people who got earlier ones wrong, so compare with care.`}
-            </p>
-          )}
-        </>
-      )}
     </ChartCard>
   );
 }
@@ -1562,8 +1457,6 @@ export function InstructionSection({
         </StepHeading>
         <div className="mt-3 space-y-4">
           <Step1TaskPerformance step1={agent.step1} />
-          <Step1Quality step1={agent.step1} />
-          <QualityAcrossAttempts attempts={agent.step1.attempts.filter((a) => a.explanationAsked)} />
         </div>
 
         <StepHeading id="instr-step2" title="Step 2 · Build the rubric">
@@ -1581,7 +1474,7 @@ export function InstructionSection({
             <GradingMatrix spots={agent.hardSpots} students={agent.aiStudents.map((x) => x.answer)} />
             <TutorAssistance students={agent.aiStudents} />
             <ExplanationQuality list={agent.chatExplanations} />
-            {chat && <ReplyTimeQuality chat={chat} coded={agent.chatExplanations} />}
+            {chat && <ReplyTimeQuality chat={chat} />}
             <div id="instr-explorer" className="scroll-mt-6">
               {chat ? (
                 <ParticipantExplorer chat={chat} coded={agent.chatExplanations} transcripts={transcripts} />
