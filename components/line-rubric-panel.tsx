@@ -1,6 +1,6 @@
 "use client";
 
-import { TAG } from "@/lib/ui-colors";
+import { TAG, decisionButton } from "@/lib/ui-colors";
 import { useState } from "react";
 import {
   ArrowLeftIcon,
@@ -835,7 +835,7 @@ export default function LineRubricPanel({
                                       type="button"
                                       disabled={isGrading}
                                       onClick={() => setStatus(criterion.id, "pass")}
-                                      className={`h-10 rounded-lg border-2 border-green-600 text-xs font-semibold transition-colors hover:bg-green-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 ${placement?.status === "pass" ? "bg-green-600 text-white" : "text-green-700"}`}
+                                      className={`h-10 rounded-lg text-xs ${decisionButton(placement?.status === "pass")}`}
                                     >
                                       {currentAnswer.label} Passes this Criterion
                                     </button>
@@ -843,7 +843,7 @@ export default function LineRubricPanel({
                                       type="button"
                                       disabled={isGrading}
                                       onClick={() => setStatus(criterion.id, "fail")}
-                                      className={`h-10 rounded-lg border-2 border-red-600 text-xs font-semibold transition-colors hover:bg-red-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 ${placement?.status === "fail" ? "bg-red-600 text-white" : "text-red-700"}`}
+                                      className={`h-10 rounded-lg text-xs ${decisionButton(placement?.status === "fail")}`}
                                     >
                                       {currentAnswer.label} Fails this Criterion
                                     </button>

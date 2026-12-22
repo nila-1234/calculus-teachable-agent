@@ -1,6 +1,6 @@
 "use client";
 
-import { negativeButton, positiveButton } from "@/lib/ui-colors";
+import { decisionButton } from "@/lib/ui-colors";
 
 type TwoStateToggleProps<T extends string> = {
   value?: T | "";
@@ -26,7 +26,7 @@ export default function TwoStateToggle<T extends string>({
         type="button"
         disabled={disabled}
         onClick={() => onChange(positive.value)}
-        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs ${positiveButton(isPositive)} ${
+        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs ${decisionButton(isPositive)} ${
           disabled && isPositive ? "!opacity-100" : ""
         }`}
       >
@@ -36,7 +36,7 @@ export default function TwoStateToggle<T extends string>({
         type="button"
         disabled={disabled}
         onClick={() => onChange(negative.value)}
-        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs ${negativeButton(isNegative)} ${
+        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs ${decisionButton(isNegative)} ${
           disabled && isNegative ? "!opacity-100" : ""
         }`}
       >

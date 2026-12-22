@@ -108,3 +108,28 @@ test("a slow AI reply stays with its own try, not the next one", () => {
     ]
   );
 });
+
+test("new flow: a wrong try isn't asked to explain; the explanation follows the right choice", () => {
+  const sub2 = (choice: string, correct: boolean, s: number) =>
+    ev("N", "question_part_submitted", "5", {
+      part_id: "1",
+      selected_choice_id: choice,
+      is_correct: correct,
+      flow: "explain-after-correct",
+    }, s);
+  const a = buildStep1Analysis([
+    ...fullRun("N"),
+    sub2("f2", false, 10),
+    sub2("f1", true, 20),
+    ev("N", "question_explanation_submitted", "5", { part_id: "1", selected_choice_id: "f1", explanation: "one variable after substituting y" }, 40),
+  ]);
+  assert.deepEqual(
+    a.attempts.map((x) => [x.attempt, x.correct, x.explanationAsked, x.explanation]),
+    [
+      [1, false, false, ""],
+      [2, true, true, "one variable after substituting y"],
+    ]
+  );
+  // Only the try that was asked counts towards blanks.
+  assert.equal(a.parts.find((p) => p.partId === "1")!.blankShare, 0);
+});

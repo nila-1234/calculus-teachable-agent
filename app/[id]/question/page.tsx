@@ -24,6 +24,8 @@ function AuthorQuestionPageContent() {
   const [explanations, setExplanations] = useState<Record<string, string>>({});
   const [llmFeedback, setLlmFeedback] = useState<Record<string, string>>({});
   const [loadingFeedback, setLoadingFeedback] = useState<Record<string, boolean>>({});
+  // Parts whose explanation has been sent (asked only after a correct choice).
+  const [explainedParts, setExplainedParts] = useState<Record<string, boolean>>({});
 
   if (!scenarioId || !scenario) {
     return <main className="p-6">Scenario not found.</main>;
@@ -60,7 +62,15 @@ function AuthorQuestionPageContent() {
     return result;
   }, [QUESTION_PLACEHOLDER, selectedChoices, allAnswered]);
 
-  const handleSubmitPart = async (partId: string) => {
+  /**
+   * Step 1 runs in two moves per part (team decision, 2026-12-22):
+   *  1. Pick an option and submit. A wrong pick gets that option's feedback and
+   *     "Try again". A right pick gets only the Correct mark, no wording the
+   *     participant could copy into their explanation.
+   *  2. After a right pick, explain why. Only then does the feedback on the
+   *     reasoning appear, and the part can be left.
+   */
+  const handleSubmitPart = (partId: string) => {
     const selectedId = selectedParts[partId];
     if (!selectedId) return;
 
@@ -71,12 +81,26 @@ function AuthorQuestionPageContent() {
       part_id: partId,
       selected_choice_id: selectedId,
       is_correct: selectedChoice?.correct ?? false,
+      // The explanation is asked for after a correct choice, not with the choice.
+      flow: "explain-after-correct",
     });
 
     setSubmittedParts((prev) => ({ ...prev, [partId]: true }));
+  };
 
-    if (!part || !selectedChoice) return;
+  const handleSubmitExplanation = async (partId: string) => {
+    const selectedId = selectedParts[partId];
+    const part = QUESTION_PARTS.find((p) => p.id === partId);
+    const selectedChoice = part?.options.find((opt) => opt.id === selectedId);
+    const explanation = (explanations[partId] || "").trim();
+    if (!part || !selectedChoice?.correct || !explanation || explainedParts[partId]) return;
 
+    logEvent("question_explanation_submitted", scenarioId, {
+      part_id: partId,
+      selected_choice_id: selectedId,
+      explanation,
+    });
+    setExplainedParts((prev) => ({ ...prev, [partId]: true }));
     setLoadingFeedback((prev) => ({ ...prev, [partId]: true }));
 
     try {
@@ -94,7 +118,7 @@ function AuthorQuestionPageContent() {
               selectedChoiceText: selectedChoice.text,
               selectedChoiceCorrect: selectedChoice.correct,
               hardcodedFeedback: selectedChoice.feedback,
-              explanation: explanations[partId] || "",
+              explanation,
             },
           ],
         }),
@@ -139,7 +163,7 @@ function AuthorQuestionPageContent() {
     const selectedId = selectedParts[currentPart.id];
     const selectedChoice = currentPart.options.find((opt) => opt.id === selectedId);
 
-    if (!selectedChoice?.correct) return;
+    if (!selectedChoice?.correct || !explainedParts[currentPart.id]) return;
 
     logEvent("question_next_part", scenarioId, {
       from_part_id: currentPart.id,
@@ -228,6 +252,8 @@ function AuthorQuestionPageContent() {
           submittedParts={submittedParts}
           activePartIndex={activePartIndex}
           onSubmitPart={handleSubmitPart}
+          explainedParts={explainedParts}
+          onSubmitExplanation={handleSubmitExplanation}
           onTryAgainPart={handleTryAgainPart}
           onNextPart={handleNextPart}
           onContinue={handleContinue}

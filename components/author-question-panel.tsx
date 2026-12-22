@@ -30,6 +30,8 @@ type AuthorQuestionPanelProps = {
   activePartIndex: number;
   onSelectPart: (partId: string, choiceId: string) => void;
   onSubmitPart: (partId: string) => void;
+  explainedParts: Record<string, boolean>;
+  onSubmitExplanation: (partId: string) => void;
   onTryAgainPart: (partId: string) => void;
   onNextPart: () => void;
   onContinue?: () => void;
@@ -51,6 +53,8 @@ export default function AuthorQuestionPanel({
   activePartIndex,
   onSelectPart,
   onSubmitPart,
+  explainedParts,
+  onSubmitExplanation,
   onTryAgainPart,
   onNextPart,
   onContinue,
@@ -100,6 +104,8 @@ export default function AuthorQuestionPanel({
         activeIndex={activePartIndex}
         onSelectPart={onSelectPart}
         onSubmitPart={onSubmitPart}
+        explainedParts={explainedParts}
+        onSubmitExplanation={onSubmitExplanation}
         onTryAgainPart={onTryAgainPart}
         onNextPart={onNextPart}
         onContinue={onContinue}

@@ -44,6 +44,12 @@ export type Step1Attempt = {
   at: string;
   /** Filled from the coding cache (null = not coded yet). */
   category: ExplanationCategory | null;
+  /**
+   * Whether this try was asked for an explanation. Since 2026-12-22 the
+   * explanation is asked only after a correct choice (the submit carries
+   * flow: "explain-after-correct"); before that, every try had the box.
+   */
+  explanationAsked: boolean;
 };
 
 export type Step1Choice = { choiceId: string; choiceText: string; correct: boolean };
@@ -167,6 +173,7 @@ export function buildStep1Analysis(docs: LogDoc[]): Step1Analysis {
     const step1 =
       d.event === "question_part_submitted" ||
       d.event === "question_explanation_blur" ||
+      d.event === "question_explanation_submitted" ||
       (d.event === "ai_exchange" && d.data?.route === "question-feedback");
     if (step1) bySubject.set(d.subject_id, [...(bySubject.get(d.subject_id) ?? []), d]);
   }
@@ -189,7 +196,21 @@ export function buildStep1Analysis(docs: LogDoc[]): Step1Analysis {
       const blur = [...list]
         .reverse()
         .find((x) => x.event === "question_explanation_blur" && String(x.data?.part_id) === partId && ts(x) <= ts(s));
-      const explanation = (exchange?.explanation ?? String(blur?.data?.explanation ?? "")).trim();
+      const correct = s.data?.is_correct === true;
+      const explanationAsked = s.data?.flow === "explain-after-correct" ? correct : true;
+      // New flow: the explanation is written after the submit, so take the one
+      // submitted next for this part (before the part's next try).
+      const nextSubmit = submits.find((x) => String(x.data?.part_id) === partId && ts(x) > ts(s));
+      const later = list.find(
+        (x) =>
+          x.event === "question_explanation_submitted" &&
+          String(x.data?.part_id) === partId &&
+          ts(x) >= ts(s) &&
+          (!nextSubmit || ts(x) < ts(nextSubmit))
+      );
+      const explanation = !explanationAsked
+        ? ""
+        : (exchange?.explanation ?? String(later?.data?.explanation ?? blur?.data?.explanation ?? "")).trim();
 
       attempts.push({
         key: attemptKey(subjectId, partId, attempt, explanation),
@@ -198,8 +219,9 @@ export function buildStep1Analysis(docs: LogDoc[]): Step1Analysis {
         attempt,
         choiceId,
         choiceText: option?.text ?? choiceId,
-        correct: s.data?.is_correct === true,
+        correct,
         explanation,
+        explanationAsked,
         feedback: exchange?.feedback ?? "",
         at: ts(s),
         category: explanation ? null : "blank",
@@ -228,7 +250,10 @@ export function buildStep1Analysis(docs: LogDoc[]): Step1Analysis {
           return { choiceId, choiceText: o?.text ?? choiceId, correct: false, n };
         })
         .sort((a, b) => b.n - a.n),
-      blankShare: mine.length ? mine.filter((a) => !a.explanation).length / mine.length : null,
+      blankShare: (() => {
+        const asked = mine.filter((a) => a.explanationAsked);
+        return asked.length ? asked.filter((a) => !a.explanation).length / asked.length : null;
+      })(),
       medianChars: median(written.map((a) => a.explanation.length)),
       medianCharsFirstRight: median(firsts.filter((a) => a.correct && a.explanation).map((a) => a.explanation.length)),
       medianCharsFirstWrong: median(firsts.filter((a) => !a.correct && a.explanation).map((a) => a.explanation.length)),

@@ -1,12 +1,10 @@
 "use client";
 
-import { FOCUS_STEP, TAG, negativeButton, positiveButton } from "@/lib/ui-colors";
+import { FOCUS_STEP, TAG, decisionButton } from "@/lib/ui-colors";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
   CheckCircledIcon,
-  CheckIcon,
-  Cross2Icon,
   CrossCircledIcon,
 } from "@radix-ui/react-icons";
 import Button from "@/components/button";
@@ -209,10 +207,9 @@ export default function WorkedExampleDemo({
                         disabled={blocked && !chosen}
                         onClick={() => mark(i, st)}
                         className={`inline-flex h-9 items-center gap-1 rounded-lg px-3 text-xs ${
-                          st === "pass" ? positiveButton(chosen) : negativeButton(chosen)
+                          decisionButton(chosen)
                         }`}
                       >
-                        {st === "pass" ? <CheckIcon /> : <Cross2Icon />}
                         {st === "pass" ? "Pass" : "Fail"}
                       </button>
                     );

@@ -1384,7 +1384,7 @@ function Step1Quality({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] 
       <QualityKey />
       <div className="mt-3 space-y-3">
         {step1.parts.map((p) => {
-          const cats = step1.attempts.filter((a) => a.partId === p.partId).map((a) => a.category);
+          const cats = step1.attempts.filter((a) => a.partId === p.partId && a.explanationAsked).map((a) => a.category);
           const coded = cats.filter((c) => c != null);
           const real = coded.length ? coded.filter((c) => c === "reasoning").length / coded.length : null;
           const uncoded = cats.length - coded.length;
@@ -1420,7 +1420,7 @@ function Step1Quality({ step1 }: { step1: InstructionAnalysis["agent"]["step1"] 
           step1.parts.map((p) => (
             <div key={p.partId} className="mt-3">
               <p className="text-[13px] font-semibold text-[#202124]">{shortOf(p)}</p>
-              <Step1Explanations attempts={step1.attempts.filter((a) => a.partId === p.partId)} />
+              <Step1Explanations attempts={step1.attempts.filter((a) => a.partId === p.partId && a.explanationAsked)} />
             </div>
           ))}
       </div>
@@ -1563,7 +1563,7 @@ export function InstructionSection({
         <div className="mt-3 space-y-4">
           <Step1TaskPerformance step1={agent.step1} />
           <Step1Quality step1={agent.step1} />
-          <QualityAcrossAttempts attempts={agent.step1.attempts} />
+          <QualityAcrossAttempts attempts={agent.step1.attempts.filter((a) => a.explanationAsked)} />
         </div>
 
         <StepHeading id="instr-step2" title="Step 2 · Build the rubric">
