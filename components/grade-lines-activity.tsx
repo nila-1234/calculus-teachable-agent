@@ -91,11 +91,14 @@ export default function GradeLinesActivity({
   const discussionMode = parseInt(searchParams.get("discussionMode") || "3", 10);
   const templatedFeedback = discussionMode === 3;
   // The TA walks the answer step by step, putting on each step whichever rubric items apply
-  // to it (none, one or several), then moving on. 2 = by dragging (the default), 3 = by
-  // choosing from a dropdown. The old criterion-by-criterion mode (1) is gone; ?mode=1 now
-  // gets the default.
-  const gradingMode = searchParams.get("mode") === "3" ? 3 : 2;
-  const dropdown = gradingMode === 3;
+  // to it (none, one or several), then moving on. ?mode=1 = by dragging (the default),
+  // ?mode=2 = by choosing from a dropdown. Until 2026-12-16 these were 2 and 3, so logs
+  // before then have grading_mode 2 = drag, 3 = dropdown. Newer logs also carry grading_view.
+  // ?mode=3 still opens the dropdown, so old links keep working.
+  const modeParam = searchParams.get("mode");
+  const dropdown = modeParam === "2" || modeParam === "3";
+  const gradingMode = dropdown ? 2 : 1;
+  const gradingView = dropdown ? "dropdown" : "drag";
   // Keyed by answerId: the 0-based step being worked on, how many
   // times the TA has tried to move past each step, and the professor's nudge after moving
   // on too early (cleared as soon as something is placed, or the step is passed).
@@ -809,6 +812,7 @@ export default function GradeLinesActivity({
       criterion_id: criterionId,
       criterion_label: criterion.label,
       grading_mode: gradingMode,
+      grading_view: gradingView,
       phase,
       placement,
       placed_step: placedStep,
@@ -905,6 +909,7 @@ export default function GradeLinesActivity({
         criterion_id: criterionId,
         criterion_label: rubric.find((c) => c.id === criterionId)?.label ?? null,
         grading_mode: gradingMode,
+        grading_view: gradingView,
         action,
         from_step: fromStep,
         to_step: toStep,
@@ -992,6 +997,7 @@ export default function GradeLinesActivity({
         criterion_id: criterion.id,
         criterion_label: criterion.label,
         grading_mode: gradingMode,
+        grading_view: gradingView,
         judgement: "unselected",
         expected_step: fit?.step ?? null,
         expected_status: expectedStatus,
@@ -1042,6 +1048,7 @@ export default function GradeLinesActivity({
     logEvent("grade_lines_step_advance", scenarioId, {
       answer_id: answerId,
       grading_mode: gradingMode,
+      grading_view: gradingView,
       step: stepNumber,
       attempt,
       correct,
@@ -1085,7 +1092,10 @@ export default function GradeLinesActivity({
       return;
     }
     sessionStorage.setItem(`scenario:${scenarioId}:rubricCompleted`, "true");
-    logEvent("grade_lines_completed", scenarioId, { grading_mode: gradingMode });
+    logEvent("grade_lines_completed", scenarioId, {
+      grading_mode: gradingMode,
+      grading_view: gradingView,
+    });
     router.push(query ? `/scenarios?${query}` : "/scenarios");
   };
 

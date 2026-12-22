@@ -102,12 +102,15 @@ const MENU_ITEM_STYLE: React.CSSProperties = {
 // Grading mode 3: the current step's criterion menu, in place of dragging. Choosing a
 // criterion acts at once, like a drop; the last item is the TA's answer that none applies.
 function CriterionMenu({
+  block = false,
   trigger,
   items,
   noneLabel,
   onChoose,
   onNone,
 }: {
+  // Full width, like the Pass / Fail buttons, instead of fitted to its label.
+  block?: boolean;
   trigger: string;
   items: { criterion: RubricCriterion; note?: string }[];
   noneLabel: string;
@@ -119,7 +122,9 @@ function CriterionMenu({
       <DropdownMenu.Trigger>
         <button
           type="button"
-          className="flex w-fit items-center gap-1.5 rounded-lg border-2 border-lime-500 bg-white px-3 py-2 text-xs font-semibold text-lime-800 transition-colors hover:bg-lime-50"
+          className={`flex items-center gap-1.5 rounded-lg border-2 border-lime-500 bg-white text-xs font-semibold text-lime-800 transition-colors hover:bg-lime-50 ${
+            block ? "h-10 w-full justify-center" : "w-fit px-3 py-2"
+          }`}
         >
           {trigger}
           <ChevronDownIcon width={13} height={13} />
@@ -216,7 +221,7 @@ type LineRubricPanelProps = {
   // The TA walks the answer step by step: only the current step (keyed by answerId, 0-based)
   // takes criteria, any bank item can go on it, and the TA moves on with onAdvanceStep once
   // nothing else applies.
-  // Grading mode 3 (?mode=3): step by step, but criteria are chosen for the current step from
+  // Grading mode 2 (?mode=2): step by step, but criteria are chosen for the current step from
   // a menu instead of dragged onto it. Nothing is draggable; the bank is just a list.
   dropdown?: boolean;
   activeSteps?: Record<string, number>;
@@ -435,6 +440,15 @@ export default function LineRubricPanel({
   const hasPrevious = currentIndex > 0;
   const hasNext = currentIndex < answers.length - 1;
   const allSubmitted = answers.every((answer) => reviewStates[answer.id]?.submitted);
+  // For the completion card: how the answer came out.
+  const passCount = rubric.filter(
+    (criterion) => currentReview?.feedback?.[criterion.id]?.status === "pass"
+  ).length;
+  const failCount = rubric.filter(
+    (criterion) =>
+      currentReview?.feedback?.[criterion.id]?.status === "fail" ||
+      currentReview?.feedback?.[criterion.id]?.unselected === true
+  ).length;
 
   const placementsByStep = (stepIndex: number) =>
     rubric.filter((criterion) => currentPlacements[criterion.id]?.stepIndex === stepIndex);
@@ -938,44 +952,45 @@ export default function LineRubricPanel({
                         {/* Asked as a question the TA answers, so the UI never asserts
                             for them that nothing applies. */}
                         {dropdown ? (
-                          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
-                            <span className="flex-1 font-semibold text-stone-700">
+                          <div className="flex flex-col gap-2 rounded-lg bg-stone-50 px-3 py-3 text-xs text-stone-600">
+                            <p className="text-center font-semibold text-stone-700">
                               {placedHereCount === 0
                                 ? `Which rubric criterion applies to step ${stepIndex + 1}?`
                                 : `Does any other rubric criterion apply to step ${stepIndex + 1}?`}
-                            </span>
+                            </p>
                             <CriterionMenu
+                              block
                               trigger={placedHereCount === 0 ? "Choose a criterion" : "Choose another"}
                               items={unassigned.map((criterion) => ({ criterion }))}
                               noneLabel={`None ${placedHereCount === 0 ? "" : "other "}applies — ${
                                 stepIndex < steps.length - 1
                                   ? `go to step ${stepIndex + 2}`
-                                  : "finish this answer"
+                                  : "complete evaluation"
                               }`}
                               onChoose={(criterionId) => assignToStep(criterionId, stepIndex)}
                               onNone={() => onAdvanceStep?.(currentAnswer.id)}
                             />
                           </div>
                         ) : (
-                        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
-                          <span className="flex-1">
-                            <span className="font-semibold text-stone-700">
-                              Does any {placedHereCount === 0 ? "" : "other "}rubric item apply
-                              to step {stepIndex + 1}?
-                            </span>{" "}
-                            Drag it on — or
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onAdvanceStep?.(currentAnswer.id)}
-                            className="flex w-fit items-center gap-1.5 rounded-lg border-2 border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-800"
-                          >
-                            {stepIndex < steps.length - 1
-                              ? `No, go to step ${stepIndex + 2}`
-                              : "No, finish this answer"}
-                            <ArrowRightIcon width={13} height={13} />
-                          </button>
-                        </div>
+                          <div className="flex flex-col gap-2 rounded-lg bg-stone-50 px-3 py-3 text-xs text-stone-600">
+                            <p className="text-center">
+                              <span className="font-semibold text-stone-700">
+                                Does any {placedHereCount === 0 ? "" : "other "}rubric item apply
+                                to step {stepIndex + 1}?
+                              </span>{" "}
+                              If so, drag it on.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => onAdvanceStep?.(currentAnswer.id)}
+                              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border-2 border-stone-300 bg-white text-xs font-semibold text-stone-600 transition-colors hover:border-stone-400 hover:bg-stone-100 hover:text-stone-800"
+                            >
+                              {stepIndex < steps.length - 1
+                                ? `No, go to step ${stepIndex + 2}`
+                                : "No, complete evaluation"}
+                              <ArrowRightIcon width={13} height={13} />
+                            </button>
+                          </div>
                         )}
                       </div>
                     ) : null}
@@ -984,6 +999,24 @@ export default function LineRubricPanel({
               );
             })}
           </div>
+
+          {/* Every criterion is placed and marked, or left unselected: say so. */}
+          {isSubmitted && phase === "done" ? (
+            <div className="mt-4 rounded-xl border-2 border-lime-300 bg-lime-50 px-4 py-3">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-lime-600 text-white">
+                  <CheckIcon width={13} height={13} />
+                </span>
+                <div className="text-sm text-lime-900">
+                  <p className="font-semibold">{currentAnswer.label}&apos;s answer is graded.</p>
+                  <p className="text-xs text-lime-800">
+                    {passCount} Pass · {failCount} Fail
+                    {unselected.length > 0 ? ` (${unselected.length} not found in the work)` : ""}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-4 lg:sticky lg:top-6">
