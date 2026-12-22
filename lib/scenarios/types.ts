@@ -29,7 +29,12 @@ export type FinalAiAnswer = {
   steps: string[];
   // step: the 1-based step the criterion is judged on, or null when no step of the answer
   // addresses it (always pass: false). A null criterion is meant to be left unselected.
-  rubricFit: Record<string, { pass: boolean; step: number | null; feedback: string }>;
+  // ecf: the step carries forward an earlier error. It is graded on its own (assume the step
+  // before it is right), and Prof. Phoenix addresses that on every PASS / FAIL call for it.
+  rubricFit: Record<
+    string,
+    { pass: boolean; step: number | null; feedback: string; ecf?: boolean }
+  >;
 };
 
 export type QuestionSchema = {

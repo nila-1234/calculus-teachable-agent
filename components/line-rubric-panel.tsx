@@ -173,6 +173,8 @@ export type StepCriterionFeedback = {
   statusCorrect: boolean;
   correct: boolean;
   feedback: string;
+  // The answer key says this step carries forward an earlier error (ECF).
+  ecf?: boolean;
   // Step by step: the TA finished the last step with this criterion still unplaced, so it
   // was failed automatically. The TA's judgement is "unselected", not a Pass/Fail mark.
   unselected?: boolean;

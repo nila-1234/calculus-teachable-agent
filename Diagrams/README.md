@@ -1,50 +1,56 @@
 # TA feedback flow
 
 Chatbot logic and wording for feedback on the TA's three actions: associating a rubric criterion with a step, marking a step PASS, or marking it FAIL.
-Source of truth: Figma board "Calculus TA Chat Flow" (export "Calculus TA Chat Flow (25).pdf").
+Source of truth: "Calculus TA Chat Flow (30).pdf", plus the mandatory-ECF revision (statement first), paragraph formatting and sidebar word targets. The originals of this version are in `updated flow v3/`.
 
 In the app this is **discussion mode 3**, the default on /grade-lines.
 Mode 2 (`?discussionMode=2`) is still the older "Are you sure?" flow in `docs/step_placement_discussion_flow.mmd` and `docs/evaluation_discussion_flow.mmd`, kept so the pilot logs can be replayed.
 
 | File | What it is | Edit it? |
 |---|---|---|
-| `feedback_flow.mmd` | The decision flow: which branch runs and who speaks | Yes, when the logic changes (then update `lib/feedback-flow.ts` to match) |
-| `feedback_templates.csv` | Every template and example response, copied verbatim from the Figma tables | Yes, when the wording changes |
-| `build_feedback_templates.py` | Turns the CSV into the JSON and checks that no template is missing | Run it |
-| `feedback-templates.json` | Generated from the CSV; also written to `lib/`, which is what the app reads | No |
+| `feedback_flow.mmd` | The decision flow: which branch runs, who speaks, and the ECF overlay | Yes, when the logic changes (then update `lib/feedback-flow.ts` to match) |
+| `build_feedback_templates.py` | Holds the PDF templates, examples, diagnostic questions, ECF rules and global writing rules; seeds the CSV and writes the JSON | Yes, for wording (it is the source); then run it |
+| `feedback_templates.csv` | One row per template × criterion (105 rows), seeded by the build | Only for deliberate edits, built with `--use-csv` |
+| `feedback-templates.json` | Generated; also written to `lib/`, which is what the app reads | No |
 | `feedback-templates.ts` | Reference copy of the lookup helper. The live one is `lib/feedback-templates.ts` | No, edit the `lib/` one |
-
-The CSV columns the build reads are `scenario`, `feedback_type`, `criterion_id`, `Feedback source` (`Prof` / `Alex`) and `Feedback template`, plus `Example response`. The other columns are for people reading it.
-There is one row per template and example. The Figma tables give one example per template, for "Finds critical value". The probes have no example, so their row leaves `criterion_id` and `Example response` blank. Templates span several lines, and the app keeps the line breaks.
 
 ## How they fit together
 
-`feedback_flow.mmd` has one row per action. Each row's feedback sits in subgraphs named by scenario: `1a`, `1b`, `1c` for criterion association, `2x` for PASS, `3x` for FAIL.
-Each feedback node in a subgraph is one template, for example `templates["1b"]["sufficient"]` in the JSON. The template entry gives the speaker, the template text and the example response.
-2b also has ECF Feedback, `templates["2b"]["ecf_recognized"]`. It is used when the TA spots an error carried forward (the step's own work is right, but it builds on a wrong earlier result) and still keeps the wrong PASS.
-Criteria without their own example get the "Finds critical value" example, labelled as written for another criterion, so the LLM can follow its style.
-The build maps the CSV's criterion ids (`computes_derivative`, ...) to scenario 5's rubric option ids (`derivative`, `critical-value`, `dimensions-area`, `maximum-justification`, `requirement-check`), and `Prof` / `Alex` to the app's `professor` / `student`.
+Scenarios: `1a`, `1b`, `1c` for criterion association, `2x` for PASS, `3x` for FAIL. `a` is a correct 1st attempt (sampled: 10% / 10% / 50%), `b` a wrong 1st attempt (probed), `c` a wrong 2nd or later attempt (the answer is revealed; repeats until right).
+Each feedback node is one template, for example `templates["1b"]["sufficient"]` in the JSON: speaker, template text, and one example per criterion (`example_sources` says whether it is the PDF's own example or an illustrative one about a hypothetical problem).
+Only the probes are questions. Most other templates are bracketed instructions for the LLM ("[Acknowledge any correct elements of the reasoning, if present.]") around a few fixed sentences.
+`diagnostics` holds the six questions the LLM uses to judge the TA's explanation (1a, 1b, 2a, 2b, 3a, 3b). `global_instructions` are the writing rules for every generated message (paragraphs, word targets, no follow-up questions, address the TA as "you").
+
+### ECF (error carried forward)
+
+ECF is an overlay on PASS / FAIL, not a branch. The answer key flags the step (`rubricFit[criterion].ecf: true` in the module; settable in the instructor module editor). Such a step is graded on its own: assume the step before it is right. Charlie's steps 3, 5 and 6 are flagged, so step 3 (solving 100 − 2x = 0 correctly) is a Pass.
+On every PASS / FAIL call for a flagged step, Prof. Phoenix's message opens with the mandatory statement ("Careful with this one: grade this step on its own. …"), once:
+
+- the professor's own feedback: the statement goes first, then the feedback in ECF order (judgment last);
+- the student's feedback (3a / 3b sufficient): a separate professor message follows it;
+- no ordinary feedback (an unsampled correct mark, or a correct later attempt): a standalone professor message.
+
+ECF never adds a probe. Code puts the statement in, verbatim; the LLM writes what follows.
 
 ## Changing wording
 
-1. Edit `feedback_templates.csv` (and the matching Figma table).
-2. Run `python3 Diagrams/build_feedback_templates.py`. It writes the JSON here and to `lib/feedback-templates.json`. The build fails if a branch is missing a row, or if criteria disagree on a template or speaker.
+1. Edit the templates or examples in `build_feedback_templates.py` (and the matching PDF table).
+2. Run `python3 Diagrams/build_feedback_templates.py --refresh-csv`. It reseeds the CSV and writes the JSON here and to `lib/feedback-templates.json`. Without `--refresh-csv` it builds from the existing CSV and fails if that CSV's wording differs from the script (use `--use-csv` to keep deliberate CSV edits).
 
 ## In the app
 
 | Piece | File |
 |---|---|
-| Decision tree (which branch, what to say) | `lib/feedback-flow.ts`, tested in `lib/feedback-flow.test.ts` |
-| Templates: picks one and fills step numbers, criterion and student name | `lib/feedback-templates.ts` |
-| LLM judges whether the TA's explanation is sufficient (and, for 2b, whether it is ECF) | `app/api/feedback-diagnose/route.ts` |
-| LLM fills the bracketed gaps code can't | `app/api/feedback-write/route.ts` |
+| Decision tree (which branch, what to say, ECF overlay) | `lib/feedback-flow.ts`, tested in `lib/feedback-flow.test.ts` |
+| Templates: picks one and fills step numbers, the FAIL probe's action and the student name | `lib/feedback-templates.ts` |
+| LLM judges whether the TA's explanation is sufficient (the scenario's diagnostic question) | `app/api/feedback-diagnose/route.ts` |
+| LLM writes the bracketed parts, and the text after the ECF statement | `app/api/feedback-write/route.ts` |
 | Wiring | `components/grade-lines-activity.tsx` (mode 3 branches) |
 
-Probes are filled entirely by code: criterion-association probes for any criterion, and PASS / FAIL probes for scenario 5's criteria. Everything else goes through `feedback-write`, which gets the template, the TA's explanation, the Figma example as a style guide, and (for criterion association) the criteria that apply to the selected step.
-Other scenarios use the same templates, but the LLM also phrases the criterion in PASS / FAIL probes.
-`[Student name]` is filled with the name of the student whose answer is being graded (Alex, Bea, Charlie).
+Probes are filled entirely by code for scenario 5. Everything else goes through `feedback-write`, which gets the template, the TA's explanation, the discussion so far, the example as a style guide, the global writing rules, and (for criterion association) the criteria that apply to the selected step.
+An empty explanation is judged insufficient without asking the LLM.
 
-Mode 3 logs under its own event names: `grade_lines_placement_feedback_transition`, `grade_lines_status_feedback_transition`, `grade_lines_feedback_message` and `grade_lines_feedback_diagnosis`.
+Mode 3 logs under its own event names: `grade_lines_placement_feedback_transition`, `grade_lines_status_feedback_transition`, `grade_lines_feedback_message` (with `feedback_type: "ecf"` and `ecf_mode` for ECF messages) and `grade_lines_feedback_diagnosis`.
 
 ## Preview the flow
 

@@ -1,0 +1,120 @@
+flowchart LR
+    %% Source: Calculus TA Chat Flow (30).pdf, Page (confirmed flow) + mandatory ECF feedback revision (statement first) + global feedback paragraph formatting and flexible sidebar word targets.
+    %% n = 1: criterion association (dropdown, including no applicable step)
+    %% n = 2: PASS; n = 3: FAIL.
+    %% a = correct first attempt, sampled; b = incorrect first attempt;
+    %% c = incorrect second or later attempt. Correct later attempts skip ordinary feedback;
+    %% ECF feedback remains mandatory.
+    %% Attempt counts actions on the current criterion; it resolves only when correct.
+    %% Missing criterion: if no applicable solution step exists, leave it unassociated.
+    %%
+    %% Stable template keys: templates["<n><branch>"][type] in feedback-templates.json.
+    %% Node IDs PA/SA/IA/PB/SB/IB/C are retained for feedbackForNode().
+    %% The six diagnostic questions below are also exported in JSON diagnostics.
+    %% Only PA and PB are conversational probes. All feedback nodes produce
+    %% statements or actionable guidance, never an additional question.
+    %% GLOBAL FEEDBACK FORMATTING (Prof AND simulated student; all scenarios):
+    %% Start a new paragraph for each distinct instructional idea. Separate
+    %% paragraphs with an actual blank line (two newline characters).
+    %% Keep related evidence and its immediate conclusion together; single-idea
+    %% responses and initial probes may remain one paragraph. Never add headings,
+    %% bullets, visible escape sequences, or empty paragraphs for optional slots.
+    %% For ECF, the mandatory opening statement has its own paragraph.
+    %% GLOBAL LENGTH GUIDANCE (both speakers, all scenarios; flexible targets):
+    %% Probe: 10–15 words; sufficient feedback: 15–30 words;
+    %% insufficient feedback: 25–40 words; second+ correction: 30–45 words;
+    %% ECF feedback: 40–55 words total, including the verbatim ECF statement.
+    %% Sidebar-friendly paragraphs: typically one or two sentences each.
+    %% No padding, redundant explanation, or hard truncation. Keep fixed probes,
+    %% required ECF wording, mathematical accuracy, and instructional purpose
+    %% intact even if a response falls outside its suggested range.
+    %% TRY / AGAIN / R are internal workflow transitions, not speaker utterances.
+    %% Never append attempt labels, branch IDs or system instructions to feedback.
+    %% Speakers: Prof probes/confirms Placement and PASS; active simulated student
+    %% (Alex, Bea, Charlie) probes/confirms FAIL. Prof addresses insufficient reasoning
+    %% and reveals corrections after repeated errors. Always address the person directly.
+    %%
+    %% ECF is a global evaluation and feedback rule for PASS and FAIL, not a decision
+    %% diamond. Detect actual inherited errors BEFORE CJ, independently of the grade
+    %% and the free-text explanation. Apply step-local grading.
+    %% When ECF is present, mandatory Prof feedback overrides any NO ORDINARY
+    %% FEEDBACK outcome, but never forces an additional probe. This applies even
+    %% after a correct later attempt. Each ordinary path retains its next action.
+    %% Begin every Prof ECF message with the exact mandatory ECF statement.
+    %% Then acknowledge correct reasoning if present, cite concise mathematical
+    %% evidence, and conclude with the judgment or guidance permitted by the branch.
+    %% This ECF-only order overrides judgment-first ordinary templates.
+    %% If ordinary feedback is Prof's, merge the ECF statement at the beginning;
+    %% if it is the student's, append a separate Prof message beginning with the
+    %% ECF statement. Avoid repeating evidence or the ECF principle. Include the
+    %% statement once per grading action. Repeated incorrect attempts still
+    %% reveal and justify the answer.
+
+    A["Action on current criterion<br/>1: selects criterion for solution step<br/>2: marks PASS / 3: marks FAIL"] --> CJ{"Judgment correct?"}
+
+    ECF["ECF · GLOBAL RULE (PASS / FAIL)<br/>First identify whether the current work uses an inherited erroneous result.<br/>Grade each step on its own. Assume the step before it is correct,<br/>and evaluate whether the current step's work satisfies the selected criterion.<br/>Do not mark Fail solely for an error carried forward.<br/>Mark Fail if this step introduces a new error or does not satisfy the criterion."]
+    ECF -.-> CJ
+    ECFMSG["Mandatory Prof feedback whenever ECF is present<br/>BEGIN with this exact statement, once:<br/>Careful with this one: grade this step on its own. Assume the step<br/>before it is right, and check only whether this step’s work is correct.<br/>THEN acknowledge correct reasoning if present and cite concise current-step evidence.<br/>FINALLY state the judgment or guidance permitted by the branch.<br/>Blank line after mandatory opening; global paragraph rule throughout.<br/>ECF-only order overrides judgment-first templates; no repeated ECF explanation.<br/>Soft target: 40–55 words total (mandatory statement included)."]
+    ECF -.-> ECFMSG
+    ECFDELIVERY["GLOBAL ECF DELIVERY (not a diagnostic diamond)<br/>If ECF and ordinary feedback is absent: standalone Prof feedback.<br/>If ordinary feedback is Prof: put the ECF statement first.<br/>If ordinary feedback is student: append separate Prof message beginning with ECF.<br/>Keep probe sampling, correction disclosure, and next action unchanged."]
+    ECFMSG -.-> ECFDELIVERY
+
+    %% =========================
+    %% a · CORRECT FIRST ATTEMPT
+    %% =========================
+
+    CJ -->|✓ Correct| AT1{"Attempt = 1?"}
+    AT1 -->|No, 2nd+ attempt| NF["No ordinary feedback / probe<br/>If ECF is present: mandatory standalone Prof feedback (paragraph rule)<br/>Otherwise: no feedback"]
+    AT1 -->|Yes, 1st attempt| SMP{"Sampled for ordinary feedback/probe?<br/>Placement 10#37; · PASS 10#37; · FAIL 50#37;"}
+    SMP -->|No| NF
+    SMP -->|Yes| LA["Lock action<br/>criterion / PASS–FAIL controls"]
+    LA --> PA["a · Probe<br/>Prof asks for explanation (FAIL: simulated student)<br/>na.probe<br/>Soft target: 10–15 words"]
+    PA --> EA["Free-text explanation<br/>An empty response is insufficient"]
+    EA --> DA{"LLM DIAGNOSES<br/>1a: Does the explanation correctly and sufficiently justify why<br/>the selected criterion applies to Step [X]?<br/>2a: Does the explanation correctly and sufficiently justify why the<br/>student's work in Step [Y] satisfies the selected criterion?<br/>3a: Does the explanation correctly and sufficiently justify why the<br/>student's work in Step [Y] does not satisfy the selected criterion?"}
+    DA -->|✓ Sufficient| SA["a · Sufficient Feedback<br/>Prof confirms reasoning (FAIL: simulated student)<br/>na.sufficient<br/>Soft target: 15–30 words (ECF target takes priority)<br/>New paragraph for each distinct idea<br/>ECF overlay applies if detected"]
+    DA -->|✗ Insufficient| IA["a · Insufficient Feedback<br/>Prof fixes reasoning<br/>na.insufficient<br/>Soft target: 25–40 words (ECF target takes priority)<br/>New paragraph for each distinct idea<br/>ECF overlay applies if detected"]
+    SA --> R
+    IA --> R
+    NF --> R
+
+    %% =========================
+    %% b · INCORRECT FIRST ATTEMPT
+    %% =========================
+
+    CJ -->|✗ Incorrect| AT2{"Attempt = 1?"}
+    AT2 -->|Yes, 1st attempt| LB["Lock action<br/>criterion / PASS–FAIL controls"]
+    LB --> PB["b · Probe<br/>Prof asks for explanation (FAIL: simulated student)<br/>nb.probe<br/>Soft target: 10–15 words"]
+    PB --> EB["Free-text explanation<br/>An empty response is insufficient"]
+    EB --> DB{"LLM DIAGNOSES<br/>1b: Does the explanation demonstrate recognition of the incorrect criterion<br/>selection and correctly explain why the selected criterion does not apply?<br/>2b: Does the explanation demonstrate recognition of the incorrect Pass decision<br/>and correctly justify why the student's work in Step [Y] does not satisfy the selected criterion?<br/>3b: Does the explanation demonstrate recognition of the incorrect Fail decision<br/>and correctly justify why the student's work in Step [Y] satisfies the selected criterion?"}
+    DB -->|✓ Sufficient| SB["b · Sufficient Feedback<br/>Prof confirms and reveals correction (FAIL: simulated student)<br/>Statement, not another question<br/>nb.sufficient<br/>Soft target: 15–30 words (ECF target takes priority)<br/>New paragraph for each distinct idea<br/>ECF overlay applies if detected"]
+    DB -->|✗ Insufficient| IB["b · Insufficient Feedback<br/>Prof fixes incorrect judgment / redirects selection<br/>Actionable guidance, not another question<br/>nb.insufficient<br/>Soft target: 25–40 words (ECF target takes priority)<br/>New paragraph for each distinct idea<br/>ECF overlay applies if detected"]
+    SB --> TRY["Internal transition → unlock controls<br/>Reselect criterion / re-mark (2nd attempt)"]
+    IB --> TRY
+    TRY --> A
+
+    %% =========================
+    %% c · INCORRECT SECOND OR LATER ATTEMPT
+    %% =========================
+
+    AT2 -->|No, 2nd+ attempt · probe skipped| C["c · Feedback · Probe skipped<br/>Prof reveals correct association / judgment and why<br/>nc.insufficient_2nd<br/>Soft target: 30–45 words (ECF target takes priority)<br/>New paragraph for each distinct idea<br/>ECF overlay applies if detected"]
+    C --> AGAIN["Internal transition → unlock controls<br/>Reselect criterion / re-mark after answer reveal"]
+    AGAIN --> A
+
+    %% =========================
+    %% MOVE ON
+    %% =========================
+
+    R["Move on"] --> NEXT["Next criterion / next selection"]
+
+    %% Dashed ECF annotations document the mandatory overlay, not a new
+    %% execution branch or conversational turn.
+    ECFDELIVERY -.-> NF
+    ECFDELIVERY -.-> SA
+    ECFDELIVERY -.-> IA
+    ECFDELIVERY -.-> SB
+    ECFDELIVERY -.-> IB
+    ECFDELIVERY -.-> C
+    classDef rule fill:#f5f3ff,stroke:#9b87c4,color:#302747,stroke-dasharray:5 3
+    classDef prof fill:#dff4f8,stroke:#60b5c5,color:#164e59
+    class ECF,ECFMSG,ECFDELIVERY rule
+    class PA,SA,IA,PB,SB,IB,C prof

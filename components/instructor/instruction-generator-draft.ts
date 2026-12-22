@@ -85,8 +85,10 @@ export function isModule(value: unknown): value is InstructionModule {
 function normalizeRubricFitItem(
   value: unknown,
   stepCount: number,
-): { pass: boolean; step: number | null; feedback: string } {
+): { pass: boolean; step: number | null; feedback: string; ecf?: boolean } {
   const item = isRecord(value) ? value : {};
+  // An error carried forward is kept only when set.
+  const ecf = item.ecf === true ? { ecf: true } : {};
   // No step addresses the criterion: kept as is.
   if (item.step === null) {
     return { pass: false, step: null, feedback: typeof item.feedback === "string" ? item.feedback : "" };
@@ -101,6 +103,7 @@ function normalizeRubricFitItem(
     pass: item.pass === true,
     step: stepCount > 0 ? Math.min(positiveStep, stepCount) : positiveStep,
     feedback: typeof item.feedback === "string" ? item.feedback : "",
+    ...ecf,
   };
 }
 

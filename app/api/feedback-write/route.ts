@@ -2,24 +2,40 @@ import { NextResponse } from "next/server";
 import client from "@/lib/openai";
 import { MODELS } from "@/lib/models";
 import type { CommentSpeaker } from "@/lib/grading-voice";
-import type { FeedbackScenario, FeedbackType } from "@/lib/feedback-templates";
+import {
+  ECF,
+  GLOBAL_INSTRUCTIONS,
+  type FeedbackScenario,
+  type FeedbackType,
+} from "@/lib/feedback-templates";
 
-// Discussion mode 3 (lib/feedback-flow.ts): fills the bracketed gaps of a Figma template that
-// code couldn't fill (lib/feedback-templates.ts already put in step numbers and, for scenario
-// 5, the criterion). The LLM keeps every word outside the brackets. Which template is said,
-// and what happens next, is already decided.
+// Discussion mode 3 (lib/feedback-flow.ts): writes the bracketed parts of a template that code
+// couldn't fill (lib/feedback-templates.ts already put in step numbers and fixed phrases). Most
+// bracketed parts are instructions ("[Acknowledge any correct elements ...]"); the LLM keeps the
+// fixed sentences outside them. Which template is said, and what happens next, is already
+// decided.
+//
+// ECF (an error carried forward, flagged in the answer key) adds the professor's mandatory
+// statement. The client puts the statement itself at the start of the message; this route
+// writes what follows it: "merge" (the professor's ordinary feedback, in ECF order),
+// "standalone" (no ordinary feedback was given) or "append" (after the student's feedback).
 
 type FeedbackWriteRequestBody = {
   scenario?: FeedbackScenario;
-  feedbackType?: FeedbackType;
+  // "ecf": a separate professor message about the error carried forward.
+  feedbackType?: FeedbackType | "ecf";
   speaker?: CommentSpeaker;
-  // Template with code-fillable slots already filled, and the slots left for the LLM.
-  template?: string;
+  // Template with code-fillable slots already filled (null for an ECF message), and the
+  // bracketed parts left for the LLM.
+  template?: string | null;
   placeholders?: string[];
-  // Figma example response, as a style reference. exampleFor names the criterion it was
-  // written for when that is not this one.
+  // This criterion's example exchange, as a style reference. "illustrative" examples are for
+  // a hypothetical problem whose numbers don't match this solution.
   example?: string | null;
-  exampleFor?: string | null;
+  exampleSource?: string | null;
+  ecfMode?: "merge" | "standalone" | "append" | null;
+  // The discussion so far (most recent last).
+  history?: { role: string; text: string }[];
   studentName?: string;
   question?: string;
   answerText?: string;
@@ -35,14 +51,15 @@ type FeedbackWriteRequestBody = {
   userStatus?: "pass" | "fail" | null;
   expectedStatus?: "pass" | "fail" | null;
   feedback?: string;
+  // The answer key flags this step as an error carried forward.
+  ecf?: boolean;
   // The TA's explanation, for Sufficient / Insufficient feedback to respond to.
   taMessage?: string;
 };
 
-const upper = (status: string | null | undefined) => (status ?? "?").toUpperCase();
+const title = (status: string | null | undefined) =>
+  status === "pass" ? "Pass" : status === "fail" ? "Fail" : "?";
 
-// Used when the LLM is unavailable: a plain line built from the answer key, so the TA
-// still gets the substance of the feedback.
 // Where the criterion actually goes, said to the TA after a wrong placement.
 function belongsOn(body: FeedbackWriteRequestBody): string {
   const label = `"${body.criterionLabel ?? "this criterion"}"`;
@@ -51,40 +68,51 @@ function belongsOn(body: FeedbackWriteRequestBody): string {
     : `${label} belongs on step ${body.expectedStep}.`;
 }
 
+// The closing judgment of an ECF message: confirm a correct mark, or state the correct one.
+function ecfJudgment(body: FeedbackWriteRequestBody): string {
+  return body.userStatus != null && body.userStatus === body.expectedStatus
+    ? `Your ${title(body.userStatus)} decision is correct.`
+    : `It should be marked ${title(body.expectedStatus)}.`;
+}
+
+// Used when the LLM is unavailable: a plain message built from the answer key, so the TA
+// still gets the substance of the feedback. (For ECF the client adds the statement before it.)
 function buildFallback(body: FeedbackWriteRequestBody): string {
-  const label = `"${body.criterionLabel ?? "this criterion"}"`;
-  const group = body.scenario?.[0];
+  const scenario = body.scenario ?? "";
+  const group = scenario[0];
   const reason = body.feedback ?? "";
   const step = body.placedStep ?? "?";
 
   const applicable = body.placedStepCriteria?.length
     ? `The applicable criterion for step ${step} is ${body.placedStepCriteria.map((c) => `"${c}"`).join(" and ")}.`
     : `None of the rubric criteria applies to step ${step}.`;
-  const verdict = (status: string | null | undefined) =>
-    `Therefore, step ${step} ${status === "pass" ? "meets" : "does not meet"} the criterion.`;
 
   switch (body.feedbackType) {
+    case "ecf":
+      return `${reason}\n\n${ecfJudgment(body)}`;
     case "probe":
       if (group === "1") return `What about Step ${step} makes you think the selected criterion applies?`;
-      if (group === "2") return `What in the student's step ${step} shows it meets ${label}?`;
-      return `Where did I go wrong on ${label}?`;
+      if (group === "2") return `What in the student's work in Step ${step} shows that the criterion is satisfied?`;
+      return `Where did I go wrong in Step ${step}?`;
     case "sufficient":
-      if (body.scenario === "1a") return `Exactly! ${reason}`;
-      if (group === "1") return `Exactly! You've recognized why your original criterion selection was incorrect.\n\n${applicable}`;
-      if (body.scenario === "3a") return `Oh, I see! ${reason}`;
-      if (body.scenario === "3b") return `Oh, I see! ${reason} Can you change my mark to 'pass'?`;
-      return `Exactly! ${reason}\n\n${verdict(body.expectedStatus)}`;
+      if (scenario === "1a" || scenario === "2a") return `Exactly! ${reason}`;
+      if (scenario === "1b") return `Exactly! You've recognized why your original criterion selection was incorrect.\n\n${applicable}`;
+      if (scenario === "2b") return `Exactly! ${reason}\n\nTherefore, the step should be marked Fail.`;
+      if (scenario === "3a") return `Oh, I see! ${reason}`;
+      return `Oh, I see! ${reason}\n\nMy work should therefore be marked Pass.`;
     case "insufficient":
-      if (body.scenario === "1a") return `Your criterion selection is correct.\n\n${reason}`;
-      if (group === "1") return `Take another look at what step ${step} does and which criterion evaluates that.`;
-      if (body.scenario === "2a") return `Your Pass decision is correct.\n\n${reason}`;
-      if (body.scenario === "3a") return `Your Fail decision is correct.\n\n${reason}`;
-      return `${reason}\n\n${verdict(body.expectedStatus)}`;
-    case "ecf_recognized":
-      return `Good observation! ${body.studentName ?? "The student"} carries an earlier error forward here.\n\nHowever, the result is still wrong for the original problem: ${reason}\n\n${verdict("fail")}`;
+      if (scenario === "1a") return `Your criterion selection is correct.\n\n${reason}`;
+      if (scenario === "1b")
+        return body.placedStepCriteria?.length
+          ? `Step ${step} does something different from what the selected criterion evaluates.\n\nLook at what this step does, and find the criterion that evaluates that.`
+          : `Step ${step} does something different from what the selected criterion evaluates.\n\nCheck whether any rubric criterion evaluates what this step does.`;
+      if (scenario === "2a") return `Your Pass decision is correct.\n\n${reason}`;
+      if (scenario === "2b") return `The work in Step ${step} doesn't meet everything the criterion requires.\n\nCompare the step with the criterion again.`;
+      if (scenario === "3a") return `Your Fail decision is correct.\n\n${reason}`;
+      return `${reason}\n\nTherefore, Step ${step} meets the criterion.`;
     case "insufficient_2nd":
       if (group === "1") return `${applicable}\n\n${belongsOn(body)}`;
-      return `Step ${step} should be marked ${body.expectedStatus === "pass" ? "Pass" : "Fail"}.\n\n${reason}`;
+      return `Step ${step} should be marked ${title(body.expectedStatus)}.\n\n${reason}`;
     default:
       return reason || "Okay.";
   }
@@ -103,44 +131,113 @@ function describeContext(body: FeedbackWriteRequestBody): string {
         : `"${label}" belongs on step ${body.expectedStep} ("${body.expectedStepText ?? ""}").`;
     return `The TA selected the criterion "${label}" for ${placed}. ${where} ${onStep}`;
   }
-  return `The criterion "${label}" is on ${placed}. The TA marked it ${upper(body.userStatus)}; the correct mark is ${upper(body.expectedStatus)}.`;
+  const marked = `The criterion "${label}" is on ${placed}. The TA marked it ${title(body.userStatus).toUpperCase()}; the correct mark is ${title(body.expectedStatus).toUpperCase()}.`;
+  return body.ecf
+    ? `${marked}\nThis step carries forward an error from an earlier step (ECF). ${ECF.evaluationRule}`
+    : marked;
+}
+
+const bulletList = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
+
+// The flow's flexible word targets for the whole displayed message, by template type.
+const WORD_TARGETS: Partial<Record<FeedbackType, string>> = {
+  probe: "10–15",
+  sufficient: "15–30",
+  insufficient: "25–40",
+  insufficient_2nd: "30–45",
+};
+
+// What the professor writes after the mandatory ECF statement, which the client adds.
+function ecfInstructions(body: FeedbackWriteRequestBody): string {
+  const intro = `The message opens with this mandatory statement, which is added for you: "${ECF.statement}"\nDon't write it, paraphrase it or repeat the ECF principle. Write only what follows it.`;
+  const rules = bulletList(ECF.compositionRules);
+  if (body.ecfMode === "merge") {
+    return `${intro}
+For this message the ECF order replaces the template's judgment-first order: acknowledge correct reasoning in the TA's explanation if present, cite concise evidence from this step, and end with the judgment or guidance the template gives (move a sentence like "Your Pass decision is correct." to the end). Keep the template's instructional content and how much of the answer it reveals.
+Your part should be about 10–25 words, so the whole message stays near 40–55 words.
+
+ECF rules:
+${rules}`;
+  }
+  const after =
+    body.ecfMode === "append"
+      ? `This is a separate message from you, the professor, right after ${body.studentName ?? "the student"}'s own reply in the discussion below. Don't repeat evidence that reply already gave.`
+      : "No other feedback was given on this grading action, so this message stands on its own.";
+  return `${intro}
+${after}
+Then: acknowledge correct reasoning in the TA's explanation if there is one, briefly cite the mathematical evidence in this step, and end with this judgment: "${ecfJudgment(body)}"
+Your part should be about 10–25 words, so the whole message stays near 40–55 words. No question.
+
+ECF rules:
+${rules}
+
+Example of a whole ECF message (the statement, then the part you write), for style only:
+${body.userStatus === body.expectedStatus ? ECF.standaloneExample : ECF.correctionExample}`;
 }
 
 function buildPrompt(body: FeedbackWriteRequestBody): string {
   const studentName = body.studentName || "the AI student";
-  const persona =
-    body.speaker === "student"
-      ? `You are role-playing as ${studentName}, an AI student in a calculus tutoring exercise. A teaching assistant (TA) is grading your solution against a rubric, one criterion at a time.`
-      : `You are role-playing as a calculus professor supervising a teaching assistant (TA) who is grading ${studentName}'s solution against a rubric, one criterion at a time.`;
+  const isStudent = body.speaker === "student" && body.feedbackType !== "ecf";
+  const persona = isStudent
+    ? `You are role-playing as ${studentName}, an AI student in a calculus tutoring exercise. A teaching assistant (TA) is grading your solution against a rubric, one criterion at a time. Speak about your own work in the first person.`
+    : `You are role-playing as Prof. Phoenix, a calculus professor supervising a teaching assistant (TA) who is grading ${studentName}'s solution against a rubric, one criterion at a time. "You" is always the TA: call the solution's author ${studentName} (e.g. "${studentName} correctly solves ..."), never "you".`;
 
   // A probe is the same whether the TA was right or wrong, so it must not hint either way:
   // the model only sees the criterion, never the answer key.
   if (body.feedbackType === "probe") {
     return `${persona}
 
-Fill in this message template:
+Fill in this question template:
 ${body.template}
 
 Rules:
 - Keep every word outside the square brackets exactly as written.
-- Replace [criterion] with a short verb phrase for the rubric criterion "${body.criterionLabel ?? ""}" (e.g. "computes the derivative"). Replace [criterion action] with the same phrase in the past tense (e.g. "computed the derivative").
-- Output only the finished message, with no square brackets left.`;
+- Replace [mathematical action evaluated by the criterion] with a short verb phrase in the infinitive for the rubric criterion "${body.criterionLabel ?? ""}" (e.g. "find the critical value").
+- Output only the finished question, with no square brackets left.`;
   }
 
   // 1b Insufficient points the TA at the right criterion without naming it. A step may have
   // none (e.g. Bea's last step), and then there is no criterion to look for.
   const stepHasCriterion = (body.placedStepCriteria?.length ?? 0) > 0;
-  const noReveal =
-    body.scenario === "1b" && body.feedbackType === "insufficient"
-      ? stepHasCriterion
-        ? "\n- Don't quote the label of the criterion that applies, and don't say which step the selected criterion belongs on: describe the mathematical action so the TA can find it."
-        : `\n- No rubric criterion applies to step ${body.placedStep ?? "?"} ("${body.placedStepText ?? ""}"). Describe only what that step itself does, not what earlier steps do. Replace the last sentence ("Look for a criterion that evaluates ...") with "Check whether any rubric criterion evaluates [what the step does]." so the TA isn't sent looking for a criterion that isn't there, and don't say outright that none applies.`
-      : "";
+  const overrides: string[] = [];
+  if (body.scenario === "1b" && body.feedbackType === "insufficient") {
+    overrides.push(
+      stepHasCriterion
+        ? "Don't quote the label of the criterion that applies, and don't say which step the selected criterion belongs on: describe the mathematical action so the TA can find it."
+        : `No rubric criterion applies to step ${body.placedStep ?? "?"} ("${body.placedStepText ?? ""}"). Describe only what that step itself does, not what earlier steps do. For the last part, guide the TA to check whether any rubric criterion evaluates what the step does, so they aren't sent looking for a criterion that isn't there; don't say outright that none applies.`
+    );
+  }
   // 1b Sufficient ends by naming the applicable criterion, which a step may not have.
-  const noCriterion =
-    body.scenario === "1b" && body.feedbackType === "sufficient"
-      ? "\n- Fill [correct criterion] with the exact label of the criterion that applies to the step. If no criterion applies, replace the whole last sentence with \"Therefore, none of the rubric criteria applies to this step.\""
-      : "";
+  if (body.scenario === "1b" && body.feedbackType === "sufficient") {
+    overrides.push(
+      "Fill [correct criterion] with the exact label of the criterion that applies to the step. If no criterion applies, replace the whole last sentence with \"Therefore, none of the rubric criteria applies to this step.\""
+    );
+  }
+
+  const history = (body.history ?? [])
+    .map((m) => `${m.role === "user" ? "TA" : m.role === "student" ? studentName : "Prof. Phoenix"}: ${m.text}`)
+    .join("\n");
+
+  const task =
+    body.feedbackType === "ecf"
+      ? ecfInstructions(body)
+      : `Fill in this message template:
+${body.template}
+${
+  body.example
+    ? `\nExample exchange (the TA's answer, then the feedback) for this template, for style only${body.exampleSource === "illustrative" ? " — it is about a hypothetical problem, so never copy its numbers, steps or conclusions" : " — its student, step numbers and math may not match this solution"}:\n${body.example}\n`
+    : ""
+}
+Template rules:
+- Keep the fixed sentences outside the square brackets (e.g. "Your Pass decision is correct.", "Therefore, the step should be marked Fail.").
+- Most bracketed parts are instructions: write what they ask for, grounded in the solution, the answer key and the TA's explanation. Drop an optional one ("if present", "if applicable") that doesn't apply, with its blank line, and never write that there is nothing to address.
+- Keep the template's paragraph breaks (a blank line between paragraphs).${
+          body.ecfMode !== "merge" && body.feedbackType && WORD_TARGETS[body.feedbackType as FeedbackType]
+            ? `\n- Aim for ${WORD_TARGETS[body.feedbackType as FeedbackType]} words in total. Don't restate the TA's explanation back to them.`
+            : ""
+        }${overrides.length ? `\n${bulletList(overrides)}` : ""}${
+          body.ecfMode === "merge" ? `\n\n${ecfInstructions(body)}` : ""
+        }`;
 
   return `${persona}
 
@@ -154,22 +251,13 @@ ${describeContext(body)}
 
 Answer key reasoning for this criterion, for your understanding only (don't quote it verbatim):
 "${body.feedback || "(none)"}"
+${history ? `\nThe discussion so far:\n${history}\n` : ""}
+${task}
 
-Fill in this message template:
-${body.template}
-${
-    body.example
-      ? `\nExample of a finished message${body.exampleFor ? ` for a different criterion ("${body.exampleFor}")` : " for this criterion"}, for style only (its student, step numbers and math may not match this solution):\n${body.example}\n`
-      : ""
-  }
-Rules:
-- Keep every word outside the square brackets exactly as written.
-- Replace each bracketed part with content grounded in the solution and the answer key above. Don't invent math facts.
-- Speak to the TA directly as "you" (e.g. "Your explanation ..."), never as "the TA".
-- Some bracketed parts are instructions (e.g. "[Address any identifiable misconception in the TA's explanation.]", "[If an error is carried forward, ...]"). Follow them using the TA's message and the answer key; if they don't apply, drop them entirely, along with the blank line around them (never write that there is nothing to address).
-- Keep the template's line breaks. Inside a bracketed part you may use short "- " bullet lines or a worked line of math on its own line, as the example does. Write math as plain text (e.g. A′(x) = 100 − 4x), not LaTeX.
-- An error carried forward (ECF) is when a step's own procedure is correct but starts from a wrong earlier result. When the answer key shows one, say which earlier step the error comes from and that this step's procedure is otherwise correct.
-- [criterion] is the rubric criterion "${body.criterionLabel ?? ""}"; phrase it to fit the sentence.${noReveal}${noCriterion}
+Rules for every message:
+${bulletList(GLOBAL_INSTRUCTIONS)}
+- Don't repeat an earlier message from the discussion; say only what is new.
+- Write math as plain text (e.g. A′(x) = 100 − 4x), not LaTeX.
 - Output only the finished message, with no square brackets left. Never break character or mention being an AI.`;
 }
 

@@ -340,6 +340,24 @@ export default function ModuleEditor({ module, onChange }: ModuleEditorProps) {
                       />
                       Pass
                     </label>
+                    <label
+                      className="flex items-center gap-2 text-xs font-semibold text-stone-600"
+                      title="The step carries forward an earlier error: it is graded on its own, and Prof. Phoenix addresses that in feedback"
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-lime-600"
+                        checked={fit.ecf === true}
+                        onChange={(event) => {
+                          // Kept off the key unless set.
+                          const next: RubricFitItem = { ...fit };
+                          if (event.target.checked) next.ecf = true;
+                          else delete next.ecf;
+                          updateFit(answerIndex, criterionId, next);
+                        }}
+                      />
+                      Error carried forward
+                    </label>
                   </div>
                   <label className="block space-y-1.5">
                     <span className="text-xs font-semibold text-stone-600">

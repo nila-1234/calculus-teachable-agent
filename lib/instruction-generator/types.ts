@@ -79,6 +79,8 @@ export type RubricFitItem = {
   // null: no step of the answer addresses the criterion (always pass: false).
   step: number | null;
   feedback: string;
+  // The step carries forward an earlier error: graded on its own, and addressed in feedback.
+  ecf?: boolean;
 };
 
 export type FinalAiAnswer = {

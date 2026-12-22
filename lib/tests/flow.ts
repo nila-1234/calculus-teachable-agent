@@ -974,13 +974,16 @@ function keyVerdict(d: LogDoc): GradeVerdict | null {
   const loggedStep = typeof data.expected_step === "number" ? data.expected_step : null;
   const expectedStep = loggedStep ?? (fit ? fit.step : null);
   const hasExpectedStep = loggedStep != null || fit != null;
-  const expectedStatus: "pass" | "fail" | null = fit
-    ? fit.pass
-      ? "pass"
-      : "fail"
-    : data.expected_status === "pass" || data.expected_status === "fail"
+  // Same for the status: the logged one is what the TA was graded against (Charlie's step 3
+  // changed from Fail to Pass when ECF steps began to be graded on their own).
+  const expectedStatus: "pass" | "fail" | null =
+    data.expected_status === "pass" || data.expected_status === "fail"
       ? data.expected_status
-      : null;
+      : fit
+        ? fit.pass
+          ? "pass"
+          : "fail"
+        : null;
   if (placedStep == null || !hasExpectedStep) return null;
 
   return {

@@ -210,14 +210,16 @@
           "feedback": "The derivative is wrong: the derivative of −2x² is −4x, not −2x."
         },
         "critical-value": {
-          "pass": false,
+          "pass": true,
           "step": 3,
-          "feedback": "Because the derivative is wrong, the critical value x = 50 is incorrect (it should be x = 25)."
+          "ecf": true,
+          "feedback": "Step 3 correctly solves 100 − 2x = 0 to get x = 50. The equation comes from the wrong derivative in step 2, an error carried forward, so judged on its own this step passes."
         },
         "dimensions-area": {
           "pass": true,
           "step": 5,
-          "feedback": "From the (incorrect) x = 50, y = 0 and the area A = 0 are computed correctly from that value."
+          "feedback": "From the (incorrect) x = 50, y = 0 and the area A = 0 are computed correctly from that value.",
+          "ecf": true
         },
         "maximum-justification": {
           "pass": true,
@@ -227,7 +229,8 @@
         "requirement-check": {
           "pass": true,
           "step": 6,
-          "feedback": "The area is compared against the 1,500 m² requirement, concluding the fencing is not enough."
+          "feedback": "The area is compared against the 1,500 m² requirement, concluding the fencing is not enough.",
+          "ecf": true
         }
       }
     }

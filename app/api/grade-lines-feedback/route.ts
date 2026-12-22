@@ -10,6 +10,8 @@ type RubricFitItem = {
   // null: no step addresses the criterion, so any placement is wrong.
   step: number | null;
   feedback: string;
+  // The step carries forward an earlier error (see lib/scenarios/types.ts).
+  ecf?: boolean;
 };
 
 type RubricFit = Record<string, RubricFitItem>;
@@ -96,6 +98,7 @@ export async function POST(req: Request) {
         statusCorrect,
         correct,
         feedback: expected.feedback,
+        ecf: expected.ecf === true,
       };
     });
 
