@@ -1,7 +1,7 @@
 "use client";
 
 import { TAG, decisionButton } from "@/lib/ui-colors";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -806,8 +806,8 @@ export default function LineRubricPanel({
                           const isStatusMistake = isRemark && !canDiscuss;
 
                           return (
+                            <Fragment key={criterion.id}>
                             <div
-                              key={criterion.id}
                               draggable={
                                 !dropdown && !isGrading && !lockedByOther && !placementLocked
                               }
@@ -927,10 +927,14 @@ export default function LineRubricPanel({
                                 </div>
                               ) : null}
 
+                            </div>
+
+                            {/* Comments sit under the card, apart from it: they're about the
+                                call on this step, not part of the rubric item. */}
                               {flowBubbles.map((bubble) => (
                                 <div
-                                  key={bubble.kind}
-                                  className={`ml-5 flex items-start gap-2 rounded-xl px-3.5 py-3 text-xs shadow-sm ${SPEAKER_STYLES[bubble.speaker].bubble} ${bubble.resolved ? "opacity-50" : ""}`}
+                                  key={`${criterion.id}::${bubble.kind}`}
+                                  className={`flex items-start gap-2 rounded-xl px-3.5 py-3 text-xs shadow-sm ${SPEAKER_STYLES[bubble.speaker].bubble} ${bubble.resolved ? "opacity-50" : ""}`}
                                 >
                                   <div className="flex-1">
                                     <span className="font-semibold">{speakerName(bubble.speaker)}</span>{" "}
@@ -963,7 +967,7 @@ export default function LineRubricPanel({
                                     return (
                                       <div
                                         key={key}
-                                        className={`ml-5 flex items-start gap-2 rounded-xl px-3.5 py-3 text-xs shadow-sm ${style.bubble}`}
+                                        className={`flex items-start gap-2 rounded-xl px-3.5 py-3 text-xs shadow-sm ${style.bubble}`}
                                       >
                                         {comment.pending ? (
                                           <UpdateIcon className="mt-0.5 shrink-0 animate-spin text-stone-400" />
@@ -993,7 +997,7 @@ export default function LineRubricPanel({
                                     );
                                   })
                               )}
-                            </div>
+                            </Fragment>
                           );
                         })}
                       </div>
