@@ -65,6 +65,21 @@ const commentKey = (criterionId: string, kind: CommentKind) => `${criterionId}::
 const stepTextOf = (answer: FinalAiAnswer, step: number | null) =>
   step != null ? answer.steps[step - 1] ?? "" : "";
 
+// Mode 3: the answer key's reasoning for a placement discussion, built from where criteria go
+// and never from whether the work passes (the criterion's own feedback is about its mark).
+const placementReasoning = (item: StepCriterionFeedback, placedStepCriteria: string[]) => {
+  const label = `"${item.criterion}"`;
+  const step = item.placedStep ?? "?";
+  if (item.placedStep != null && item.placedStep === item.expectedStep) {
+    return `Step ${step} is the step that ${label} evaluates.`;
+  }
+  // Where the criterion does go is left out: 1b feedback mustn't reveal it (the prompt still
+  // says where, for the LLM's understanding).
+  return placedStepCriteria.length
+    ? `Step ${step} is what ${placedStepCriteria.map((c) => `"${c}"`).join(" and ")} evaluate${placedStepCriteria.length === 1 ? "s" : ""}, not ${label}.`
+    : `No rubric criterion evaluates step ${step}, so ${label} doesn't apply to it.`;
+};
+
 /**
  * The Apply Rubric activity: drag each rubric criterion onto the step of an AI
  * student's answer it applies to, mark it pass/fail, and discuss each call with
@@ -480,27 +495,48 @@ export default function GradeLinesActivity({
   };
 
   // Mode 3: the request fields both feedback routes share — the solution, the criterion, and
-  // the grading result being discussed.
-  const feedbackContext = (answer: FinalAiAnswer, item: StepCriterionFeedback) => ({
-    studentName: answer.label,
-    question,
-    answerText: answer.steps.join("\n\n"),
-    criterionLabel: item.criterion,
-    placedStep: item.placedStep,
-    placedStepText: stepTextOf(answer, item.placedStep),
-    expectedStep: item.expectedStep,
-    expectedStepText: stepTextOf(answer, item.expectedStep),
+  // the grading result being discussed. `placement`: the discussion is about which step the
+  // criterion goes on, so the Pass/Fail side of the answer key (the mark, its reasoning, ECF)
+  // is left out; otherwise the LLM judges the mark instead of the placement.
+  const feedbackContext = (
+    answer: FinalAiAnswer,
+    item: StepCriterionFeedback,
+    placement: boolean
+  ) => {
     // The criteria whose answer-key step is the one the criterion was put on: what criterion
     // association feedback (1b, 1c) names as applicable there. Often none (e.g. step 1).
-    placedStepCriteria: rubric
+    const placedStepCriteria = rubric
       .filter((criterion) => answer.rubricFit?.[criterion.id]?.step === item.placedStep)
-      .map((criterion) => criterion.label),
-    userStatus: item.status,
-    expectedStatus: item.expectedStatus,
-    feedback: item.feedback,
-    // The step carries forward an earlier error (answer key), graded on its own.
-    ecf: item.ecf === true,
-  });
+      .map((criterion) => criterion.label);
+    const shared = {
+      studentName: answer.label,
+      question,
+      answerText: answer.steps.join("\n\n"),
+      criterionLabel: item.criterion,
+      placedStep: item.placedStep,
+      placedStepText: stepTextOf(answer, item.placedStep),
+      expectedStep: item.expectedStep,
+      expectedStepText: stepTextOf(answer, item.expectedStep),
+      placedStepCriteria,
+    };
+    if (placement) {
+      return {
+        ...shared,
+        userStatus: null,
+        expectedStatus: null,
+        feedback: placementReasoning(item, placedStepCriteria),
+        ecf: false,
+      };
+    }
+    return {
+      ...shared,
+      userStatus: item.status,
+      expectedStatus: item.expectedStatus,
+      feedback: item.feedback,
+      // The step carries forward an earlier error (answer key), graded on its own.
+      ecf: item.ecf === true,
+    };
+  };
 
   // Mode 3: the professor's ECF message always opens with the mandatory statement, verbatim and
   // once, so code puts it there rather than trusting the LLM to.
@@ -529,7 +565,7 @@ export default function GradeLinesActivity({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...feedbackContext(answer, item),
+          ...feedbackContext(answer, item, scenario.startsWith("1")),
           scenario,
           feedbackType,
           speaker: fb?.speaker ?? ECF.speaker,
@@ -568,7 +604,7 @@ export default function GradeLinesActivity({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...feedbackContext(answer, item),
+          ...feedbackContext(answer, item, kind === "placement"),
           action: kind === "placement" ? "placement" : item.status,
           scenario,
           correct,

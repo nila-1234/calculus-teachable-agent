@@ -137,6 +137,13 @@ function describeContext(body: FeedbackWriteRequestBody): string {
     : marked;
 }
 
+// Examples of a template's fixed sentences, from its own group: a placement template has none
+// of the Pass/Fail ones, and naming them made the LLM add them to placement feedback.
+const fixedSentenceExamples = (scenario: FeedbackScenario | undefined) =>
+  scenario?.startsWith("1")
+    ? ' (e.g. "Your criterion selection is correct.")'
+    : ' (e.g. "Your Pass decision is correct.", "Therefore, the step should be marked Fail.")';
+
 const bulletList = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
 
 // The flow's flexible word targets for the whole displayed message, by template type.
@@ -214,6 +221,14 @@ Rules:
     );
   }
 
+  // Placement feedback is only about which criterion fits the step. Without this the LLM
+  // drifts into the Pass/Fail templates' sentences and judges the work instead.
+  if (body.scenario?.startsWith("1")) {
+    overrides.push(
+      "This discussion is only about which rubric criterion fits the step, not about whether the work is right. Never mention Pass, Fail, marking, a decision being correct, or an error carried forward, and don't say whether the work in any step is correct or wrong: describe only what the step does."
+    );
+  }
+
   const history = (body.history ?? [])
     .map((m) => `${m.role === "user" ? "TA" : m.role === "student" ? studentName : "Prof. Phoenix"}: ${m.text}`)
     .join("\n");
@@ -229,7 +244,7 @@ ${
     : ""
 }
 Template rules:
-- Keep the fixed sentences outside the square brackets (e.g. "Your Pass decision is correct.", "Therefore, the step should be marked Fail.").
+- Keep the fixed sentences outside the square brackets${fixedSentenceExamples(body.scenario)}.
 - Most bracketed parts are instructions: write what they ask for, grounded in the solution, the answer key and the TA's explanation. Drop an optional one ("if present", "if applicable") that doesn't apply, with its blank line, and never write that there is nothing to address.
 - Keep the template's paragraph breaks (a blank line between paragraphs).${
           body.ecfMode !== "merge" && body.feedbackType && WORD_TARGETS[body.feedbackType as FeedbackType]
