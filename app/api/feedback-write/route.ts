@@ -60,14 +60,6 @@ type FeedbackWriteRequestBody = {
 const title = (status: string | null | undefined) =>
   status === "pass" ? "Pass" : status === "fail" ? "Fail" : "?";
 
-// Where the criterion actually goes, said to the TA after a wrong placement.
-function belongsOn(body: FeedbackWriteRequestBody): string {
-  const label = `"${body.criterionLabel ?? "this criterion"}"`;
-  return body.expectedStep == null
-    ? `No step of ${body.studentName ?? "the student"}'s work addresses ${label}, so leave it unselected.`
-    : `${label} belongs on step ${body.expectedStep}.`;
-}
-
 // The closing judgment of an ECF message: confirm a correct mark, or state the correct one.
 function ecfJudgment(body: FeedbackWriteRequestBody): string {
   return body.userStatus != null && body.userStatus === body.expectedStatus
@@ -111,7 +103,8 @@ function buildFallback(body: FeedbackWriteRequestBody): string {
       if (scenario === "3a") return `Your Fail decision is correct.\n\n${reason}`;
       return `${reason}\n\nTherefore, Step ${step} meets the criterion.`;
     case "insufficient_2nd":
-      if (group === "1") return `${applicable}\n\n${belongsOn(body)}`;
+      if (group === "1")
+        return `Step ${step} does something different from what the selected criterion evaluates.\n\n${applicable}`;
       return `Step ${step} should be marked ${title(body.expectedStatus)}.\n\n${reason}`;
     default:
       return reason || "Okay.";
@@ -125,11 +118,13 @@ function describeContext(body: FeedbackWriteRequestBody): string {
     const onStep = body.placedStepCriteria?.length
       ? `The rubric criteria that apply to step ${body.placedStep ?? "?"}: ${body.placedStepCriteria.map((c) => `"${c}"`).join(", ")}.`
       : `No rubric criterion applies to step ${body.placedStep ?? "?"}.`;
-    const where =
-      body.expectedStep == null
-        ? `No step of the solution addresses "${label}"; it should be left unselected.`
-        : `"${label}" belongs on step ${body.expectedStep} ("${body.expectedStepText ?? ""}").`;
-    return `The TA selected the criterion "${label}" for ${placed}. ${where} ${onStep}`;
+    // Where the selected criterion does belong is left out: no placement feedback may say it,
+    // and the LLM repeats whatever it is told.
+    const fits =
+      body.placedStep != null && body.placedStep === body.expectedStep
+        ? "That is the right step for it."
+        : "That is not the right step for it.";
+    return `The TA selected the criterion "${label}" for ${placed}. ${fits} ${onStep}`;
   }
   const marked = `The criterion "${label}" is on ${placed}. The TA marked it ${title(body.userStatus).toUpperCase()}; the correct mark is ${title(body.expectedStatus).toUpperCase()}.`;
   return body.ecf
@@ -225,7 +220,8 @@ Rules:
   // drifts into the Pass/Fail templates' sentences and judges the work instead.
   if (body.scenario?.startsWith("1")) {
     overrides.push(
-      "This discussion is only about which rubric criterion fits the step, not about whether the work is right. Never mention Pass, Fail, marking, a decision being correct, or an error carried forward, and don't say whether the work in any step is correct or wrong: describe only what the step does."
+      "This discussion is only about which rubric criterion fits the step, not about whether the work is right. Never mention Pass, Fail, marking, a decision being correct, or an error carried forward, and don't say whether the work in any step is correct or wrong: describe only what the step does.",
+      "Never say or hint which step the selected criterion does apply to, or whether it applies to any step: the TA has to find that themselves. Talk only about the step it was placed on."
     );
   }
 
