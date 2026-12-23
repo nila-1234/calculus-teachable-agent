@@ -207,7 +207,7 @@ export default function DiscussionPanel({
                 handleSubmit(e);
               }
             }}
-            placeholder={inputDisabledReason ?? `Reply to ${counterpartLabel}...`}
+            placeholder={inputDisabledReason != null ? "" : `Reply to ${counterpartLabel}...`}
             rows={1}
             disabled={inputDisabled}
             className="min-h-[40px] flex-1 resize-none rounded-lg border-2 border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 placeholder:text-stone-400 transition-colors focus:outline-none focus:border-lime-600 focus:ring-4 focus:ring-lime-50 disabled:bg-stone-50 disabled:opacity-60"

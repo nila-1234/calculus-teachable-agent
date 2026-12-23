@@ -43,3 +43,8 @@ next-env.d.ts
 
 # study data exports
 /exports
+.claude/settings.json
+.claude/skills/commit/SKILL.md
+professor-feedback-plan.md
+docs/discussion-mode.md
+grade-lines-redesign

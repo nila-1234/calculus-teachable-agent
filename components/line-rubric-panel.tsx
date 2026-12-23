@@ -1,7 +1,7 @@
 "use client";
 
 import { TAG, decisionButton } from "@/lib/ui-colors";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -265,6 +265,41 @@ export default function LineRubricPanel({
   onConfirm,
 }: LineRubricPanelProps) {
   const [dragCriterionId, setDragCriterionId] = useState<string | null>(null);
+  // Browsers ignore the wheel during a native drag and their own edge scroll is slow,
+  // so scroll the page ourselves, faster the closer the pointer is to the edge.
+  useEffect(() => {
+    if (dragCriterionId == null) return;
+    const EDGE = 100; // px from the top/bottom of the window where scrolling starts
+    const MAX_SPEED = 24; // px per frame at the very edge
+    let pointerY: number | null = null;
+    let frame = 0;
+    const onDragOver = (e: DragEvent) => {
+      pointerY = e.clientY;
+    };
+    const stop = () => {
+      pointerY = null;
+    };
+    const tick = () => {
+      if (pointerY != null) {
+        const h = window.innerHeight;
+        let dy = 0;
+        if (pointerY < EDGE) dy = -MAX_SPEED * ((EDGE - pointerY) / EDGE);
+        else if (pointerY > h - EDGE) dy = MAX_SPEED * ((pointerY - (h - EDGE)) / EDGE);
+        if (dy !== 0) window.scrollBy(0, dy);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    document.addEventListener("dragover", onDragOver);
+    document.addEventListener("drop", stop);
+    document.addEventListener("dragend", stop);
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("dragover", onDragOver);
+      document.removeEventListener("drop", stop);
+      document.removeEventListener("dragend", stop);
+    };
+  }, [dragCriterionId]);
   const [dragOverStep, setDragOverStep] = useState<number | null>(null);
   const [dragOverBank, setDragOverBank] = useState(false);
   // A discussion the TA reopened from its card.
