@@ -39,7 +39,13 @@ export type FlowThread = {
   pending: boolean;
   // Who the TA is talking to. Placement is always the professor; pass/fail depends on the mark.
   speaker: CommentSpeaker;
+  // The step (0-based) the criterion is on for the current turn. New messages are tagged with it.
+  stepIndex?: number;
 };
+
+// The part of a thread said while the criterion sat on a given step.
+const messagesOnStep = (thread: FlowThread, stepIndex: number) =>
+  thread.messages.filter((message) => (message.stepIndex ?? thread.stepIndex) === stepIndex);
 
 type FlowKind = "placement" | "status";
 
@@ -306,6 +312,8 @@ export default function LineRubricPanel({
   const [activeDiscussion, setActiveDiscussion] = useState<{
     criterionId: string;
     kind: FlowKind;
+    // Set to read back a discussion left on an earlier step (the criterion has since moved).
+    pastStepIndex?: number;
   } | null>(null);
   // Keyed by `${answerId}::${criterionId}::${kind}`: how many messages the TA had seen
   // when they last closed that discussion. New messages past this reopen it by themselves.
@@ -459,10 +467,12 @@ export default function LineRubricPanel({
           (["status", "placement"] as const).map((kind) => ({ criterionId: criterion.id, kind }))
         )
         .find(({ criterionId, kind }) => needsAttention(kind, criterionId)) ?? null;
-  const openDiscussion = activeDiscussion ?? autoOpen;
+  const openDiscussion: typeof activeDiscussion = activeDiscussion ?? autoOpen;
   const openThread = openDiscussion
     ? currentFlowThreads[openDiscussion.kind][openDiscussion.criterionId]
     : undefined;
+  // Reading back a discussion from an earlier step: nothing to answer there.
+  const isPastDiscussion = openDiscussion?.pastStepIndex != null;
 
   const closeDiscussion = () => {
     if (openDiscussion) {
@@ -782,7 +792,7 @@ export default function LineRubricPanel({
                           // on the card with a way back into the conversation.
                           const flowBubbles = (["placement", "status"] as const).flatMap((kind) => {
                             const thread = currentFlowThreads[kind][criterion.id];
-                            const last = [...(thread?.messages ?? [])]
+                            const last = [...(thread ? messagesOnStep(thread, stepIndex) : [])]
                               .reverse()
                               .find((message) => message.role !== "user");
                             return canDiscuss && thread && last
@@ -1002,6 +1012,47 @@ export default function LineRubricPanel({
                         })}
                       </div>
                     ) : null}
+
+                    {/* Discussions held on this step about a criterion that has since moved
+                        off it stay here, where they happened. Still openable on a dimmed step. */}
+                    {canDiscuss
+                      ? rubric
+                          .filter((criterion) => currentPlacements[criterion.id]?.stepIndex !== stepIndex)
+                          .flatMap((criterion) =>
+                            (["placement", "status"] as const).flatMap((kind) => {
+                              const thread = currentFlowThreads[kind][criterion.id];
+                              const said = thread
+                                ? messagesOnStep(thread, stepIndex).filter((m) => m.role !== "user")
+                                : [];
+                              return thread && said.length > 0 ? [{ criterion, kind, thread }] : [];
+                            })
+                          )
+                          .map(({ criterion, kind, thread }) => (
+                            <div
+                              key={`${criterion.id}::${kind}`}
+                              className={`pointer-events-auto mt-2 flex items-start gap-2 rounded-xl px-3.5 py-3 text-xs shadow-sm ${SPEAKER_STYLES[thread.speaker].bubble}`}
+                            >
+                              <div className="flex-1">
+                                <span className="font-semibold">{speakerName(thread.speaker)}</span>{" "}
+                                commented on <MathDisplay inline text={criterion.label} /> here.
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveDiscussion({
+                                      criterionId: criterion.id,
+                                      kind,
+                                      pastStepIndex: stepIndex,
+                                    })
+                                  }
+                                  className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-lime-700 hover:text-lime-900"
+                                >
+                                  View
+                                  <ArrowRightIcon width={13} height={13} />
+                                </button>
+                              </div>
+                            </div>
+                          ))
+                      : null}
 
                     {showAdvance ? (
                       <div className="animate-fade-in-slide mt-2 flex flex-col gap-2">
@@ -1337,16 +1388,23 @@ export default function LineRubricPanel({
           criterionLabel={
             rubric.find((c) => c.id === openDiscussion.criterionId)?.label ?? "this criterion"
           }
-          messages={openThread.messages}
+          messages={messagesOnStep(
+            openThread,
+            openDiscussion.pastStepIndex ?? openThread.stepIndex ?? currentStepIndex
+          )}
           pending={openThread.pending}
-          closable={openThread.flow.kind !== "chat"}
+          closable={isPastDiscussion || openThread.flow.kind !== "chat"}
           quickReplies={
-            openThread.flow.kind === "chat" && openThread.flow.node === "askSure"
+            !isPastDiscussion &&
+            openThread.flow.kind === "chat" &&
+            openThread.flow.node === "askSure"
               ? PLACEMENT_QUICK_REPLIES.map((reply) => reply.text)
               : []
           }
           inputDisabledReason={
-            openThread.flow.kind === "dragging"
+            isPastDiscussion
+              ? "This was about an earlier step"
+              : openThread.flow.kind === "dragging"
               ? openDiscussion.kind === "status"
                 ? "Close this and mark it again to try again"
                 : dropdown
@@ -1358,9 +1416,11 @@ export default function LineRubricPanel({
                   : "Placement is settled"
                 : undefined
           }
-          resolved={openThread.flow.kind === "resolved"}
+          resolved={isPastDiscussion || openThread.flow.kind === "resolved"}
           resolvedNote={
-            openDiscussion.kind === "status"
+            isPastDiscussion
+              ? `This discussion was on step ${(openDiscussion.pastStepIndex ?? 0) + 1}. The criterion has since moved.`
+              : openDiscussion.kind === "status"
               ? "Call confirmed. Close this to keep going on this step."
               : "Placement confirmed. Close this to mark pass or fail."
           }

@@ -9,6 +9,9 @@ export type DiscussionMessage = {
   id: string;
   role: "user" | "student" | "professor";
   text: string;
+  // Step-by-step grading: the step (0-based) the criterion was on when this was said, so the
+  // conversation stays on that step after the criterion moves.
+  stepIndex?: number;
 };
 
 // Quick replies the TA can send with one click instead of typing, covering the three

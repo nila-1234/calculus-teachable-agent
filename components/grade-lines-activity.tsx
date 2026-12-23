@@ -356,7 +356,12 @@ export default function GradeLinesActivity({
       ...thread,
       messages: [
         ...thread.messages,
-        { id: `${role}-${Date.now()}-${thread.messages.length}`, role, text },
+        {
+          id: `${role}-${Date.now()}-${thread.messages.length}`,
+          role,
+          text,
+          stepIndex: thread.stepIndex,
+        },
       ],
     }));
   };
@@ -746,6 +751,11 @@ export default function GradeLinesActivity({
         [answerId]: { ...flowItemsRef.current[kind][answerId], [criterionId]: item },
       },
     };
+    // What's said from here on belongs to the step the criterion is on now.
+    if (item.placedStep != null) {
+      const stepIndex = item.placedStep - 1;
+      updateFlowThread(kind, answerId, criterionId, (thread) => ({ ...thread, stepIndex }));
+    }
     if (templatedFeedback) {
       // Sampling of correct 1st attempts is decided inside the tree, from `rand`.
       const action: FeedbackAction = kind === "placement" ? "placement" : item.status ?? "pass";
