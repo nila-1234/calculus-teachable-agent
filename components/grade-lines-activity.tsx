@@ -811,7 +811,10 @@ export default function GradeLinesActivity({
       return;
     }
     if (discussionMode === 2) {
-      if (acceptUnchallenged("placement", answerId, criterionId, item.stepCorrect)) return;
+      if (acceptUnchallenged("placement", answerId, criterionId, item.stepCorrect)) {
+        updateFlowThread("placement", answerId, criterionId, (thread) => ({ ...thread, pending: false }));
+        return;
+      }
       startFlowTurn("placement", answerId, criterionId, item, item.stepCorrect);
       return;
     }
@@ -938,6 +941,9 @@ export default function GradeLinesActivity({
     } catch {
       // Silently drop: the placement/status the TA chose is still reflected locally,
       // only the automatic feedback for it is missing on a request failure.
+      if (isLatest()) {
+        updateFlowThread(phase, answerId, criterionId, (thread) => ({ ...thread, pending: false }));
+      }
     } finally {
       if (isLatest()) {
         setGradingCriteria((prev) => ({
@@ -1043,6 +1049,8 @@ export default function GradeLinesActivity({
   const handlePlacementRedrop = (answerId: string, criterionId: string) => {
     const placement = placements[answerId]?.[criterionId];
     if (!placement) return;
+    // The discussion opens right away, so show the reply as coming until the check is back.
+    updateFlowThread("placement", answerId, criterionId, (thread) => ({ ...thread, pending: true }));
     gradeCriterion(answerId, criterionId, { ...placement, status: null });
   };
 

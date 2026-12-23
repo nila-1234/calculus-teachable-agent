@@ -544,6 +544,9 @@ export default function LineRubricPanel({
     if (existing && !moved) {
       if (canDiscuss && flow?.kind === "dragging" && flow.attempt > 1) {
         onPlacementRedrop?.(currentAnswer.id, criterionId);
+        // A later attempt always gets an answer, so open the discussion now (it shows the
+        // reply coming) instead of only once the reply has arrived.
+        setActiveDiscussion({ criterionId, kind: "placement" });
       }
       return;
     }
