@@ -4,619 +4,566 @@ scenario,feedback_type,criterion_id,speaker,template,example
 1a,probe,maximum-justification,professor,What about Step [X] makes you think the selected criterion applies?,What about Step 4 makes you think the selected criterion applies?
 1a,probe,dimensions-area,professor,What about Step [X] makes you think the selected criterion applies?,What about Step 5 makes you think the selected criterion applies?
 1a,probe,requirement-check,professor,What about Step [X] makes you think the selected criterion applies?,What about Step 6 makes you think the selected criterion applies?
-1a,sufficient,derivative,professor,Exactly! [Acknowledge the specific reasoning and reinforce the connection between the mathematical action attempted in Step [X] and the selected criterion].,"Answer: “The step differentiates the area function.” Prof: “Exactly! The step differentiates the area function, which is why this criterion applies.”"
-1a,sufficient,critical-value,professor,Exactly! [Acknowledge the specific reasoning and reinforce the connection between the mathematical action attempted in Step [X] and the selected criterion].,Answer: “Because the student sets the derivative equal to zero and solves for x to find the critical value.” Prof: “Exactly! Setting the derivative equal to zero and solving for x are the mathematical actions associated with finding the critical value. That's why the selected criterion applies.”
-1a,sufficient,maximum-justification,professor,Exactly! [Acknowledge the specific reasoning and reinforce the connection between the mathematical action attempted in Step [X] and the selected criterion].,"Answer: “The step examines whether the critical point is a maximum.” Prof: “Exactly! The step examines whether the critical point is a maximum, which is why this criterion applies.”"
-1a,sufficient,dimensions-area,professor,Exactly! [Acknowledge the specific reasoning and reinforce the connection between the mathematical action attempted in Step [X] and the selected criterion].,"Answer: “The step substitutes the critical value to calculate the dimensions and area.” Prof: “Exactly! The step substitutes the critical value to calculate the dimensions and area, which is why this criterion applies.”"
-1a,sufficient,requirement-check,professor,Exactly! [Acknowledge the specific reasoning and reinforce the connection between the mathematical action attempted in Step [X] and the selected criterion].,"Answer: “The step compares the computed area to the minimum required area.” Prof: “Exactly! The step compares the computed area to the minimum required area, which is why this criterion applies.”"
-1a,insufficient,derivative,professor,"Your criterion selection is correct.
+1a,sufficient,derivative,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce the connection between the mathematical action attempted in Step [X] and what the selected criterion evaluates.],Answer: “The student differentiates the area function A(x) = 100x − 2x² to obtain its derivative.” Prof: “Exactly! The student differentiates the area function to obtain A'(x). This is the mathematical action evaluated by the selected criterion.”
+1a,sufficient,critical-value,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce the connection between the mathematical action attempted in Step [X] and what the selected criterion evaluates.],Answer: “The step sets the derivative equal to zero and solves for x.” Prof: “Exactly! The step sets the derivative equal to zero and solves for x. This is the mathematical action evaluated by the selected criterion.”
+1a,sufficient,maximum-justification,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce the connection between the mathematical action attempted in Step [X] and what the selected criterion evaluates.],Answer: “The step examines whether the critical point is a maximum.” Prof: “Exactly! The step examines whether the critical point is a maximum. This is the mathematical action evaluated by the selected criterion.”
+1a,sufficient,dimensions-area,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce the connection between the mathematical action attempted in Step [X] and what the selected criterion evaluates.],Answer: “The step substitutes the critical value to calculate the dimensions and area.” Prof: “Exactly! The step substitutes the critical value to calculate the dimensions and area. This is the mathematical action evaluated by the selected criterion.”
+1a,sufficient,requirement-check,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce the connection between the mathematical action attempted in Step [X] and what the selected criterion evaluates.],Answer: “The step compares the computed area to the minimum required area.” Prof: “Exactly! The step compares the computed area to the minimum required area. This is the mathematical action evaluated by the selected criterion.”
+1a,insufficient,derivative,professor,"Your criterion selection is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Acknowledge any correct elements of the reasoning, if present.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[Explain why the mathematical action attempted in Step [X] aligns with the selected criterion.]","Answer: “Because the student simplifies the area function by reducing the exponent.” Prof: “Your criterion selection is correct. However, the student is differentiating the area function, not simply simplifying it.
 
-[Explain how the mathematical evidence in Step [X] aligns with the selected criterion].","Answer: “I'm not sure.” Prof: “Your criterion selection is correct.
+The derivative of 100x is 100, and applying the power rule to −2x² gives (−2 × 2)x^(2−1) = −4x.
 
-The step differentiates the area function, which is why the selected criterion applies.”"
-1a,insufficient,critical-value,professor,"Your criterion selection is correct.
+This is why the criterion for computing the derivative applies to Step 2.”"
+1a,insufficient,critical-value,professor,"Your criterion selection is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Acknowledge any correct elements of the reasoning, if present.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[Explain why the mathematical action attempted in Step [X] aligns with the selected criterion.]","Answer: “I'm not sure.” Prof: “Your criterion selection is correct.
 
-[Explain how the mathematical evidence in Step [X] aligns with the selected criterion].","Answer: “Because the derivative is equal to zero, we know the function has a maximum.” Prof: “Your criterion selection is correct.
+Alex solves 100 − 4x = 0 to obtain x = 25.
 
-You're right that the student sets the derivative equal to zero.
+This is why the selected criterion applies to Step 3.”"
+1a,insufficient,maximum-justification,professor,"Your criterion selection is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-However, a zero derivative alone does not establish that a critical point is a maximum.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-In Step 3, the student sets the derivative equal to zero and solves for x, which is why the criterion for finding the critical value applies.”"
-1a,insufficient,maximum-justification,professor,"Your criterion selection is correct.
+[Explain why the mathematical action attempted in Step [X] aligns with the selected criterion.]","Answer: “I'm not sure.” Prof: “Your criterion selection is correct.
 
-[Acknowledge any correct elements of the reasoning, if present.]
+Alex uses the negative second derivative to justify the maximum.
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+This is why the selected criterion applies to Step 4.”"
+1a,insufficient,dimensions-area,professor,"Your criterion selection is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Explain how the mathematical evidence in Step [X] aligns with the selected criterion].","Answer: “I'm not sure.” Prof: “Your criterion selection is correct.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-The step examines whether the critical point is a maximum, which is why the selected criterion applies.”"
-1a,insufficient,dimensions-area,professor,"Your criterion selection is correct.
+[Explain why the mathematical action attempted in Step [X] aligns with the selected criterion.]","Answer: “I'm not sure.” Prof: “Your criterion selection is correct.
 
-[Acknowledge any correct elements of the reasoning, if present.]
+Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250.
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+This is why the selected criterion applies to Step 5.”"
+1a,insufficient,requirement-check,professor,"Your criterion selection is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Explain how the mathematical evidence in Step [X] aligns with the selected criterion].","Answer: “I'm not sure.” Prof: “Your criterion selection is correct.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-The step substitutes the critical value to calculate the dimensions and area, which is why the selected criterion applies.”"
-1a,insufficient,requirement-check,professor,"Your criterion selection is correct.
+[Explain why the mathematical action attempted in Step [X] aligns with the selected criterion.]","Answer: “I'm not sure.” Prof: “Your criterion selection is correct.
 
-[Acknowledge any correct elements of the reasoning, if present.]
+Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement.
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
-
-[Explain how the mathematical evidence in Step [X] aligns with the selected criterion].","Answer: “I'm not sure.” Prof: “Your criterion selection is correct.
-
-The step compares the computed area to the minimum required area, which is why the selected criterion applies.”"
+This is why the selected criterion applies to Step 6.”"
 1b,probe,derivative,professor,What about Step [X] makes you think the selected criterion applies?,What about Step 2 makes you think the selected criterion applies?
 1b,probe,critical-value,professor,What about Step [X] makes you think the selected criterion applies?,What about Step 3 makes you think the selected criterion applies?
 1b,probe,maximum-justification,professor,What about Step [X] makes you think the selected criterion applies?,What about Step 4 makes you think the selected criterion applies?
 1b,probe,dimensions-area,professor,What about Step [X] makes you think the selected criterion applies?,What about Step 5 makes you think the selected criterion applies?
 1b,probe,requirement-check,professor,What about Step [X] makes you think the selected criterion applies?,What about Step 6 makes you think the selected criterion applies?
-1b,sufficient,derivative,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.]
+1b,sufficient,derivative,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.] [Reinforce the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
 
-[Reinforce the distinction between the mathematical action attempted in Step [X] and what the originally selected criterion evaluates.]
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “Actually, the student already computed the derivative in Step 2. Here, the student is setting the derivative equal to zero and solving for x.” Prof: “Exactly! Step 3 uses the derivative rather than computes it.
 
-Therefore, the applicable criterion is ‘[correct criterion].’","Answer: “The step sets the derivative equal to zero and solves for x; it is not the action evaluated by the criterion I selected.” Prof: “Exactly! Step 3 sets the derivative equal to zero and solves for x, whereas the criterion you selected evaluates whether the student computes the derivative.
+Look for a criterion that evaluates finding the critical value of x and revise your selection.”"
+1b,sufficient,critical-value,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.] [Reinforce the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “The step examines whether the critical point is a maximum; it is not the action evaluated by the criterion I selected.” Prof: “Exactly! Step 4 checks whether the critical point is a maximum, whereas the criterion you selected evaluates whether the student finds the critical value.
+
+Look for a criterion that evaluates justifying that the critical point is a maximum and revise your selection.”"
+1b,sufficient,maximum-justification,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.] [Reinforce the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “The step substitutes the critical value to calculate the dimensions and area; it is not the action evaluated by the criterion I selected.” Prof: “Exactly! Step 5 calculates the dimensions and area, whereas the criterion you selected evaluates whether the student justifies the maximum.
+
+Look for a criterion that evaluates calculating the dimensions and the area and revise your selection.”"
+1b,sufficient,dimensions-area,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.] [Reinforce the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “The step compares the computed area to the minimum required area; it is not the action evaluated by the criterion I selected.” Prof: “Exactly! Step 6 compares the computed area with the required minimum, whereas the criterion you selected evaluates whether the student computes the dimensions and area.
+
+Look for a criterion that evaluates comparing the computed area with the required minimum and revise your selection.”"
+1b,sufficient,requirement-check,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.] [Reinforce the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “The step differentiates the area function; it is not the action evaluated by the criterion I selected.” Prof: “Exactly! Step 2 differentiates the area function, whereas the criterion you selected evaluates whether the student evaluates the area requirement.
+
+Look for a criterion that evaluates differentiating the area function and revise your selection.”"
+1b,insufficient,derivative,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.] [Explain the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates, using specific mathematical evidence from the student's work when applicable.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “Because setting the derivative equal to zero is part of computing the derivative.” Prof: “Computing the derivative and setting it equal to zero are two different mathematical actions. The derivative, 100 − 4x, was already computed in Step 2. In Step 3, the student uses it to solve for x.
+
+Look for a criterion that evaluates finding the critical value rather than computing the derivative and revise your selection.”"
+1b,insufficient,critical-value,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.] [Explain the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates, using specific mathematical evidence from the student's work when applicable.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “I'm not sure.” Prof: “Step 4 checks whether the critical point is a maximum, whereas the criterion you selected evaluates whether the student finds the critical value.
+
+Look for a criterion that evaluates justifying that the critical point is a maximum and revise your selection.”"
+1b,insufficient,maximum-justification,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.] [Explain the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates, using specific mathematical evidence from the student's work when applicable.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “I'm not sure.” Prof: “Step 5 calculates the dimensions and area, whereas the criterion you selected evaluates whether the student justifies the maximum.
+
+Look for a criterion that evaluates calculating the dimensions and the area and revise your selection.”"
+1b,insufficient,dimensions-area,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.] [Explain the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates, using specific mathematical evidence from the student's work when applicable.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “I'm not sure.” Prof: “Step 6 compares the computed area with the required minimum, whereas the criterion you selected evaluates whether the student computes the dimensions and area.
+
+Look for a criterion that evaluates comparing the computed area with the required minimum and revise your selection.”"
+1b,insufficient,requirement-check,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.] [Explain the distinction between the mathematical action attempted in Step [X] and what the selected criterion evaluates, using specific mathematical evidence from the student's work when applicable.]
+
+[Provide a short, targeted hint describing what the applicable criterion evaluates, without explicitly naming it.] [Prompt the learner to look for another criterion and revise their selection.]","Answer: “I'm not sure.” Prof: “Step 2 differentiates the area function, whereas the criterion you selected evaluates whether the student evaluates the area requirement.
+
+Look for a criterion that evaluates differentiating the area function and revise your selection.”"
+1c,insufficient_2nd,derivative,professor,"[Address any specific misconception, if applicable.] [Explain the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
+
+[Explicitly identify the correct criterion and briefly explain why it applies to Step [X].]","Prof: “Step 3 sets the derivative equal to zero and solves for x, whereas the criterion you selected evaluates whether the student computes the derivative.
+
+Alex solves 100 − 4x = 0 to obtain x = 25.
 
 Therefore, the applicable criterion is ‘Finds the critical value.’”"
-1b,sufficient,critical-value,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.]
+1c,insufficient_2nd,critical-value,professor,"[Address any specific misconception, if applicable.] [Explain the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
 
-[Reinforce the distinction between the mathematical action attempted in Step [X] and what the originally selected criterion evaluates.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-Therefore, the applicable criterion is ‘[correct criterion].’","Answer: “The student only calculated the derivative. He hasn't set it equal to zero to find the critical value yet.” Prof: “Exactly! Step 2 computes the derivative, whereas the criterion you selected evaluates finding the critical value.
+[Explicitly identify the correct criterion and briefly explain why it applies to Step [X].]","Prof: “Step 2 computes the derivative rather than finds the critical value of x. Finding the critical value requires setting the derivative equal to zero and solving for x.
 
-Therefore, the applicable criterion is ‘Correctly computes the derivative.’”"
-1b,sufficient,maximum-justification,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.]
+Here, the derivative of 100x is 100, and using the power rule, the derivative of −2x² is (−2 × 2)x^(2−1) = −4x. Combining both terms gives A'(x) = 100 − 4x.
 
-[Reinforce the distinction between the mathematical action attempted in Step [X] and what the originally selected criterion evaluates.]
+Therefore, the applicable criterion is “Correctly computes the derivative.””"
+1c,insufficient_2nd,maximum-justification,professor,"[Address any specific misconception, if applicable.] [Explain the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
 
-Therefore, the applicable criterion is ‘[correct criterion].’","Answer: “The step substitutes the critical value to calculate the dimensions and area; it is not the action evaluated by the criterion I selected.” Prof: “Exactly! Step 5 calculates the dimensions and area, whereas the criterion you selected evaluates whether the student justifies the maximum.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
+
+[Explicitly identify the correct criterion and briefly explain why it applies to Step [X].]","Prof: “Step 5 calculates the dimensions and area, whereas the criterion you selected evaluates whether the student justifies the maximum.
+
+Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250.
 
 Therefore, the applicable criterion is ‘Computes the dimensions and area.’”"
-1b,sufficient,dimensions-area,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.]
+1c,insufficient_2nd,dimensions-area,professor,"[Address any specific misconception, if applicable.] [Explain the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
 
-[Reinforce the distinction between the mathematical action attempted in Step [X] and what the originally selected criterion evaluates.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-Therefore, the applicable criterion is ‘[correct criterion].’","Answer: “The step compares the computed area to the minimum required area; it is not the action evaluated by the criterion I selected.” Prof: “Exactly! Step 6 compares the computed area with the required minimum, whereas the criterion you selected evaluates whether the student computes the dimensions and area.
+[Explicitly identify the correct criterion and briefly explain why it applies to Step [X].]","Prof: “Step 6 compares the computed area with the required minimum, whereas the criterion you selected evaluates whether the student computes the dimensions and area.
+
+Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement.
 
 Therefore, the applicable criterion is ‘Evaluates the area requirement.’”"
-1b,sufficient,requirement-check,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect criterion selection.]
+1c,insufficient_2nd,requirement-check,professor,"[Address any specific misconception, if applicable.] [Explain the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
 
-[Reinforce the distinction between the mathematical action attempted in Step [X] and what the originally selected criterion evaluates.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-Therefore, the applicable criterion is ‘[correct criterion].’","Answer: “The step differentiates the area function; it is not the action evaluated by the criterion I selected.” Prof: “Exactly! Step 2 differentiates the area function, whereas the criterion you selected evaluates whether the student evaluates the area requirement.
+[Explicitly identify the correct criterion and briefly explain why it applies to Step [X].]","Prof: “Step 2 differentiates the area function, whereas the criterion you selected evaluates whether the student evaluates the area requirement.
+
+Alex differentiates 100x − 2x² to obtain 100 − 4x.
 
 Therefore, the applicable criterion is ‘Correctly computes the derivative.’”"
-1b,insufficient,derivative,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+1c,none_applies,derivative,professor,None of the available criteria applies to Step [X]. Select ‘None applies’ and move on to the next step.,None of the available criteria applies to Step 2. Select ‘None applies’ and move on to the next step.
+1c,none_applies,critical-value,professor,None of the available criteria applies to Step [X]. Select ‘None applies’ and move on to the next step.,None of the available criteria applies to Step 3. Select ‘None applies’ and move on to the next step.
+1c,none_applies,maximum-justification,professor,None of the available criteria applies to Step [X]. Select ‘None applies’ and move on to the next step.,None of the available criteria applies to Step 4. Select ‘None applies’ and move on to the next step.
+1c,none_applies,dimensions-area,professor,None of the available criteria applies to Step [X]. Select ‘None applies’ and move on to the next step.,None of the available criteria applies to Step 5. Select ‘None applies’ and move on to the next step.
+1c,none_applies,requirement-check,professor,None of the available criteria applies to Step [X]. Select ‘None applies’ and move on to the next step.,None of the available criteria applies to Step 6. Select ‘None applies’ and move on to the next step.
+2a,probe,derivative,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 2 shows that the derivative was computed correctly?
+2a,probe,critical-value,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 3 shows that the critical value of x was found correctly?
+2a,probe,maximum-justification,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 4 shows that the maximum was justified correctly?
+2a,probe,dimensions-area,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 5 shows that the dimensions and area were calculated correctly?
+2a,probe,requirement-check,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 6 shows that the area requirement was evaluated correctly?
+2a,sufficient,derivative,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.],"Answer: “Alex differentiates 100x − 2x² to obtain 100 − 4x.” Prof: “Exactly! Alex differentiates 100x − 2x² to obtain 100 − 4x, which is why Step 2 satisfies the criterion.”"
+2a,sufficient,critical-value,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.],"Answer: “The student correctly sets the derivative equal to zero and solves the equation by dividing 100 by 4 to obtain x = 25.” Prof: “Exactly! The student correctly sets the derivative equal to zero and solves the equation to obtain x = 25.
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+Both the mathematical procedure and the resulting critical value are correct, which is why Step 3 satisfies the criterion.”"
+2a,sufficient,maximum-justification,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.],"Answer: “Alex uses the negative second derivative to justify the maximum.” Prof: “Exactly! Alex uses the negative second derivative to justify the maximum, which is why Step 4 satisfies the criterion.”"
+2a,sufficient,dimensions-area,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.],"Answer: “Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250.” Prof: “Exactly! Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250, which is why Step 5 satisfies the criterion.”"
+2a,sufficient,requirement-check,professor,Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.],"Answer: “Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement.” Prof: “Exactly! Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement, which is why Step 6 satisfies the criterion.”"
+2a,insufficient,derivative,professor,"Your Pass decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Highlight the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Provide targeted guidance toward identifying the applicable criterion without explicitly revealing it or asking another question].","Answer: “The step sets the derivative equal to zero and solves for x.” Prof: “You're right! Step 3 sets the derivative equal to zero and solves for x, whereas the criterion you selected evaluates whether the student computes the derivative.
+[Explain how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.]","Answer: “Alex differentiates the area function.” Prof: “Your Pass decision is correct. You're right that Alex differentiates the area function. However, the exponent and coefficient must also follow the power rule.
 
-Look for a criterion that evaluates what the student actually attempted.”"
-1b,insufficient,critical-value,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+Alex differentiates 100x − 2x² to obtain 100 − 4x, which is why Step 2 satisfies the criterion.”"
+2a,insufficient,critical-value,professor,"Your Pass decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Highlight the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+[Explain how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.]","Answer: “Because the student sets the derivative equal to zero. That's enough to find the critical value.” Prof: “Your Pass decision is correct. You're right that the student sets the derivative equal to zero. However, setting it equal to zero is only the first part of finding the critical value.
 
-[Provide targeted guidance toward identifying the applicable criterion without explicitly revealing it or asking another question].","Answer: “He calculated the derivative.” Prof: “You're right! The student calculated the derivative.
+Rearranging 100 − 4x = 0 gives 4x = 100. Dividing both sides by 4 gives x = 25.
 
-However, the criterion you selected evaluates finding the critical value, which requires setting the derivative equal to zero and solving for x.
+The student correctly performs both parts, which is why Step 3 satisfies the criterion.”"
+2a,insufficient,maximum-justification,professor,"Your Pass decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-Look for a criterion that evaluates the computation of the derivative rather than its use in finding a critical value.”"
-1b,insufficient,maximum-justification,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[Explain how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.]","Answer: “Alex examines the critical point.” Prof: “Your Pass decision is correct. You're right that Alex examines the critical point. However, the justification must distinguish a maximum from a minimum.
 
-[Highlight the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+Alex uses the negative second derivative to justify the maximum, which is why Step 4 satisfies the criterion.”"
+2a,insufficient,dimensions-area,professor,"Your Pass decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Provide targeted guidance toward identifying the applicable criterion without explicitly revealing it or asking another question].","Answer: “The step substitutes the critical value to calculate the dimensions and area.” Prof: “You're right! Step 5 calculates the dimensions and area, whereas the criterion you selected evaluates whether the student justifies the maximum.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-Look for a criterion that evaluates what the student actually attempted.”"
-1b,insufficient,dimensions-area,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+[Explain how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.]","Answer: “Alex substitutes x = 25 to find the dimensions.” Prof: “Your Pass decision is correct. You're right that Alex substitutes x = 25 to find the dimensions. However, both dimensions and their product must be calculated correctly.
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250, which is why Step 5 satisfies the criterion.”"
+2a,insufficient,requirement-check,professor,"Your Pass decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Highlight the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Provide targeted guidance toward identifying the applicable criterion without explicitly revealing it or asking another question].","Answer: “The step compares the computed area to the minimum required area.” Prof: “You're right! Step 6 compares the computed area with the required minimum, whereas the criterion you selected evaluates whether the student computes the dimensions and area.
+[Explain how the mathematical evidence in Step [X] demonstrates that the selected criterion is satisfied.]","Answer: “Alex compares the computed area with the minimum.” Prof: “Your Pass decision is correct. You're right that Alex compares the computed area with the minimum. However, the comparison must support the correct conclusion.
 
-Look for a criterion that evaluates what the student actually attempted.”"
-1b,insufficient,requirement-check,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement, which is why Step 6 satisfies the criterion.”"
+2b,probe,derivative,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 2 shows that the derivative was computed correctly?
+2b,probe,critical-value,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 3 shows that the critical value of x was found correctly?
+2b,probe,maximum-justification,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 4 shows that the maximum was justified correctly?
+2b,probe,dimensions-area,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 5 shows that the dimensions and area were calculated correctly?
+2b,probe,requirement-check,professor,What in the student's work in Step [X] shows that [mathematical requirement evaluated by the selected criterion] is satisfied?,What in the student's work in Step 6 shows that the area requirement was evaluated correctly?
+2b,sufficient,derivative,professor,"Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is not satisfied.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+Therefore, Step [X] should be marked Fail.","Answer: “Alex writes 100 − 2x instead of differentiating −2x² correctly.” Prof: “Exactly! Alex writes 100 − 2x instead of differentiating −2x² correctly.
 
-[Highlight the mismatch between the mathematical action attempted in Step [X] and what the selected criterion evaluates.]
+Therefore, Step 2 should be marked Fail.”"
+2b,sufficient,critical-value,professor,"Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is not satisfied.]
 
-[Provide targeted guidance toward identifying the applicable criterion without explicitly revealing it or asking another question].","Answer: “The step differentiates the area function.” Prof: “You're right! Step 2 differentiates the area function, whereas the criterion you selected evaluates whether the student evaluates the area requirement.
+Therefore, Step [X] should be marked Fail.","Answer: “Actually, I just noticed that the student correctly sets the derivative equal to zero but makes an algebraic error. Dividing 100 by 4 gives 25, not 50.” Prof: “Exactly! The student correctly sets the derivative equal to zero but solves the equation incorrectly. The critical value should be x = 25, not x = 50.
 
-Look for a criterion that evaluates what the student actually attempted.”"
-1c,insufficient_2nd,derivative,professor,"Step [X] attempts to [mathematical action].
+Therefore, Step 3 should be marked Fail.”"
+2b,sufficient,maximum-justification,professor,"Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is not satisfied.]
 
-[Explain the mismatch between the mathematical action attempted and what the currently selected criterion evaluates.]
+Therefore, Step [X] should be marked Fail.","Answer: “Alex states that a zero first derivative alone proves a maximum.” Prof: “Exactly! Alex states that a zero first derivative alone proves a maximum.
 
-[If a criterion applies, explicitly identify the correct criterion and explain why it applies.]
+Therefore, Step 4 should be marked Fail.”"
+2b,sufficient,dimensions-area,professor,"Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is not satisfied.]
 
-[If no criterion applies, explain why none of the available criteria evaluates the mathematical action attempted in this step].","Prof: “Step 3 sets the derivative equal to zero and solves for x, whereas the criterion you selected evaluates whether the student computes the derivative.
+Therefore, Step [X] should be marked Fail.","Answer: “Alex correctly obtains 25 and 50 but multiplies them to get 1,000.” Prof: “Exactly! Alex correctly obtains 25 and 50 but multiplies them to get 1,000.
 
-The applicable criterion is ‘Finds the critical value.’”"
-1c,insufficient_2nd,critical-value,professor,"Step [X] attempts to [mathematical action].
+Therefore, Step 5 should be marked Fail.”"
+2b,sufficient,requirement-check,professor,"Exactly! [Acknowledge the specific reasoning provided by the learner and reinforce how the mathematical evidence in Step [X] demonstrates that the selected criterion is not satisfied.]
 
-[Explain the mismatch between the mathematical action attempted and what the currently selected criterion evaluates.]
+Therefore, Step [X] should be marked Fail.","Answer: “Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small.” Prof: “Exactly! Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small.
 
-[If a criterion applies, explicitly identify the correct criterion and explain why it applies.]
+Therefore, Step 6 should be marked Fail.”"
+2b,insufficient,derivative,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[If no criterion applies, explain why none of the available criteria evaluates the mathematical action attempted in this step].","Prof: “Step 2 computes the derivative of the area function.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-The criterion you selected evaluates finding the critical value, which requires setting the derivative equal to zero and solving for x.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]
 
-The applicable criterion is ‘Correctly computes the derivative,’ because Step 2 performs differentiation.”"
-1c,insufficient_2nd,maximum-justification,professor,"Step [X] attempts to [mathematical action].
+Therefore, Step [X] should be marked Fail.","Answer: “The exponent does not change during differentiation.” Prof: “To satisfy this criterion, the exponent and coefficient must also follow the power rule.
 
-[Explain the mismatch between the mathematical action attempted and what the currently selected criterion evaluates.]
+Alex writes 100 − 2x instead of differentiating −2x² correctly. The student should apply the power rule to −2x² to obtain −4x.
 
-[If a criterion applies, explicitly identify the correct criterion and explain why it applies.]
+Therefore, Step 2 should be marked Fail.”"
+2b,insufficient,critical-value,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[If no criterion applies, explain why none of the available criteria evaluates the mathematical action attempted in this step].","Prof: “Step 5 calculates the dimensions and area, whereas the criterion you selected evaluates whether the student justifies the maximum.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-The applicable criterion is ‘Computes the dimensions and area.’”"
-1c,insufficient_2nd,dimensions-area,professor,"Step [X] attempts to [mathematical action].
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]
 
-[Explain the mismatch between the mathematical action attempted and what the currently selected criterion evaluates.]
+Therefore, Step [X] should be marked Fail.","Answer: “The student correctly sets the derivative equal to zero, which is what the criterion requires.” Prof: “You're right that the student correctly sets the derivative equal to zero. However, the criterion also requires solving the equation correctly to find the critical value.
 
-[If a criterion applies, explicitly identify the correct criterion and explain why it applies.]
+Rearranging 100 − 4x = 0 gives 4x = 100. Dividing both sides by 4 gives x = 25, not x = 50.
 
-[If no criterion applies, explain why none of the available criteria evaluates the mathematical action attempted in this step].","Prof: “Step 6 compares the computed area with the required minimum, whereas the criterion you selected evaluates whether the student computes the dimensions and area.
+The student makes an algebraic error.
 
-The applicable criterion is ‘Evaluates the area requirement.’”"
-1c,insufficient_2nd,requirement-check,professor,"Step [X] attempts to [mathematical action].
+Therefore, Step 3 should be marked Fail.”"
+2b,insufficient,maximum-justification,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Explain the mismatch between the mathematical action attempted and what the currently selected criterion evaluates.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[If a criterion applies, explicitly identify the correct criterion and explain why it applies.]
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]
 
-[If no criterion applies, explain why none of the available criteria evaluates the mathematical action attempted in this step].","Prof: “Step 2 differentiates the area function, whereas the criterion you selected evaluates whether the student evaluates the area requirement.
+Therefore, Step [X] should be marked Fail.","Answer: “A zero first derivative proves that the function has a maximum.” Prof: “To satisfy this criterion, the justification must distinguish a maximum from a minimum.
 
-The applicable criterion is ‘Correctly computes the derivative.’”"
-2a,probe,derivative,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 2 shows that the criterion is satisfied?
-2a,probe,critical-value,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 3 shows that the criterion is satisfied?
-2a,probe,maximum-justification,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 4 shows that the criterion is satisfied?
-2a,probe,dimensions-area,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 5 shows that the criterion is satisfied?
-2a,probe,requirement-check,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 6 shows that the criterion is satisfied?
-2a,sufficient,derivative,professor,Exactly! [Acknowledge the specific reasoning and reinforce how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].,"Answer: “Alex differentiates 100x − 2x² to obtain 100 − 4x.” Prof: “Exactly! Alex differentiates 100x − 2x² to obtain 100 − 4x, which is why Step 2 satisfies the criterion.”"
-2a,sufficient,critical-value,professor,Exactly! [Acknowledge the specific reasoning and reinforce how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].,"Answer: “Because Alex correctly sets the derivative equal to zero and solves the equation to obtain x = 25.” Prof: “Exactly! Alex correctly sets the derivative equal to zero and solves the equation to obtain x = 25. Therefore, Step 3 satisfies the criterion for finding the critical value.”"
-2a,sufficient,maximum-justification,professor,Exactly! [Acknowledge the specific reasoning and reinforce how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].,"Answer: “Alex uses the negative second derivative to justify the maximum.” Prof: “Exactly! Alex uses the negative second derivative to justify the maximum, which is why Step 4 satisfies the criterion.”"
-2a,sufficient,dimensions-area,professor,Exactly! [Acknowledge the specific reasoning and reinforce how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].,"Answer: “Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250.” Prof: “Exactly! Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250, which is why Step 5 satisfies the criterion.”"
-2a,sufficient,requirement-check,professor,Exactly! [Acknowledge the specific reasoning and reinforce how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].,"Answer: “Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement.” Prof: “Exactly! Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement, which is why Step 6 satisfies the criterion.”"
-2a,insufficient,derivative,professor,"Your Pass decision is correct.
+Alex states that a zero first derivative alone proves a maximum. The student should use the negative second derivative or another valid maximum justification.
 
-[Acknowledge any correct elements of the reasoning, if present.]
+Therefore, Step 4 should be marked Fail.”"
+2b,insufficient,dimensions-area,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].","Answer: “Alex differentiates the area function.” Prof: “Your Pass decision is correct.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]
 
-You're right that Alex differentiates the area function.
+Therefore, Step [X] should be marked Fail.","Answer: “Finding the dimensions is enough; the area need not be computed.” Prof: “To satisfy this criterion, both dimensions and their product must be calculated correctly.
 
-To satisfy the criterion, the exponent and coefficient must also follow the power rule. Alex differentiates 100x − 2x² to obtain 100 − 4x.”"
-2a,insufficient,critical-value,professor,"Your Pass decision is correct.
+Alex correctly obtains 25 and 50 but multiplies them to get 1,000. The student should multiply 25 by 50 to obtain 1,250.
 
-[Acknowledge any correct elements of the reasoning, if present.]
+Therefore, Step 5 should be marked Fail.”"
+2b,insufficient,requirement-check,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].","Answer: “Because Alex sets the derivative equal to zero.” Prof: “Your Pass decision is correct.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]
 
-You're right that Alex sets the derivative equal to zero.
+Therefore, Step [X] should be marked Fail.","Answer: “Any area greater than the required minimum fails the requirement.” Prof: “To satisfy this criterion, the comparison must support the correct conclusion.
 
-However, setting it equal to zero is only part of finding the critical value. Alex also correctly solves the equation to obtain x = 25, which is why Step 3 satisfies the criterion.”"
-2a,insufficient,maximum-justification,professor,"Your Pass decision is correct.
+Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small. The student should recognize that 1,250 is greater than 1,000, so the minimum is met.
 
-[Acknowledge any correct elements of the reasoning, if present.]
+Therefore, Step 6 should be marked Fail.”"
+2c,insufficient_2nd,derivative,professor,"Step [X] should be marked Fail.
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[Address any specific misconception, if identifiable, and explain what is incorrect or missing in the student's work.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].","Answer: “Alex examines the critical point.” Prof: “Your Pass decision is correct.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-You're right that Alex examines the critical point.
-
-To satisfy the criterion, the justification must distinguish a maximum from a minimum. Alex uses the negative second derivative to justify the maximum.”"
-2a,insufficient,dimensions-area,professor,"Your Pass decision is correct.
-
-[Acknowledge any correct elements of the reasoning, if present.]
-
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
-
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].","Answer: “Alex substitutes x = 25 to find the dimensions.” Prof: “Your Pass decision is correct.
-
-You're right that Alex substitutes x = 25 to find the dimensions.
-
-To satisfy the criterion, both dimensions and their product must be calculated correctly. Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250.”"
-2a,insufficient,requirement-check,professor,"Your Pass decision is correct.
-
-[Acknowledge any correct elements of the reasoning, if present.]
-
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
-
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied].","Answer: “Alex compares the computed area with the minimum.” Prof: “Your Pass decision is correct.
-
-You're right that Alex compares the computed area with the minimum.
-
-To satisfy the criterion, the comparison must support the correct conclusion. Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement.”"
-2b,probe,derivative,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 2 shows that the criterion is satisfied?
-2b,probe,critical-value,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 3 shows that the criterion is satisfied?
-2b,probe,maximum-justification,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 4 shows that the criterion is satisfied?
-2b,probe,dimensions-area,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 5 shows that the criterion is satisfied?
-2b,probe,requirement-check,professor,What in the student's work in Step [Y] shows that the criterion is satisfied?,What in the student's work in Step 6 shows that the criterion is satisfied?
-2b,sufficient,derivative,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Pass decision.]
-
-[Reinforce why the mathematical evidence in Step [Y] does not satisfy the selected criterion.]
-
-Therefore, the step should be marked Fail.","Answer: “Alex writes 100 − 2x instead of differentiating −2x² correctly.” Prof: “Exactly! Alex writes 100 − 2x instead of differentiating −2x² correctly.
-
-The criterion requires correct work in this step. Therefore, the step should be marked Fail.”"
-2b,sufficient,critical-value,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Pass decision.]
-
-[Reinforce why the mathematical evidence in Step [Y] does not satisfy the selected criterion.]
-
-Therefore, the step should be marked Fail.","Answer: “Alex sets 100 − 4x = 0 but solves it as x = 50.” Prof: “Exactly! Alex sets 100 − 4x = 0 but solves it as x = 50.
-
-The criterion requires correct work in this step. Therefore, the step should be marked Fail.”"
-2b,sufficient,maximum-justification,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Pass decision.]
-
-[Reinforce why the mathematical evidence in Step [Y] does not satisfy the selected criterion.]
-
-Therefore, the step should be marked Fail.","Answer: “The student found the critical value but didn't explain why it represents a maximum.” Prof: “Exactly! Finding the critical value alone does not establish that it represents a maximum.
-
-The student needs to provide mathematical justification that the area is maximized at this value.
-
-Therefore, the step should be marked Fail.”"
-2b,sufficient,dimensions-area,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Pass decision.]
-
-[Reinforce why the mathematical evidence in Step [Y] does not satisfy the selected criterion.]
-
-Therefore, the step should be marked Fail.","Answer: “Alex correctly obtains 25 and 50 but multiplies them to get 1,000.” Prof: “Exactly! Alex correctly obtains 25 and 50 but multiplies them to get 1,000.
-
-The criterion requires correct work in this step. Therefore, the step should be marked Fail.”"
-2b,sufficient,requirement-check,professor,"Exactly! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Pass decision.]
-
-[Reinforce why the mathematical evidence in Step [Y] does not satisfy the selected criterion.]
-
-Therefore, the step should be marked Fail.","Answer: “Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small.” Prof: “Exactly! Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small.
-
-The criterion requires correct work in this step. Therefore, the step should be marked Fail.”"
-2b,insufficient,derivative,professor,"[Acknowledge any correct elements of the reasoning, if present.]
-
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
-
-[Explain the mismatch between the mathematical evidence in Step [Y] and the selected criterion's requirements.]
-
-[Provide targeted guidance without revealing the full mathematical correction or asking another question].","Answer: “The exponent does not change during differentiation.” Prof: “To satisfy this criterion, the exponent and coefficient must also follow the power rule.
-
-Check how the power rule changes the coefficient and exponent of −2x².”"
-2b,insufficient,critical-value,professor,"[Acknowledge any correct elements of the reasoning, if present.]
-
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
-
-[Explain the mismatch between the mathematical evidence in Step [Y] and the selected criterion's requirements.]
-
-[Provide targeted guidance without revealing the full mathematical correction or asking another question].","Answer: “Setting the derivative equal to zero is enough without solving it.” Prof: “To satisfy this criterion, the equation must also be solved correctly.
-
-Check the algebra by dividing both sides of 4x = 100 by 4.”"
-2b,insufficient,maximum-justification,professor,"[Acknowledge any correct elements of the reasoning, if present.]
-
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
-
-[Explain the mismatch between the mathematical evidence in Step [Y] and the selected criterion's requirements.]
-
-[Provide targeted guidance without revealing the full mathematical correction or asking another question].","Answer: “Because the derivative is equal to zero, the student has found a maximum.” Prof: “You're right that a zero derivative can help identify a critical point.
-
-However, a zero derivative alone does not establish that the point is a maximum.
-
-Look at whether the student provides sufficient mathematical justification for why this critical point represents a maximum.”"
-2b,insufficient,dimensions-area,professor,"[Acknowledge any correct elements of the reasoning, if present.]
-
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
-
-[Explain the mismatch between the mathematical evidence in Step [Y] and the selected criterion's requirements.]
-
-[Provide targeted guidance without revealing the full mathematical correction or asking another question].","Answer: “Finding the dimensions is enough; the area need not be computed.” Prof: “To satisfy this criterion, both dimensions and their product must be calculated correctly.
-
-Check the area by multiplying the two calculated dimensions.”"
-2b,insufficient,requirement-check,professor,"[Acknowledge any correct elements of the reasoning, if present.]
-
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
-
-[Explain the mismatch between the mathematical evidence in Step [Y] and the selected criterion's requirements.]
-
-[Provide targeted guidance without revealing the full mathematical correction or asking another question].","Answer: “Any area greater than the required minimum fails the requirement.” Prof: “To satisfy this criterion, the comparison must support the correct conclusion.
-
-Compare the computed area with the required minimum and make sure the conclusion follows from that comparison.”"
-2c,insufficient_2nd,derivative,professor,"Step [Y] should be marked Fail.
-
-[Build on the previous feedback and explain the specific mathematical error or missing requirement in Step [Y].]
-
-[Explain why the student's work does not satisfy the selected criterion.]
-
-[Provide the correct mathematical procedure or reasoning required to satisfy the criterion].","Prof: “Step 2 should be marked Fail.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Prof: “Step 2 should be marked Fail.
 
 Alex writes 100 − 2x instead of differentiating −2x² correctly.
 
 To satisfy the criterion, the student should apply the power rule to −2x² to obtain −4x.”"
-2c,insufficient_2nd,critical-value,professor,"Step [Y] should be marked Fail.
+2c,insufficient_2nd,critical-value,professor,"Step [X] should be marked Fail.
 
-[Build on the previous feedback and explain the specific mathematical error or missing requirement in Step [Y].]
+[Address any specific misconception, if identifiable, and explain what is incorrect or missing in the student's work.]
 
-[Explain why the student's work does not satisfy the selected criterion.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Provide the correct mathematical procedure or reasoning required to satisfy the criterion].","Prof: “Step 3 should be marked Fail.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Prof: “Step 3 should be marked Fail.
 
-Alex sets 100 − 4x = 0 but solves it as x = 50.
+The student correctly sets the derivative equal to zero but makes an algebraic error when solving the equation.
 
-To satisfy the criterion, the student should divide 100 by 4 to obtain x = 25.”"
-2c,insufficient_2nd,maximum-justification,professor,"Step [Y] should be marked Fail.
+Rearranging 100 − 4x = 0 gives 4x = 100. Dividing both sides by 4 gives x = 25.
 
-[Build on the previous feedback and explain the specific mathematical error or missing requirement in Step [Y].]
+The student obtains x = 50 instead of x = 25, so the criterion is not satisfied.”"
+2c,insufficient_2nd,maximum-justification,professor,"Step [X] should be marked Fail.
 
-[Explain why the student's work does not satisfy the selected criterion.]
+[Address any specific misconception, if identifiable, and explain what is incorrect or missing in the student's work.]
 
-[Provide the correct mathematical procedure or reasoning required to satisfy the criterion].","Prof: “Step 4 should be marked Fail.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-The student identifies a critical point but does not justify why it represents a maximum. Setting the derivative equal to zero alone is not sufficient.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Prof: “Step 4 should be marked Fail.
 
-To satisfy this criterion, the student needs to explain that the area function is a downward-opening parabola and therefore reaches its maximum at the critical point.”"
-2c,insufficient_2nd,dimensions-area,professor,"Step [Y] should be marked Fail.
+Alex states that a zero first derivative alone proves a maximum.
 
-[Build on the previous feedback and explain the specific mathematical error or missing requirement in Step [Y].]
+To satisfy the criterion, the student should use the negative second derivative or another valid maximum justification.”"
+2c,insufficient_2nd,dimensions-area,professor,"Step [X] should be marked Fail.
 
-[Explain why the student's work does not satisfy the selected criterion.]
+[Address any specific misconception, if identifiable, and explain what is incorrect or missing in the student's work.]
 
-[Provide the correct mathematical procedure or reasoning required to satisfy the criterion].","Prof: “Step 5 should be marked Fail.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
+
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Prof: “Step 5 should be marked Fail.
 
 Alex correctly obtains 25 and 50 but multiplies them to get 1,000.
 
 To satisfy the criterion, the student should multiply 25 by 50 to obtain 1,250.”"
-2c,insufficient_2nd,requirement-check,professor,"Step [Y] should be marked Fail.
+2c,insufficient_2nd,requirement-check,professor,"Step [X] should be marked Fail.
 
-[Build on the previous feedback and explain the specific mathematical error or missing requirement in Step [Y].]
+[Address any specific misconception, if identifiable, and explain what is incorrect or missing in the student's work.]
 
-[Explain why the student's work does not satisfy the selected criterion.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Provide the correct mathematical procedure or reasoning required to satisfy the criterion].","Prof: “Step 6 should be marked Fail.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Prof: “Step 6 should be marked Fail.
 
 Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small.
 
 To satisfy the criterion, the student should recognize that 1,250 is greater than 1,000, so the minimum is met.”"
-3a,probe,derivative,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to compute the derivative?
-3a,probe,critical-value,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to find the critical value?
-3a,probe,maximum-justification,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to justify the maximum?
-3a,probe,dimensions-area,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to calculate the dimensions and area?
-3a,probe,requirement-check,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to evaluate the area requirement?
-3a,sufficient,derivative,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified in the explanation, using first-person language.]
+3a,probe,derivative,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to compute the derivative?
+3a,probe,critical-value,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to find the critical value?
+3a,probe,maximum-justification,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to justify the maximum?
+3a,probe,dimensions-area,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to calculate the dimensions and area?
+3a,probe,requirement-check,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to evaluate the area requirement?
+3a,sufficient,derivative,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified by the learner, demonstrating understanding of why the original work was incorrect or incomplete.]
 
-[Explain what should have been done instead to satisfy the criterion].","Answer: “Alex writes 100 − 2x instead of differentiating −2x² correctly.” Alex: “Oh, I see! I differentiated −2x² incorrectly.
+[Explain how the work should have been performed or completed correctly, using first-person language and relevant mathematical expressions or calculations when applicable.]","Answer: “Alex writes 100 − 2x instead of differentiating −2x² correctly.” Alex: “Oh, I see! I differentiated −2x² incorrectly.
 
 I should have worked differently: apply the power rule to −2x² to obtain −4x.”"
-3a,sufficient,critical-value,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified in the explanation, using first-person language.]
+3a,sufficient,critical-value,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified by the learner, demonstrating understanding of why the original work was incorrect or incomplete.]
 
-[Explain what should have been done instead to satisfy the criterion].","Answer: “You correctly set the derivative equal to zero, but you made an algebraic error when solving for x.” Alex: “Oh, I see! I correctly set the derivative equal to zero, but I made a mistake when solving the equation.
+[Explain how the work should have been performed or completed correctly, using first-person language and relevant mathematical expressions or calculations when applicable.]","Answer: “You correctly set the derivative equal to zero, but you made an algebraic error when solving the equation. Rearranging gives 4x = 100, so dividing both sides by 4 gives x = 25, not x = 50.” Alex: “Oh, I see! I correctly set the derivative equal to zero, but I made a mistake when solving the equation.
 
-I should have divided 100 by 4 to obtain x = 25.”"
-3a,sufficient,maximum-justification,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified in the explanation, using first-person language.]
+I should have divided 100 by 4 to obtain x = 25 instead of x = 50.”"
+3a,sufficient,maximum-justification,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified by the learner, demonstrating understanding of why the original work was incorrect or incomplete.]
 
-[Explain what should have been done instead to satisfy the criterion].","Answer: “Alex states that a zero first derivative alone proves a maximum.” Alex: “Oh, I see! I did not justify why the critical point is a maximum.
+[Explain how the work should have been performed or completed correctly, using first-person language and relevant mathematical expressions or calculations when applicable.]","Answer: “Alex states that a zero first derivative alone proves a maximum.” Alex: “Oh, I see! I did not justify why the critical point is a maximum.
 
 I should have worked differently: use the negative second derivative or another valid maximum justification.”"
-3a,sufficient,dimensions-area,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified in the explanation, using first-person language.]
+3a,sufficient,dimensions-area,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified by the learner, demonstrating understanding of why the original work was incorrect or incomplete.]
 
-[Explain what should have been done instead to satisfy the criterion].","Answer: “Alex correctly obtains 25 and 50 but multiplies them to get 1,000.” Alex: “Oh, I see! I multiplied the dimensions incorrectly.
+[Explain how the work should have been performed or completed correctly, using first-person language and relevant mathematical expressions or calculations when applicable.]","Answer: “Alex correctly obtains 25 and 50 but multiplies them to get 1,000.” Alex: “Oh, I see! I multiplied the dimensions incorrectly.
 
 I should have worked differently: multiply 25 by 50 to obtain 1,250.”"
-3a,sufficient,requirement-check,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified in the explanation, using first-person language.]
+3a,sufficient,requirement-check,student,"Oh, I see! [Acknowledge the specific error or missing requirement identified by the learner, demonstrating understanding of why the original work was incorrect or incomplete.]
 
-[Explain what should have been done instead to satisfy the criterion].","Answer: “Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small.” Alex: “Oh, I see! I reversed the conclusion of the comparison.
+[Explain how the work should have been performed or completed correctly, using first-person language and relevant mathematical expressions or calculations when applicable.]","Answer: “Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small.” Alex: “Oh, I see! I reversed the conclusion of the comparison.
 
 I should have worked differently: recognize that 1,250 is greater than 1,000, so the minimum is met.”"
-3a,insufficient,derivative,professor,"Your Fail decision is correct.
+3a,insufficient,derivative,professor,"Your Fail decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Acknowledge any correct elements of the reasoning, if present.]
+[Identify the actual error or missing requirement in the student's work in Step [X].]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is not satisfied.]
-
-[Explain what should have been done correctly].","Answer: “I think there is a mistake, but I'm not sure where.” Prof: “Your Fail decision is correct.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Answer: “I think there is a mistake, but I'm not sure where.” Prof: “Your Fail decision is correct.
 
 Alex writes 100 − 2x instead of differentiating −2x² correctly.
 
 To satisfy the criterion, Alex should apply the power rule to −2x² to obtain −4x.”"
-3a,insufficient,critical-value,professor,"Your Fail decision is correct.
+3a,insufficient,critical-value,professor,"Your Fail decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Acknowledge any correct elements of the reasoning, if present.]
+[Identify the actual error or missing requirement in the student's work in Step [X].]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is not satisfied.]
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Answer: “You shouldn't have set the derivative equal to zero. You should have differentiated the function again to find the critical value.” Prof: “Your Fail decision is correct. However, setting the derivative equal to zero is the correct approach to finding the critical value in this problem.
 
-[Explain what should have been done correctly].","Answer: “Because Alex set the derivative equal to zero incorrectly.” Prof: “Your Fail decision is correct.
+The error occurs when solving the equation.
 
-However, Alex correctly set the derivative equal to zero. The error occurs when solving the resulting equation.
+Rearranging 100 − 4x = 0 gives 4x = 100. Dividing both sides by 4 gives x = 25, not x = 50.
 
-Dividing 100 by 4 gives x = 25, which is the correct critical value.”"
-3a,insufficient,maximum-justification,professor,"Your Fail decision is correct.
+The student incorrectly solves the equation, which is why Step 3 does not satisfy the selected criterion.”"
+3a,insufficient,maximum-justification,professor,"Your Fail decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Acknowledge any correct elements of the reasoning, if present.]
+[Identify the actual error or missing requirement in the student's work in Step [X].]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is not satisfied.]
-
-[Explain what should have been done correctly].","Answer: “I think there is a mistake, but I'm not sure where.” Prof: “Your Fail decision is correct.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Answer: “I think there is a mistake, but I'm not sure where.” Prof: “Your Fail decision is correct.
 
 Alex states that a zero first derivative alone proves a maximum.
 
 To satisfy the criterion, Alex should use the negative second derivative or another valid maximum justification.”"
-3a,insufficient,dimensions-area,professor,"Your Fail decision is correct.
+3a,insufficient,dimensions-area,professor,"Your Fail decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Acknowledge any correct elements of the reasoning, if present.]
+[Identify the actual error or missing requirement in the student's work in Step [X].]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is not satisfied.]
-
-[Explain what should have been done correctly].","Answer: “I think there is a mistake, but I'm not sure where.” Prof: “Your Fail decision is correct.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Answer: “I think there is a mistake, but I'm not sure where.” Prof: “Your Fail decision is correct.
 
 Alex correctly obtains 25 and 50 but multiplies them to get 1,000.
 
 To satisfy the criterion, Alex should multiply 25 by 50 to obtain 1,250.”"
-3a,insufficient,requirement-check,professor,"Your Fail decision is correct.
+3a,insufficient,requirement-check,professor,"Your Fail decision is correct. [Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Acknowledge any correct elements of the reasoning, if present.]
+[Identify the actual error or missing requirement in the student's work in Step [X].]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is not satisfied.]
-
-[Explain what should have been done correctly].","Answer: “I think there is a mistake, but I'm not sure where.” Prof: “Your Fail decision is correct.
+[Explain why the student's work in Step [X] does not satisfy the selected criterion.]","Answer: “I think there is a mistake, but I'm not sure where.” Prof: “Your Fail decision is correct.
 
 Alex compares 1,250 with the minimum of 1,000 but concludes the area is too small.
 
 To satisfy the criterion, Alex should recognize that 1,250 is greater than 1,000, so the minimum is met.”"
-3b,probe,derivative,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to compute the derivative?
-3b,probe,critical-value,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to find the critical value?
-3b,probe,maximum-justification,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to justify the maximum?
-3b,probe,dimensions-area,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to calculate the dimensions and area?
-3b,probe,requirement-check,student,Where did I go wrong when I tried to [mathematical action evaluated by the criterion]?,Where did I go wrong when I tried to evaluate the area requirement?
-3b,sufficient,derivative,student,"Oh, I see! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Fail decision.]
+3b,probe,derivative,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to compute the derivative?
+3b,probe,critical-value,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to find the critical value?
+3b,probe,maximum-justification,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to justify the maximum?
+3b,probe,dimensions-area,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to calculate the dimensions and area?
+3b,probe,requirement-check,student,Where did I go wrong when I tried to [mathematical action evaluated by the selected criterion]?,Where did I go wrong when I tried to evaluate the area requirement?
+3b,sufficient,derivative,student,"Oh, so I did [mathematical action evaluated by the selected criterion] correctly! [Acknowledge the specific reasoning provided by the learner and demonstrate understanding of why the original work is correct, using first-person language.]
 
-[Explain how my work in Step [Y] satisfies the selected criterion, using first-person language.]
+My work in Step [X] should be marked Pass.","Answer: “Actually, you didn't make a mistake. The derivative of 100x is 100, and applying the power rule to −2x² gives −4x. Your derivative is correct.” Alex: “Oh, so I did compute the derivative correctly! I correctly differentiated both terms and obtained A'(x) = 100 − 4x.
 
-My work should therefore be marked Pass.","Answer: “Alex differentiates 100x − 2x² to obtain 100 − 4x.” Alex: “Oh, I see! I differentiated the area function to obtain 100 − 4x.
+My work in Step 2 should be marked Pass.”"
+3b,sufficient,critical-value,student,"Oh, so I did [mathematical action evaluated by the selected criterion] correctly! [Acknowledge the specific reasoning provided by the learner and demonstrate understanding of why the original work is correct, using first-person language.]
 
-My work satisfies the criterion and should be marked Pass.”"
-3b,sufficient,critical-value,student,"Oh, I see! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Fail decision.]
+My work in Step [X] should be marked Pass.","Answer: “Alex solves 100 − 4x = 0 to obtain x = 25.” Alex: “Oh, so I did find the critical value correctly! I solved 100 − 4x = 0 to obtain x = 25.
 
-[Explain how my work in Step [Y] satisfies the selected criterion, using first-person language.]
+My work in Step 3 should be marked Pass.”"
+3b,sufficient,maximum-justification,student,"Oh, so I did [mathematical action evaluated by the selected criterion] correctly! [Acknowledge the specific reasoning provided by the learner and demonstrate understanding of why the original work is correct, using first-person language.]
 
-My work should therefore be marked Pass.","Answer: “Actually, you correctly set the derivative equal to zero and solved for x. Your critical value is correct.” Alex: “Oh, I see! I correctly set the derivative equal to zero and solved the equation to obtain x = 25.
+My work in Step [X] should be marked Pass.","Answer: “Alex uses the negative second derivative to justify the maximum.” Alex: “Oh, so I did justify the maximum correctly! I used the negative second derivative to justify the maximum.
 
-So my work does satisfy the criterion for finding the critical value and it should be marked Pass.”"
-3b,sufficient,maximum-justification,student,"Oh, I see! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Fail decision.]
+My work in Step 4 should be marked Pass.”"
+3b,sufficient,dimensions-area,student,"Oh, so I did [mathematical action evaluated by the selected criterion] correctly! [Acknowledge the specific reasoning provided by the learner and demonstrate understanding of why the original work is correct, using first-person language.]
 
-[Explain how my work in Step [Y] satisfies the selected criterion, using first-person language.]
+My work in Step [X] should be marked Pass.","Answer: “Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250.” Alex: “Oh, so I did calculate the dimensions and area correctly! I obtained dimensions of 25 and 50 and calculated area = 1,250.
 
-My work should therefore be marked Pass.","Answer: “Alex uses the negative second derivative to justify the maximum.” Alex: “Oh, I see! I used the negative second derivative to justify the maximum.
+My work in Step 5 should be marked Pass.”"
+3b,sufficient,requirement-check,student,"Oh, so I did [mathematical action evaluated by the selected criterion] correctly! [Acknowledge the specific reasoning provided by the learner and demonstrate understanding of why the original work is correct, using first-person language.]
 
-My work satisfies the criterion and should be marked Pass.”"
-3b,sufficient,dimensions-area,student,"Oh, I see! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Fail decision.]
+My work in Step [X] should be marked Pass.","Answer: “Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement.” Alex: “Oh, so I did evaluate the area requirement correctly! I compared 1,250 with 1,000 and correctly concluded that the minimum is met.
 
-[Explain how my work in Step [Y] satisfies the selected criterion, using first-person language.]
+My work in Step 6 should be marked Pass.”"
+3b,insufficient,derivative,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-My work should therefore be marked Pass.","Answer: “Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250.” Alex: “Oh, I see! I obtained dimensions of 25 and 50 and calculated area = 1,250.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-My work satisfies the criterion and should be marked Pass.”"
-3b,sufficient,requirement-check,student,"Oh, I see! [Acknowledge the specific reasoning that demonstrates recognition of the incorrect Fail decision.]
+[Explain why the student's work in Step [X] satisfies the selected criterion.]
 
-[Explain how my work in Step [Y] satisfies the selected criterion, using first-person language.]
+Therefore, Step [X] should be marked Pass.","Answer: “You reduced the exponent correctly, but you shouldn't have multiplied the coefficient by the exponent.” Prof: “You're right that the exponent was reduced correctly. However, the power rule also requires multiplying the coefficient by the original exponent.
 
-My work should therefore be marked Pass.","Answer: “Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement.” Alex: “Oh, I see! I compared 1,250 with 1,000 and correctly concluded that the minimum is met.
+The derivative of 100x is 100, and applying the power rule to −2x² gives (−2 × 2)x^(2−1) = −4x. Combining both terms gives A'(x) = 100 − 4x.
 
-My work satisfies the criterion and should be marked Pass.”"
-3b,insufficient,derivative,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+The student correctly computes the derivative.
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+Therefore, Step 2 should be marked Pass.”"
+3b,insufficient,critical-value,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-Therefore, Step [Y] meets the criterion.","Answer: “I'm not sure why this step is wrong.” Prof: “Alex differentiates 100x − 2x² to obtain 100 − 4x. Therefore, Step 2 meets the criterion.”"
-3b,insufficient,critical-value,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+[Explain why the student's work in Step [X] satisfies the selected criterion.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+Therefore, Step [X] should be marked Pass.","Answer: “I'm not sure why this step is wrong.” Prof: “Alex solves 100 − 4x = 0 to obtain x = 25.
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied.]
+Therefore, Step 3 should be marked Pass.”"
+3b,insufficient,maximum-justification,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-Therefore, Step [Y] meets the criterion.","Answer: “Alex didn't calculate the area, so the step is incorrect.” Prof: “You're right that Alex has not calculated the area yet.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-However, the selected criterion evaluates finding the critical value, not calculating the area.
+[Explain why the student's work in Step [X] satisfies the selected criterion.]
 
-Alex correctly sets the derivative equal to zero and solves for x. Therefore, Step 3 meets the criterion.”"
-3b,insufficient,maximum-justification,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+Therefore, Step [X] should be marked Pass.","Answer: “I'm not sure why this step is wrong.” Prof: “Alex uses the negative second derivative to justify the maximum.
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+Therefore, Step 4 should be marked Pass.”"
+3b,insufficient,dimensions-area,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-Therefore, Step [Y] meets the criterion.","Answer: “I'm not sure why this step is wrong.” Prof: “Alex uses the negative second derivative to justify the maximum. Therefore, Step 4 meets the criterion.”"
-3b,insufficient,dimensions-area,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+[Explain why the student's work in Step [X] satisfies the selected criterion.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+Therefore, Step [X] should be marked Pass.","Answer: “I'm not sure why this step is wrong.” Prof: “Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250.
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied.]
+Therefore, Step 5 should be marked Pass.”"
+3b,insufficient,requirement-check,professor,"[Acknowledge any correct elements of the reasoning, if present.] [Directly address any specific misconception or clarify incomplete reasoning.]
 
-Therefore, Step [Y] meets the criterion.","Answer: “I'm not sure why this step is wrong.” Prof: “Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250. Therefore, Step 5 meets the criterion.”"
-3b,insufficient,requirement-check,professor,"[Acknowledge any correct elements of the reasoning, if present.]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Address any specific misconception or clarify incomplete reasoning, if applicable.]
+[Explain why the student's work in Step [X] satisfies the selected criterion.]
 
-[Explain how the mathematical evidence in Step [Y] demonstrates that the selected criterion is satisfied.]
+Therefore, Step [X] should be marked Pass.","Answer: “I'm not sure why this step is wrong.” Prof: “Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement.
 
-Therefore, Step [Y] meets the criterion.","Answer: “I'm not sure why this step is wrong.” Prof: “Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement. Therefore, Step 6 meets the criterion.”"
-3c,insufficient_2nd,derivative,professor,"Step [Y] should be marked Pass.
+Therefore, Step 6 should be marked Pass.”"
+3c,insufficient_2nd,derivative,professor,"Step [X] should be marked Pass.
 
-[Build on the previous feedback and address any previously identified misconception, if applicable.]
+[Address any specific misconception, if identifiable, and explain what the student performs correctly.]
 
-[Explain what the student's work demonstrates using specific mathematical evidence from Step [Y].]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain why the mathematical evidence satisfies the selected criterion].","Prof: “Step 2 should be marked Pass.
+[Explain why the student's work in Step [X] satisfies the selected criterion.]","Prof: “Step 2 should be marked Pass.
 
-Alex differentiates 100x − 2x² to obtain 100 − 4x. This satisfies the selected criterion.”"
-3c,insufficient_2nd,critical-value,professor,"Step [Y] should be marked Pass.
+The student correctly applies the differentiation rules to both terms.
 
-[Build on the previous feedback and address any previously identified misconception, if applicable.]
+The derivative of 100x is 100. Using the power rule, the derivative of −2x² is (−2 × 2)x^(2−1) = −4x.
 
-[Explain what the student's work demonstrates using specific mathematical evidence from Step [Y].]
+Combining both terms gives A'(x) = 100 − 4x, which satisfies the selected criterion.”"
+3c,insufficient_2nd,critical-value,professor,"Step [X] should be marked Pass.
 
-[Explain why the mathematical evidence satisfies the selected criterion].","Prof: “Step 3 should be marked Pass.
+[Address any specific misconception, if identifiable, and explain what the student performs correctly.]
 
-Alex correctly sets the derivative equal to zero (100 − 4x = 0) and solves the equation to obtain x = 25. Both the mathematical procedure and the resulting critical value are correct, which is why Step 3 satisfies the criterion for finding the critical value.”"
-3c,insufficient_2nd,maximum-justification,professor,"Step [Y] should be marked Pass.
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Build on the previous feedback and address any previously identified misconception, if applicable.]
+[Explain why the student's work in Step [X] satisfies the selected criterion.]","Prof: “Step 3 should be marked Pass.
 
-[Explain what the student's work demonstrates using specific mathematical evidence from Step [Y].]
+Alex solves 100 − 4x = 0 to obtain x = 25. This satisfies the selected criterion.”"
+3c,insufficient_2nd,maximum-justification,professor,"Step [X] should be marked Pass.
 
-[Explain why the mathematical evidence satisfies the selected criterion].","Prof: “Step 4 should be marked Pass.
+[Address any specific misconception, if identifiable, and explain what the student performs correctly.]
+
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
+
+[Explain why the student's work in Step [X] satisfies the selected criterion.]","Prof: “Step 4 should be marked Pass.
 
 Alex uses the negative second derivative to justify the maximum. This satisfies the selected criterion.”"
-3c,insufficient_2nd,dimensions-area,professor,"Step [Y] should be marked Pass.
+3c,insufficient_2nd,dimensions-area,professor,"Step [X] should be marked Pass.
 
-[Build on the previous feedback and address any previously identified misconception, if applicable.]
+[Address any specific misconception, if identifiable, and explain what the student performs correctly.]
 
-[Explain what the student's work demonstrates using specific mathematical evidence from Step [Y].]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain why the mathematical evidence satisfies the selected criterion].","Prof: “Step 5 should be marked Pass.
+[Explain why the student's work in Step [X] satisfies the selected criterion.]","Prof: “Step 5 should be marked Pass.
 
 Alex substitutes x = 25 into y = 100 − 2x, gets y = 50, and calculates area = 1,250. This satisfies the selected criterion.”"
-3c,insufficient_2nd,requirement-check,professor,"Step [Y] should be marked Pass.
+3c,insufficient_2nd,requirement-check,professor,"Step [X] should be marked Pass.
 
-[Build on the previous feedback and address any previously identified misconception, if applicable.]
+[Address any specific misconception, if identifiable, and explain what the student performs correctly.]
 
-[Explain what the student's work demonstrates using specific mathematical evidence from Step [Y].]
+[When applicable, demonstrate the relevant mathematical reasoning or procedure using specific expressions, values, mathematical rules, and necessary intermediate calculations.]
 
-[Explain why the mathematical evidence satisfies the selected criterion].","Prof: “Step 6 should be marked Pass.
+[Explain why the student's work in Step [X] satisfies the selected criterion.]","Prof: “Step 6 should be marked Pass.
 
 Alex compares the area of 1,250 with the minimum of 1,000 and correctly concludes it meets the requirement. This satisfies the selected criterion.”"

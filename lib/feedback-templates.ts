@@ -17,8 +17,9 @@
 // When `complete` is false, give the LLM `text`, `llmPlaceholders` and `example`: it writes the
 // bracketed parts (most are instructions) and keeps the rest of the wording.
 //
-// ECF (an error carried forward) is not a template: it is an overlay on PASS / FAIL feedback,
-// set by the answer key (rubricFit.ecf). See ECF below and lib/feedback-flow.ts.
+// ECF (an error carried forward) is a special condition on FAIL: when the TA marks FAIL on a step
+// the answer key flags (rubricFit.ecf), the probe is skipped and the professor says the ECF
+// message. See ECF and getEcfFeedback below, and lib/feedback-flow.ts.
 import type { CommentSpeaker } from "./grading-voice";
 import { MAX_PLACEMENT_ATTEMPTS } from "./placement-flow";
 import type { StatusMark } from "./status-flow";
@@ -26,11 +27,17 @@ import bank from "./feedback-templates.json";
 
 // What the TA did: placed the criterion on a step, or marked the step pass / fail.
 export type FeedbackAction = "placement" | StatusMark;
-export type FeedbackType = "probe" | "sufficient" | "insufficient" | "insufficient_2nd";
+// "none_applies" exists only in 1c: the fixed sentence for a step no rubric criterion applies to.
+export type FeedbackType =
+  | "probe"
+  | "sufficient"
+  | "insufficient"
+  | "insufficient_2nd"
+  | "none_applies";
 // "1a" ... "3c": 1 placement, 2 pass, 3 fail · a correct, b wrong 1st attempt, c wrong later attempt.
 export type FeedbackScenario = keyof typeof bank.templates;
 // Generic ids for the nodes in feedback_flow.mmd that speak a template, whatever the action:
-// PA, SA, IA, PB, SB, IB, C.
+// PA, SA, IA, PB, SB, IB, C. CN (1c.none_applies) is for criterion association only.
 export type FeedbackNode = keyof typeof bank.mermaid_nodes;
 
 // Same shape as the context placementLine already takes, plus the AI student's name.
@@ -72,19 +79,22 @@ type CriterionPhrases = {
   criterion: string;
   criterion_action: string;
   criterion_action_infinitive: string;
+  // A clause for what the criterion requires, for the PASS probe ("... shows that <this>?").
+  criterion_requirement: string;
 };
 
 const GROUP: Record<FeedbackAction, "1" | "2" | "3"> = { placement: "1", pass: "2", fail: "3" };
 
-// The ECF overlay: the professor's mandatory statement and how it's delivered.
+// ECF: the professor's message when a step flagged as ECF is marked FAIL (probe skipped).
 export const ECF = {
+  // The scenarios it replaces: a wrong FAIL, on any attempt.
   appliesTo: bank.ecf.applies_to as FeedbackScenario[],
   statement: bank.ecf.mandatory_feedback,
-  standaloneTemplate: bank.ecf.standalone_template,
-  standaloneExample: bank.ecf.standalone_example,
-  correctionExample: bank.ecf.correction_example,
+  // The whole message: the statement, bracketed instructions, then the fixed Pass sentence.
+  template: bank.ecf.template,
+  example: bank.ecf.example,
   evaluationRule: bank.ecf.evaluation_rule,
-  compositionRules: bank.ecf.composition_rules,
+  rules: bank.ecf.rules,
   speaker: bank.ecf.speaker as CommentSpeaker,
 };
 
@@ -112,12 +122,6 @@ export function feedbackScenario(
   return `${GROUP[action]}${branch}` as FeedbackScenario;
 }
 
-// The scenario a correct action counts as for ECF, whatever the attempt: 2a for PASS, 3a for
-// FAIL (a correct later attempt gets no ordinary feedback, but ECF still speaks).
-export function correctScenario(action: FeedbackAction): FeedbackScenario {
-  return `${GROUP[action]}a` as FeedbackScenario;
-}
-
 export function templateSpeaker(scenario: FeedbackScenario, type: FeedbackType): CommentSpeaker {
   const entry = (bank.templates[scenario] as Record<string, TemplateEntry | undefined>)[type];
   if (!entry) throw new Error(`No "${type}" feedback in scenario ${scenario}`);
@@ -141,18 +145,25 @@ export function getTemplatedFeedback(
 
   const isPlacement = scenario.startsWith("1");
   const placed = String(ctx.placedStep ?? "?");
-  // Code slots. [X] is the step the criterion was put on; [Y] the step being graded (the same
-  // step for pass / fail). Both can sit inside an instruction ("[Explain ... Step [X] ...]"),
+  // Code slots. [X] is the step the action is on (the revised flow uses it everywhere); [Y],
+  // from the older templates, the step being graded (the same step for pass / fail). Both can sit inside an instruction ("[Explain ... Step [X] ...]"),
   // so they are filled first, which leaves no nested brackets for the LLM.
   const codeSlots: Record<string, string | undefined> = {
     X: placed,
     Y: isPlacement ? String(ctx.expectedStep ?? "?") : placed,
     "Student name": ctx.studentName,
+    // The PASS probe: the slot and "is satisfied" together become one clause, so the question
+    // reads "... shows that the critical value of x was found correctly?".
+    "mathematical requirement evaluated by the selected criterion] is satisfied":
+      phrases?.criterion_requirement,
+    "mathematical action evaluated by the selected criterion": phrases?.criterion_action_infinitive,
     "mathematical action evaluated by the criterion": phrases?.criterion_action_infinitive,
   };
   let text = entry.template;
   for (const [name, value] of Object.entries(codeSlots)) {
-    if (value !== undefined) text = text.split(`[${name}]`).join(value);
+    if (value === undefined) continue;
+    // A name that carries its own "]" also replaces the fixed words after the slot.
+    text = text.split(name.includes("]") ? `[${name}` : `[${name}]`).join(value);
   }
   if (ctx.studentName) text = text.replace(/\bAlex\b/g, ctx.studentName);
 
@@ -173,6 +184,24 @@ export function getTemplatedFeedback(
       entry.example_sources[criterionId] ?? Object.values(entry.example_sources)[0] ?? null,
     then: bank.scenarios[scenario].then as TemplatedFeedback["then"],
   };
+}
+
+// The ECF message for a step: what the LLM fills (the template after the mandatory statement,
+// which code adds verbatim) and the board's example.
+export function getEcfFeedback(ctx: FeedbackContext): {
+  speaker: CommentSpeaker;
+  text: string;
+  llmPlaceholders: string[];
+  example: string;
+  exampleSource: string;
+} {
+  const step = String(ctx.placedStep ?? "?");
+  const text = ECF.template.split(ECF.statement).join("").split("[X]").join(step).trim();
+  const llmPlaceholders: string[] = [];
+  for (const match of text.matchAll(/\[([^\[\]]+)\]/g)) {
+    if (!llmPlaceholders.includes(match[1])) llmPlaceholders.push(match[1]);
+  }
+  return { speaker: ECF.speaker, text, llmPlaceholders, example: ECF.example, exampleSource: "PDF" };
 }
 
 // Same as getTemplatedFeedback, addressed by a node id in feedback_flow.mmd. The scenario's

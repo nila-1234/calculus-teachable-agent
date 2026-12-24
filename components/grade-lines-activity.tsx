@@ -35,6 +35,7 @@ import {
   FeedbackScenario,
   FeedbackType,
   TemplatedFeedback,
+  getEcfFeedback,
   getTemplatedFeedback,
 } from "@/lib/feedback-templates";
 import { getScenario } from "@/lib/scenarios/registry";
@@ -538,8 +539,8 @@ export default function GradeLinesActivity({
     };
   };
 
-  // Mode 3: the professor's ECF message always opens with the mandatory statement, verbatim and
-  // once, so code puts it there rather than trusting the LLM to.
+  // Mode 3: the professor's ECF message (a flagged step marked FAIL) always opens with the
+  // mandatory statement, verbatim and once, so code puts it there rather than trusting the LLM to.
   const withEcfStatement = (body: string) => {
     const rest = body.split(ECF.statement).join("").trim();
     return rest ? `${ECF.statement}\n\n${rest}` : ECF.statement;
@@ -547,18 +548,16 @@ export default function GradeLinesActivity({
 
   // Mode 3: the LLM fills the bracketed gaps code couldn't. The route falls back to a plain
   // line from the answer key, so this only comes back empty if the request itself fails.
-  // `template` is null for an ECF message (the route builds it). `ecf`: "merge" for ordinary
-  // professor feedback that ECF opens; "standalone" / "append" for a separate ECF message.
-  // The mandatory statement itself is added by withEcfStatement, not written by the LLM.
+  // For an ECF message `fb` is the ECF template after the mandatory statement, which
+  // withEcfStatement adds; the LLM never writes the statement.
   const fetchFeedbackWrite = async (
     answer: FinalAiAnswer,
     item: StepCriterionFeedback,
     scenario: FeedbackScenario,
     feedbackType: FeedbackType | "ecf",
-    fb: TemplatedFeedback | null,
+    fb: Pick<TemplatedFeedback, "speaker" | "text" | "llmPlaceholders" | "example" | "exampleSource">,
     taMessage: string | undefined,
-    history: DiscussionMessage[],
-    ecf?: "merge" | "standalone" | "append"
+    history: DiscussionMessage[]
   ): Promise<string> => {
     try {
       const res = await fetch("/api/feedback-write", {
@@ -568,12 +567,11 @@ export default function GradeLinesActivity({
           ...feedbackContext(answer, item, scenario.startsWith("1")),
           scenario,
           feedbackType,
-          speaker: fb?.speaker ?? ECF.speaker,
-          template: fb?.text ?? null,
-          placeholders: fb?.llmPlaceholders ?? [],
-          example: fb?.example ?? null,
-          exampleSource: fb?.exampleSource ?? null,
-          ecfMode: ecf ?? null,
+          speaker: fb.speaker,
+          template: fb.text,
+          placeholders: fb.llmPlaceholders,
+          example: fb.example,
+          exampleSource: fb.exampleSource,
           // The discussion so far, so feedback can build on what was already said.
           history: history.slice(-6).map(({ role, text }) => ({ role, text })),
           taMessage,
@@ -651,23 +649,21 @@ export default function GradeLinesActivity({
 
     for (const effect of effects) {
       const history = getFlowThread(kind, answerId, criterionId).messages;
-      // A separate professor message about the error carried forward.
+      // The professor's message about the error carried forward, in place of the probe.
       if (effect.type === "ecf") {
         const body = await fetchFeedbackWrite(
           answer,
           item,
           effect.scenario,
           "ecf",
-          null,
+          getEcfFeedback({ placedStep: item.placedStep, expectedStep: item.expectedStep }),
           taMessage,
-          history,
-          effect.mode
+          history
         );
         updateFlowThread(kind, answerId, criterionId, (thread) => ({ ...thread, speaker: ECF.speaker }));
         appendFlowMessage(kind, answerId, criterionId, ECF.speaker, withEcfStatement(body), {
           scenario: effect.scenario,
           feedback_type: "ecf",
-          ecf_mode: effect.mode,
           filled_by: "llm",
         });
         continue;
@@ -678,25 +674,14 @@ export default function GradeLinesActivity({
         expectedStep: item.expectedStep,
         studentName: answer.label,
       });
-      let text = fb.complete
+      const text = fb.complete
         ? fb.text
-        : await fetchFeedbackWrite(
-            answer,
-            item,
-            effect.scenario,
-            effect.feedback,
-            fb,
-            taMessage,
-            history,
-            effect.ecf
-          );
-      if (effect.ecf === "merge") text = withEcfStatement(text);
+        : await fetchFeedbackWrite(answer, item, effect.scenario, effect.feedback, fb, taMessage, history);
       if (!text) continue;
       updateFlowThread(kind, answerId, criterionId, (thread) => ({ ...thread, speaker: fb.speaker }));
       appendFlowMessage(kind, answerId, criterionId, fb.speaker, text, {
         scenario: effect.scenario,
         feedback_type: effect.feedback,
-        ecf_mode: effect.ecf ?? null,
         filled_by: fb.complete ? "code" : "llm",
       });
     }
@@ -802,6 +787,15 @@ export default function GradeLinesActivity({
         rand: Math.random(),
         // From the answer key: the step carries forward an earlier error.
         ecf: item.ecf === true,
+        // Criterion association: no rubric criterion applies to the step it was put on, so a
+        // 2nd wrong attempt has no criterion to reveal.
+        noCriterion:
+          kind === "placement" &&
+          !rubric.some(
+            (criterion) =>
+              FINAL_AI_ANSWERS.find((entry) => entry.id === answerId)?.rubricFit?.[criterion.id]
+                ?.step === item.placedStep
+          ),
       });
       return;
     }
