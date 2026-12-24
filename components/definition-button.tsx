@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ReaderIcon } from "@radix-ui/react-icons";
 import MathDisplay from "@/components/math-display";
 import { GLOSSARY } from "@/lib/glossary";
@@ -8,26 +8,54 @@ import { logEvent } from "@/lib/logger";
 
 /**
  * A book icon fixed to the top-right corner: opens the definitions in
- * lib/glossary (the critical point) in a pop-up, at any time. Each opening is
- * logged, so we can see who looks things up and when.
+ * lib/glossary (the critical point) in a pop-up, at any time. Each opening and
+ * closing is logged (definition_opened / definition_closed, with the seconds it
+ * stayed open and how it was closed), so we can see who looks things up, when,
+ * and for how long.
  */
 export default function DefinitionButton({ scenarioId }: { scenarioId?: string | number }) {
   const [open, setOpen] = useState(false);
+  // When (and on which page) the pop-up was opened; null while it is closed.
+  const opened = useRef<{ at: number; path: string } | null>(null);
+  const scenario = scenarioId ?? "instruction";
+
+  const show = () => {
+    if (opened.current) return;
+    const path = typeof window !== "undefined" ? window.location.pathname : "";
+    opened.current = { at: Date.now(), path };
+    setOpen(true);
+    logEvent("definition_opened", scenario, {
+      terms: GLOSSARY.map((g) => g.term),
+      path,
+    });
+  };
+
+  /** how: "close_button" | "outside_click" | "escape" | "left_page". */
+  const logClosed = (how: string) => {
+    const was = opened.current;
+    if (!was) return;
+    opened.current = null;
+    logEvent("definition_closed", scenario, {
+      seconds: Math.round((Date.now() - was.at) / 100) / 10,
+      how,
+      path: was.path,
+    });
+  };
+  const hide = (how: string) => {
+    logClosed(how);
+    setOpen(false);
+  };
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide("escape");
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const show = () => {
-    setOpen(true);
-    logEvent("definition_opened", scenarioId ?? "instruction", {
-      terms: GLOSSARY.map((g) => g.term),
-      path: typeof window !== "undefined" ? window.location.pathname : "",
-    });
-  };
+  // Still open when the participant leaves the instruction pages: count it as closed.
+  useEffect(() => () => logClosed("left_page"), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -45,7 +73,7 @@ export default function DefinitionButton({ scenarioId }: { scenarioId?: string |
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-start justify-end bg-stone-900/30 p-4 pt-20"
-          onClick={() => setOpen(false)}
+          onClick={() => hide("outside_click")}
         >
           <div
             role="dialog"
@@ -80,7 +108,7 @@ export default function DefinitionButton({ scenarioId }: { scenarioId?: string |
             <div className="mt-4 flex justify-center">
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => hide("close_button")}
                 className="rounded-lg border-2 border-stone-200 bg-white px-4 py-1.5 text-sm font-semibold text-stone-600 transition-colors hover:border-stone-300"
               >
                 Close

@@ -192,9 +192,47 @@ export type AgentTask = {
   items: AgentTaskItem[];
 };
 
+/** How one participant used the Definitions button during the instruction. */
+export type DefinitionUse = {
+  /** Times the pop-up was opened. */
+  opens: number;
+  /** Total seconds it stayed open (null when no closing was logged — older runs). */
+  seconds: number | null;
+  /** Opens per page, e.g. { Question: 2, "Create Rubric": 1 }. */
+  byPage: Record<string, number>;
+};
+
+const DEFINITION_PAGES: Record<string, string> = {
+  question: "Question",
+  "create-rubric": "Create Rubric",
+  "worked-example": "Tutorial",
+  "grade-lines": "Apply Rubric",
+};
+
+/** Counts the Definitions button's opens and the time it stayed open. */
+export function definitionUseOf(list: LogDoc[]): DefinitionUse {
+  const byPage: Record<string, number> = {};
+  let opens = 0;
+  let seconds: number | null = null;
+  for (const d of list) {
+    if (d.event === "definition_opened") {
+      opens += 1;
+      const last = String(d.data?.path ?? "").split("/").filter(Boolean).pop() ?? "";
+      const page = DEFINITION_PAGES[last] ?? (last || "Other");
+      byPage[page] = (byPage[page] ?? 0) + 1;
+    } else if (d.event === "definition_closed") {
+      const s = Number(d.data?.seconds);
+      if (Number.isFinite(s)) seconds = (seconds ?? 0) + s;
+    }
+  }
+  return { opens, seconds: seconds == null ? null : Math.round(seconds * 10) / 10, byPage };
+}
+
 export type InstructionDetail = {
   arm: string | null;
   minutes: number | null;
+  /** Use of the Definitions button (both arms log it; only the agent pages show it). */
+  definitions: DefinitionUse;
   /** Lesson arm: per-question correctness + timestamp. */
   lesson: LessonItemDetail[];
   /** Agent arm: a scored, timed breakdown of each scenario part. */
@@ -1922,6 +1960,7 @@ export function buildFlowSummary(docs: LogDoc[]): FlowSummary {
     return {
       arm,
       minutes: mins > 0 ? mins : null,
+      definitions: definitionUseOf(list),
       lesson: arm === "lesson" ? lessonItemsOf(list) : [],
       agentParts,
       agentLowestPart: minBy(scored, (p) => p.rate ?? 1)?.part ?? null,

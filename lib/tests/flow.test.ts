@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildFlowSummary } from "./flow";
+import { buildFlowSummary, definitionUseOf } from "./flow";
 import type { LogDoc } from "./report";
 
 // One synthetic agent participant who completes every step, so the analysis
@@ -448,4 +448,20 @@ test("events stored in fallback form are read back normally", async () => {
   const { rehydrateLog } = await import("@/lib/log-rehydrate");
   const back = rehydrateLog({ event: "ai_exchange", data: null, data_json: '{"route":"x","request":[[1,2]]}' } as Record<string, unknown>);
   assert.deepEqual(back.data, { route: "x", request: [[1, 2]] });
+});
+
+test("Definitions button: opens counted per page, seconds summed from closings", () => {
+  const d = (event: string, data: Record<string, unknown>): LogDoc =>
+    ({ event, scenario_id: "5", subject_id: "S", timestamp: "2026-12-24T10:00:00.000Z", data }) as LogDoc;
+  const use = definitionUseOf([
+    d("definition_opened", { path: "/5/question" }),
+    d("definition_closed", { path: "/5/question", seconds: 12.4, how: "close_button" }),
+    d("definition_opened", { path: "/5/question" }),
+    d("definition_closed", { path: "/5/question", seconds: 3.1, how: "escape" }),
+    d("definition_opened", { path: "/5/grade-lines" }),
+  ]);
+  assert.deepEqual(use, { opens: 3, seconds: 15.5, byPage: { Question: 2, "Apply Rubric": 1 } });
+  // Older runs logged only the opening: the time is unknown, not zero.
+  assert.equal(definitionUseOf([d("definition_opened", { path: "/5/create-rubric" })]).seconds, null);
+  assert.equal(definitionUseOf([]).opens, 0);
 });

@@ -33,9 +33,23 @@ import {
   type Arm,
   type ArmData,
 } from "@/components/instructor/study-dashboard";
-import type { FlowSummary } from "@/lib/tests/flow";
+import type { DefinitionUse, FlowSummary } from "@/lib/tests/flow";
 import type { InstructionAnalysis } from "@/lib/tests/instruction-analysis";
 import { InstructionSection } from "@/components/instructor/instruction-section";
+
+/** The Instruction tab's line on the Definitions button: opens, time open, and where. */
+function definitionRow(use: DefinitionUse | undefined): { id: string; name: string; answer: string } {
+  const opens = use?.opens ?? 0;
+  const where = Object.entries(use?.byPage ?? {})
+    .map(([page, n]) => `${page} ×${n}`)
+    .join(", ");
+  const time = use?.seconds != null ? `, ${Math.round(use.seconds)} s open in total` : "";
+  return {
+    id: "Definitions",
+    name: "Definitions button (critical point)",
+    answer: opens === 0 ? "not opened" : `opened ${opens} time${opens === 1 ? "" : "s"}${time} (${where})`,
+  };
+}
 
 /**
  * Instructor results view, shared by /instructor/analysis (everyone) and
@@ -369,6 +383,8 @@ export default function StudyResults({
             t.items.map((it) => ({ id: t.task, name: it.title, answer: it.outcome }))
           )
         : instr.agentParts.map((a) => ({ id: a.part, name: "", answer: a.scoreLabel }))),
+      // The agent pages carry the Definitions button; older runs have no log of it at all.
+      ...(p.arm === "agent" ? [definitionRow(instr.definitions)] : []),
     ];
     return {
       id: p.subjectId,

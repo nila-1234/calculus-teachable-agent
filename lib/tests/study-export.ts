@@ -7,7 +7,7 @@ import { itemKey } from "./answer-key";
 import { fullFlowSubjects, minutesPerPhase } from "./export";
 import { keystrokeAnswers, type KeystrokeAnswer } from "./ai-check";
 import { STOP_LABELS, SCREEN_REASONS, type ScreeningOutcomes } from "./screening-outcomes";
-import type { FlowSummary } from "./flow";
+import { definitionUseOf, type FlowSummary } from "./flow";
 import type { GradedSubmission, LogDoc, Submission } from "./report";
 import type { FormId, TestId } from "./types";
 
@@ -216,6 +216,10 @@ export function buildParticipantsSheet(
     row.min_apply_rubric = arm === "agent" ? partMin("Apply Rubric") : "";
     row.total_minutes = detail?.totalMin != null ? round1(detail.totalMin) : "";
 
+    const defs = definitionUseOf(list);
+    row.n_definition_opens = defs.opens;
+    row.sec_definition_open = defs.seconds ?? "";
+
     const n = flags.get(subject) ?? 0;
     row.ai_flagged = n > 0 ? "yes" : "no";
     row.n_flagged_answers = n;
@@ -246,6 +250,8 @@ export function buildParticipantsSheet(
       "min_create_rubric",
       "min_apply_rubric",
       "total_minutes",
+      "n_definition_opens",
+      "sec_definition_open",
       "ai_flagged",
       "n_flagged_answers",
     ],
