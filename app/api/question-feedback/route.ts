@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import client from "@/lib/openai";
+import { DEFAULT_MODEL } from "@/lib/models";
 
 type SelectedResponse = {
   partId: string;
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     }
 
     const completion = await client.chat.completions.create({
-      model: process.env.LITELLM_DEFAULT_MODEL || "wine-gemini-2.5-flash-lite",
+      model: DEFAULT_MODEL,
       messages: [
         {
           role: "system",
